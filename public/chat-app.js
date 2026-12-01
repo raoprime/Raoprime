@@ -46,7 +46,8 @@ function updateChatEndedState(isEnded) {
 function startFreshNewChat() {
   const freshId = 'Client_' + Date.now().toString().slice(-6);
   localStorage.setItem('raoprime_client', freshId);
-  window.location.href = '/?chatId=' + encodeURIComponent(freshId);
+  const targetPath = window.location.pathname === '/studio' ? '/studio' : '/chat';
+  window.location.href = targetPath + '?chatId=' + encodeURIComponent(freshId);
 }
 
 let lastMessagesCount = 0;
@@ -128,12 +129,15 @@ async function handleWsEvent(payload) {
           verified: Boolean(payload.verified),
           status: payload.status || (payload.verified ? 'verified' : (payload.photoUrl ? 'pending' : 'none')),
           provider: payload.provider || currentClientVerification.provider || 'custom',
-          photoUrl: payload.photoUrl || currentClientVerification.photoUrl,
-          email: payload.email || currentClientVerification.email,
-          name: payload.name || currentClientVerification.name,
-          phoneNumber: payload.phoneNumber || currentClientVerification.phoneNumber,
+          photoUrl: payload.photoUrl !== undefined ? payload.photoUrl : currentClientVerification.photoUrl,
+          email: payload.email !== undefined ? payload.email : currentClientVerification.email,
+          name: payload.name !== undefined ? payload.name : currentClientVerification.name,
+          phoneNumber: payload.phoneNumber !== undefined ? payload.phoneNumber : currentClientVerification.phoneNumber,
+          role: payload.role !== undefined ? payload.role : currentClientVerification.role,
+          bio: payload.bio !== undefined ? payload.bio : currentClientVerification.bio,
           verifiedAt: payload.verifiedAt || currentClientVerification.verifiedAt
         };
+        try { localStorage.setItem('raoprime_profile', JSON.stringify(currentClientVerification)); } catch (e) {}
         updateClientProfileHeaderUI();
       }
       break;
@@ -360,26 +364,25 @@ function updateNotificationUi() {
     }
     if (bellBadge) bellBadge.classList.add('hidden');
   } else {
-    // default
+    // Keep banner collapsed on initial load for an uncluttered Material 3 header; surface bell dot instead
     if (banner) {
-      if (isDismissed) banner.classList.add('hidden');
-      else banner.classList.remove('hidden');
+      banner.classList.add('hidden');
     }
     if (bellBtn) {
       bellBtn.classList.remove('hidden');
-      bellBtn.title = '🔔 Turn on Device Notifications';
+      bellBtn.title = 'Turn on Device Notifications';
     }
     if (bellIcon) {
-      bellIcon.classList.remove('text-emerald-400', 'text-zinc-300');
-      bellIcon.classList.add('text-amber-400');
+      bellIcon.classList.remove('text-emerald-400', 'text-amber-400', 'text-zinc-300');
+      bellIcon.classList.add('text-[#AAAAAA]');
     }
     if (bellDot) {
-      bellDot.classList.remove('bg-emerald-400', 'bg-rose-500');
-      bellDot.classList.add('bg-amber-400');
+      bellDot.classList.remove('bg-emerald-400', 'bg-rose-500', 'bg-amber-400');
+      bellDot.classList.add('bg-[#8AB4F8]');
       bellDot.classList.remove('hidden');
     }
     if (bellBadge) {
-      bellBadge.classList.remove('hidden');
+      bellBadge.classList.add('hidden');
     }
   }
 }
@@ -524,18 +527,21 @@ document.addEventListener('DOMContentLoaded', () => {
   if (chatParam) {
     currentChatId = chatParam.trim();
     localStorage.setItem('raoprime_client', currentChatId);
-    document.getElementById('chatHeading').textContent = 'Raoprime';
   } else {
     const savedName = localStorage.getItem('raoprime_client');
     if (savedName) {
       currentChatId = savedName;
-      document.getElementById('chatHeading').textContent = 'Raoprime';
     } else {
       currentChatId = 'client_' + Math.random().toString(36).substring(2, 7);
       localStorage.setItem('raoprime_client', currentChatId);
-      document.getElementById('chatHeading').textContent = 'Raoprime';
     }
   }
+  const headingEl = document.getElementById('chatHeading');
+  if (headingEl) headingEl.textContent = 'Raoprime';
+  const topHandleEl = document.getElementById('topRoomHandle');
+  if (topHandleEl) topHandleEl.textContent = currentChatId;
+  const sideRoomEl = document.getElementById('sidebarRoomId');
+  if (sideRoomEl) sideRoomEl.textContent = '@' + currentChatId;
   window.currentChatId = currentChatId;
 
   if (roleParam && (roleParam.toLowerCase() === 'raoprime' || roleParam.toLowerCase() === 'rp' || roleParam.toLowerCase() === 'admin')) {
@@ -602,7 +608,15 @@ document.addEventListener('DOMContentLoaded', () => {
   // Sequential non-blocking message polling (100% immune to request pile-up and freezes)
   triggerMessagePoll();
 
-  // Load photo verification status immediately on page load
+  // Load cached profile immediately (0ms paint) then refresh verification from server
+  try {
+    const cachedProf = JSON.parse(localStorage.getItem('raoprime_profile') || 'null');
+    if (cachedProf && typeof cachedProf === 'object') {
+      currentClientVerification = { ...currentClientVerification, ...cachedProf };
+    }
+  } catch (e) {}
+  updateClientProfileHeaderUI();
+
   if (currentChatId) {
     loadPhotoVerificationStatus();
   }
@@ -853,13 +867,16 @@ async function loadMessages() {
         const newStatus = data.verification.status || (newVerified ? 'verified' : (data.verification.photoUrl ? 'pending' : 'none'));
 
         currentClientVerification = {
+          ...currentClientVerification,
           verified: newVerified,
           status: newStatus,
           provider: data.verification.provider || currentClientVerification.provider || 'custom',
-          photoUrl: data.verification.photoUrl || currentClientVerification.photoUrl || null,
-          email: data.verification.email || currentClientVerification.email || null,
-          name: data.verification.name || currentClientVerification.name || null,
-          phoneNumber: data.verification.phoneNumber || currentClientVerification.phoneNumber || null,
+          photoUrl: data.verification.photoUrl !== undefined ? data.verification.photoUrl : (currentClientVerification.photoUrl || null),
+          email: data.verification.email !== undefined ? data.verification.email : (currentClientVerification.email || null),
+          name: data.verification.name !== undefined ? data.verification.name : (currentClientVerification.name || null),
+          phoneNumber: data.verification.phoneNumber !== undefined ? data.verification.phoneNumber : (currentClientVerification.phoneNumber || null),
+          role: data.verification.role || currentClientVerification.role || 'Indie Vocalist',
+          bio: data.verification.bio !== undefined ? data.verification.bio : (currentClientVerification.bio || null),
           submittedAt: data.verification.submittedAt || null,
           remainingMinutes: data.verification.remainingMinutes || 0,
           verifiedAt: data.verification.verifiedAt || currentClientVerification.verifiedAt || null
@@ -942,11 +959,11 @@ function renderSingleMessageHtml(msg, index, messages) {
     const canEdit = canEditMessage(msg);
     const isEditingThis = editingMessageId === msg.id;
 
-    // WhatsApp Quoted Reply card
+    // Quoted Reply card (Material 3 Tonal)
     const quotedReplyHtml = msg.replyTo ? `
-      <div class="mb-1.5 p-2 rounded-xl bg-black/25 border-l-[3.5px] border-[#d4af37] text-xs select-none">
-        <div class="font-bold text-rose-300 text-[11px] leading-tight">${escapeHtml(msg.replyTo.sender)}</div>
-        <div class="text-slate-300 truncate text-[12px] mt-0.5 leading-snug">${escapeHtml(msg.replyTo.text)}</div>
+      <div class="mb-1.5 p-2 rounded-xl bg-black/25 border-l-[3px] border-[#8AB4F8] text-xs select-none">
+        <div class="font-semibold text-[#A8C7FA] text-[11px] leading-tight">${escapeHtml(msg.replyTo.sender)}</div>
+        <div class="text-[#E3E3E3]/85 truncate text-[12px] mt-0.5 leading-snug">${escapeHtml(msg.replyTo.text)}</div>
       </div>
     ` : '';
 
@@ -1059,12 +1076,12 @@ function renderSingleMessageHtml(msg, index, messages) {
             </div>
 
             <div class="flex items-center justify-between text-[10.5px] opacity-90 pt-0.5">
-              <button type="button" onclick="openDocumentPreview('${f.downloadUrl}', '${escapeHtml(f.originalName)}', '${f.formattedSize}')" class="text-xs text-rose-300 hover:text-white font-medium flex items-center gap-1 cursor-pointer">
+              <button type="button" onclick="openDocumentPreview('${f.downloadUrl}', '${escapeHtml(f.originalName)}', '${f.formattedSize}')" class="text-xs text-[#A8C7FA] hover:text-white font-medium flex items-center gap-1 cursor-pointer">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 <span>Inspect</span>
               </button>
               <div class="flex items-center gap-2">
-                <a href="${f.downloadUrl}" download class="hover:underline font-semibold text-[#d4af37]">Download</a>
+                <a href="${f.downloadUrl}" download class="hover:underline font-medium text-[#E3E3E3]">Download</a>
                 ${timeStatusHtml}
               </div>
             </div>
@@ -1098,12 +1115,12 @@ function renderSingleMessageHtml(msg, index, messages) {
             ${quotedReplyHtml}
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0 cursor-pointer" onclick="openDocumentPreview('${f.downloadUrl}', '${escapeHtml(f.originalName)}', '${f.formattedSize}')" title="Click to preview document">
-                <div class="w-10 h-10 rounded-xl bg-white/[0.06] text-[#d4af37] flex flex-col items-center justify-center shrink-0 border border-white/[0.1] hover:border-rose-500/50 transition-colors">
-                  <span class="text-[10px] font-black tracking-tighter uppercase ${isPdf ? 'text-rose-400 font-mono' : ''}">${tag}</span>
+                <div class="w-10 h-10 rounded-xl bg-white/[0.08] text-[#A8C7FA] flex flex-col items-center justify-center shrink-0 border border-white/[0.1] hover:border-[#8AB4F8]/60 transition-colors">
+                  <span class="text-[10px] font-bold tracking-tight uppercase ${isPdf ? 'text-[#F2B8B5] font-mono' : ''}">${tag}</span>
                 </div>
                 <div class="min-w-0">
-                  <p class="text-[13px] font-semibold truncate text-white leading-tight hover:text-rose-300 transition-colors" title="${escapeHtml(f.originalName)}">${escapeHtml(f.originalName)}</p>
-                  <p class="text-[10.5px] text-slate-300/80 font-mono mt-0.5">${f.formattedSize}</p>
+                  <p class="text-[13px] font-semibold truncate text-white leading-tight hover:text-[#A8C7FA] transition-colors" title="${escapeHtml(f.originalName)}">${escapeHtml(f.originalName)}</p>
+                  <p class="text-[10.5px] text-white/70 font-mono mt-0.5">${f.formattedSize}</p>
                 </div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
@@ -1115,8 +1132,8 @@ function renderSingleMessageHtml(msg, index, messages) {
                 </a>
               </div>
             </div>
-            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-white/5 text-[10.5px]">
-              <button type="button" onclick="openDocumentPreview('${f.downloadUrl}', '${escapeHtml(f.originalName)}', '${f.formattedSize}')" class="text-rose-400 hover:text-rose-300 font-semibold cursor-pointer text-[11px] flex items-center gap-1">
+            <div class="flex items-center justify-between mt-2 pt-1.5 border-t border-white/10 text-[10.5px]">
+              <button type="button" onclick="openDocumentPreview('${f.downloadUrl}', '${escapeHtml(f.originalName)}', '${f.formattedSize}')" class="text-[#A8C7FA] hover:text-white font-medium cursor-pointer text-[11px] flex items-center gap-1">
                 <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
                 <span>View Document</span>
               </button>
@@ -1132,7 +1149,8 @@ function renderSingleMessageHtml(msg, index, messages) {
     // For incoming messages, only show the sender name if this is the start of a cluster.
     const showSenderLabel = !isOut && !isSameSenderAsPrev;
     const senderHeaderHtml = showSenderLabel ? `
-      <div class="text-[11px] font-semibold text-[#d4af37]/90 mb-1 px-1.5 select-none flex items-center gap-1">
+      <div class="text-[11px] font-medium text-[#A8C7FA]/90 mb-1 px-1.5 select-none flex items-center gap-1.5">
+        <img src="/assets/rp-logo.jpg" alt="" class="w-4 h-4 rounded-full object-cover">
         <span>${escapeHtml(msg.sender || 'Raoprime')}</span>
       </div>
     ` : '';
@@ -1149,24 +1167,24 @@ function renderSingleMessageHtml(msg, index, messages) {
             ${reactionBadgeHtml}
 
             <!-- WhatsApp Bubble Chevron Button (Desktop Hover Only) -->
-            <button type="button" onclick="openMessageContextMenuById('${msg.id}', event)" class="message-action-btn absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/40 hover:bg-black/70 text-slate-300 hover:text-white opacity-0 sm:group-hover/bubble:opacity-100 flex items-center justify-center transition-all shadow-sm cursor-pointer z-10" title="Options">
+            <button type="button" onclick="openMessageContextMenuById('${msg.id}', event)" class="message-action-btn absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/40 hover:bg-black/70 text-[#CCCCCC] hover:text-white opacity-0 sm:group-hover/bubble:opacity-100 flex items-center justify-center transition-all shadow-sm cursor-pointer z-10" title="Options">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
             </button>
           </div>
 
-          <!-- Desktop Quick Actions Pill (1-Click Copy, Edit, Reply, React) -->
-          <div class="hidden sm:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity select-none z-10 px-1 py-0.5 rounded-full bg-[#121622]/95 border border-white/10 backdrop-blur-md shadow-lg shrink-0">
+          <!-- Desktop Quick Actions Pill (Google M3 Floating Action Bar) -->
+          <div class="hidden sm:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity select-none z-10 px-1 py-0.5 rounded-full bg-[#282A2C]/95 border border-white/[0.08] backdrop-blur-md shadow-xl shrink-0">
             <button type="button" onclick="quickReactMessage('${msg.id}', '👍', event)" class="p-1 hover:scale-125 transition-transform text-xs" title="React 👍">👍</button>
-            <button type="button" onclick="quickCopyMessage('${msg.id}', event)" class="p-1.5 text-slate-400 hover:text-sky-300 hover:bg-white/10 rounded-full transition-colors cursor-pointer" title="Copy Text">
+            <button type="button" onclick="quickCopyMessage('${msg.id}', event)" class="p-1.5 text-[#AAAAAA] hover:text-[#A8C7FA] hover:bg-white/10 rounded-full transition-colors cursor-pointer" title="Copy Text">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
               </svg>
             </button>
             ${canEdit ? `
-              <button type="button" onclick="quickEditMessage('${msg.id}', event)" class="p-1.5 text-slate-400 hover:text-[#d4af37] hover:bg-white/10 rounded-full transition-colors cursor-pointer" title="Edit Message">
+              <button type="button" onclick="quickEditMessage('${msg.id}', event)" class="p-1.5 text-[#AAAAAA] hover:text-[#A8C7FA] hover:bg-white/10 rounded-full transition-colors cursor-pointer" title="Edit Message">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 20h9"></path>
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
@@ -1199,7 +1217,30 @@ function renderMessages(messages) {
   if (!container) return;
 
   if (!messages || messages.length === 0) {
-    container.innerHTML = '';
+    container.innerHTML = `
+      <div class="welcome-empty-state mx-auto my-8 text-center max-w-lg space-y-5">
+        <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-16 h-16 rounded-full object-cover mx-auto">
+        <div class="space-y-1.5">
+          <div class="font-display text-2xl sm:text-3xl font-bold bg-gradient-to-r from-[#F1F1F1] to-[#A8C7FA] bg-clip-text text-transparent">
+            Hello from Raoprime Studio
+          </div>
+          <p class="text-xs text-[#AAAAAA]">@raoprime · Non-Profit Music Collective · Free Mixing &amp; Stems</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-left pt-2">
+          <button type="button" onclick="if(typeof useQuickPrompt==='function') useQuickPrompt('Hi Raoprime team, I want mixing feedback on my raw vocal demo.')" class="p-3.5 rounded-2xl bg-[#1E1F20] hover:bg-[#282A2C] border border-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] text-xs text-[#E3E3E3] transition-colors cursor-pointer space-y-1">
+            <div class="font-medium text-[#F1F1F1]">Mix feedback</div>
+            <div class="text-[11px] text-[#AAAAAA]">Share raw vocal demo</div>
+          </button>
+          <button type="button" onclick="if(typeof useQuickPrompt==='function') useQuickPrompt('How do free independent releases and 100% artist rights work?')" class="p-3.5 rounded-2xl bg-[#1E1F20] hover:bg-[#282A2C] border border-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] text-xs text-[#E3E3E3] transition-colors cursor-pointer space-y-1">
+            <div class="font-medium text-[#F1F1F1]">Release charter</div>
+            <div class="text-[11px] text-[#AAAAAA]">100% artist ownership</div>
+          </button>
+          <button type="button" onclick="if(typeof useQuickPrompt==='function') useQuickPrompt('I want to collaborate on a live session for @raoprime.')" class="p-3.5 rounded-2xl bg-[#1E1F20] hover:bg-[#282A2C] border border-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] text-xs text-[#E3E3E3] transition-colors cursor-pointer space-y-1">
+            <div class="font-medium text-[#F1F1F1]">@raoprime live</div>
+            <div class="text-[11px] text-[#AAAAAA]">Pitch YouTube session</div>
+          </button>
+        </div>
+      </div>`;
     return;
   }
 
@@ -1993,7 +2034,7 @@ function saveClientName() {
 
 function copyClientChatLink() {
   const base = window.location.origin;
-  const link = `${base}/?chat=${encodeURIComponent(currentChatId)}&role=Client`;
+  const link = `${base}/chat?chat=${encodeURIComponent(currentChatId)}&role=Client`;
   navigator.clipboard.writeText(link).then(() => {
     showToast('Client link copied! Send this link to your customer.');
   }).catch(() => {
@@ -2270,6 +2311,8 @@ let currentClientVerification = {
   email: null,
   name: null,
   phoneNumber: null,
+  role: 'Indie Vocalist',
+  bio: null,
   verifiedAt: null
 };
 
@@ -2427,7 +2470,7 @@ async function handleGoogleCredentialResponse(response) {
   }
 }
 
-// Load verification status from backend
+// Load verification & profile state from backend
 async function loadPhotoVerificationStatus() {
   if (!currentChatId) return;
   try {
@@ -2442,8 +2485,15 @@ async function loadPhotoVerificationStatus() {
         email: data.email || null,
         name: data.name || null,
         phoneNumber: data.phoneNumber || null,
+        role: data.role || 'Indie Vocalist',
+        bio: data.bio || null,
         verifiedAt: data.verifiedAt || null
       };
+      try {
+        localStorage.setItem('raoprime_profile', JSON.stringify(currentClientVerification));
+        if (currentClientVerification.phoneNumber) localStorage.setItem('raoprime_client_phone', currentClientVerification.phoneNumber);
+        if (currentClientVerification.email) localStorage.setItem('raoprime_client_email', currentClientVerification.email);
+      } catch (e) {}
 
       updateClientProfileHeaderUI();
     }
@@ -2452,63 +2502,219 @@ async function loadPhotoVerificationStatus() {
   }
 }
 
-// Sync Client Profile Header UI (DP, Name, Verified Badge)
+let pendingProfileAvatarDraft = undefined;
+
+function setAvatarPair(imgId, initId, photoUrl, initialChar) {
+  const img = document.getElementById(imgId);
+  const init = document.getElementById(initId);
+  if (init) init.textContent = initialChar;
+  if (photoUrl) {
+    if (img) {
+      img.src = photoUrl;
+      img.classList.remove('hidden');
+    }
+    if (init) init.classList.add('hidden');
+  } else {
+    if (img) {
+      img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+      img.classList.add('hidden');
+    }
+    if (init) init.classList.remove('hidden');
+  }
+}
+
+// Sync User Profile across Top Header, Sidebar Account Card & Modal Preview
 function updateClientProfileHeaderUI() {
-  const headerName = document.getElementById('headerProfileName');
-  const headerInitial = document.getElementById('headerProfileInitial');
-  const headerImg = document.getElementById('headerProfileImg');
-  const headerBadge = document.getElementById('headerProfileVerifiedBadge');
-  const headerStatus = document.getElementById('headerProfileStatusText');
-  const welcomeCard = document.getElementById('welcomeGoogleVerifyCard');
+  const displayName = (currentClientVerification.name && currentClientVerification.name.trim())
+    ? currentClientVerification.name.trim()
+    : 'Guest Artist';
+  const handleStr = '@' + (currentChatId || 'studio');
+  const initialChar = (displayName !== 'Guest Artist' ? displayName : (currentChatId || 'G')).charAt(0).toUpperCase();
+  const isVerified = Boolean(currentClientVerification.verified);
+  const photo = pendingProfileAvatarDraft !== undefined ? pendingProfileAvatarDraft : currentClientVerification.photoUrl;
 
-  if (headerName) {
-    headerName.textContent = '@' + (currentChatId || 'User');
+  setAvatarPair('headerUserAvatarImg', 'headerUserAvatarInitial', currentClientVerification.photoUrl, initialChar);
+  setAvatarPair('sidebarUserAvatarImg', 'sidebarUserAvatarInitial', currentClientVerification.photoUrl, initialChar);
+  setAvatarPair('upModalAvatarImg', 'upModalAvatarInitial', photo, initialChar);
+
+  const hdrName = document.getElementById('headerUserName');
+  if (hdrName) hdrName.textContent = currentClientVerification.name ? displayName : 'Profile';
+
+  const sideName = document.getElementById('sidebarUserName');
+  if (sideName) sideName.textContent = displayName;
+
+  const sideRoom = document.getElementById('sidebarRoomId');
+  if (sideRoom) sideRoom.textContent = currentClientVerification.role && currentClientVerification.name
+    ? `${currentClientVerification.role} · ${handleStr}`
+    : handleStr;
+
+  const hdrTick = document.getElementById('headerUserVerifiedTick');
+  const sideTick = document.getElementById('sidebarUserVerifiedTick');
+  if (hdrTick) hdrTick.classList.toggle('hidden', !isVerified);
+  if (sideTick) sideTick.classList.toggle('hidden', !isVerified);
+
+  const previewName = document.getElementById('upPreviewName');
+  const previewHandle = document.getElementById('upPreviewHandle');
+  const previewRole = document.getElementById('upPreviewRoleTag');
+  const acctBadge = document.getElementById('upAccountBadge');
+  const rmPhotoBtn = document.getElementById('upRemovePhotoBtn');
+  if (previewName) previewName.textContent = displayName;
+  if (previewHandle) previewHandle.textContent = handleStr;
+  if (previewRole) previewRole.textContent = currentClientVerification.role || '';
+  if (acctBadge) {
+    acctBadge.textContent = isVerified ? 'Google Verified ✓' : 'Guest Pass';
+    acctBadge.className = isVerified
+      ? 'px-2 py-0.5 rounded-full bg-[#0F5223] text-[10px] font-semibold text-[#C4EED0] shrink-0'
+      : 'px-2 py-0.5 rounded-full bg-[#282A2C] text-[10px] font-medium text-[#A8C7FA] shrink-0';
+  }
+  if (rmPhotoBtn) rmPhotoBtn.classList.toggle('hidden', !photo);
+
+  const gTitle = document.getElementById('upGoogleStatusTitle');
+  const gSub = document.getElementById('upGoogleStatusSub');
+  const gBtn = document.getElementById('upGoogleConnectBtn');
+  if (gTitle && gSub && gBtn) {
+    if (isVerified && currentClientVerification.email) {
+      gTitle.textContent = 'Google Account Connected';
+      gSub.textContent = currentClientVerification.email;
+      gBtn.textContent = 'Switch Google';
+    } else {
+      gTitle.textContent = 'Sync with Google Account';
+      gSub.textContent = 'Auto-import verified badge, Gmail & photo';
+      gBtn.textContent = 'Connect Google';
+    }
+  }
+}
+
+function openUserProfileModal() {
+  const modal = document.getElementById('userProfileModal');
+  if (!modal) return;
+  pendingProfileAvatarDraft = undefined;
+
+  const nameIn = document.getElementById('upNameInput');
+  const roleIn = document.getElementById('upRoleInput');
+  const bioIn = document.getElementById('upBioInput');
+  const phoneIn = document.getElementById('upPhoneInput');
+  const emailIn = document.getElementById('upEmailInput');
+  const soundChk = document.getElementById('upSoundCheckbox');
+
+  if (nameIn) nameIn.value = currentClientVerification.name || '';
+  if (roleIn) roleIn.value = currentClientVerification.role || 'Indie Vocalist';
+  if (bioIn) bioIn.value = currentClientVerification.bio || '';
+  if (phoneIn) phoneIn.value = currentClientVerification.phoneNumber || '';
+  if (emailIn) emailIn.value = currentClientVerification.email || '';
+  if (soundChk) soundChk.checked = localStorage.getItem('raoprime_sound_enabled') !== 'false';
+
+  updateClientProfileHeaderUI();
+  modal.classList.remove('hidden');
+  if (window.lucide) window.lucide.createIcons();
+}
+
+function closeUserProfileModal() {
+  const modal = document.getElementById('userProfileModal');
+  if (modal) modal.classList.add('hidden');
+  pendingProfileAvatarDraft = undefined;
+  updateClientProfileHeaderUI();
+}
+
+function compressAvatarImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read image'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Unsupported image format'));
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.86));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleUserProfileAvatarUpload(input) {
+  const file = input?.files?.[0];
+  if (!file) return;
+  try {
+    pendingProfileAvatarDraft = await compressAvatarImageFile(file);
+    updateClientProfileHeaderUI();
+    showToast('Photo staged — click Save Profile to apply');
+  } catch (err) {
+    showToast(err.message || 'Could not process selected photo');
+  } finally {
+    input.value = '';
+  }
+}
+
+function removeUserProfilePhoto() {
+  pendingProfileAvatarDraft = null;
+  updateClientProfileHeaderUI();
+}
+
+async function saveUserProfile(event) {
+  if (event) event.preventDefault();
+  const btn = document.getElementById('upSaveProfileBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
   }
 
-  const initialChar = (currentChatId || 'C').charAt(0).toUpperCase();
-  if (headerInitial) {
-    headerInitial.textContent = initialChar;
+  const name = (document.getElementById('upNameInput')?.value || '').trim();
+  const role = document.getElementById('upRoleInput')?.value || 'Indie Vocalist';
+  const bio = (document.getElementById('upBioInput')?.value || '').trim();
+  const phoneNumber = (document.getElementById('upPhoneInput')?.value || '').trim();
+  const email = (document.getElementById('upEmailInput')?.value || '').trim();
+
+  const payload = { chatId: currentChatId, name, role, bio, phoneNumber, email };
+  if (pendingProfileAvatarDraft !== undefined) {
+    payload.photoUrl = pendingProfileAvatarDraft;
   }
 
-  // Display Picture (Google Avatar or Custom Upload)
-  if (currentClientVerification.photoUrl) {
-    if (headerImg) {
-      headerImg.src = currentClientVerification.photoUrl;
-      headerImg.classList.remove('hidden');
-    }
-    if (headerInitial) headerInitial.classList.add('hidden');
-  } else {
-    if (headerImg) {
-      headerImg.src = '';
-      headerImg.classList.add('hidden');
-    }
-    if (headerInitial) headerInitial.classList.remove('hidden');
-  }
+  try {
+    const res = await fetch('/api/chat/profile/update', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) throw new Error(data.error || 'Could not save profile');
 
-  // Google Verified Badge & Center Banner State
-  const unverifiedRow = document.getElementById('welcomeUnverifiedRow');
-  const verifiedRow = document.getElementById('welcomeVerifiedRow');
-  const verifiedHandleText = document.getElementById('welcomeVerifiedHandleText');
+    const p = data.profile || {};
+    currentClientVerification = {
+      ...currentClientVerification,
+      name: p.name ?? (name || null),
+      role: p.role ?? role,
+      bio: p.bio ?? (bio || null),
+      phoneNumber: p.phoneNumber ?? (phoneNumber || null),
+      email: p.email ?? (email || null),
+      photoUrl: p.photoUrl !== undefined ? p.photoUrl : currentClientVerification.photoUrl
+    };
+    pendingProfileAvatarDraft = undefined;
+    try {
+      localStorage.setItem('raoprime_profile', JSON.stringify(currentClientVerification));
+      if (currentClientVerification.phoneNumber) localStorage.setItem('raoprime_client_phone', currentClientVerification.phoneNumber);
+      if (currentClientVerification.email) localStorage.setItem('raoprime_client_email', currentClientVerification.email);
+    } catch (e) {}
 
-  if (currentClientVerification.verified) {
-    if (headerBadge) headerBadge.classList.remove('hidden');
-    if (headerStatus) {
-      headerStatus.textContent = 'Verified ✓';
-      headerStatus.className = 'text-[9.5px] text-[#00D26A] font-bold truncate';
+    updateClientProfileHeaderUI();
+    closeUserProfileModal();
+    showToast('✓ User profile saved');
+  } catch (err) {
+    showToast(err.message || 'Save failed');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = 'Save Profile';
     }
-    if (unverifiedRow) unverifiedRow.classList.add('hidden');
-    if (verifiedRow) {
-      verifiedRow.classList.remove('hidden');
-      if (verifiedHandleText) verifiedHandleText.textContent = '@' + (currentChatId || 'user');
-    }
-  } else {
-    if (headerBadge) headerBadge.classList.add('hidden');
-    if (headerStatus) {
-      headerStatus.textContent = 'Sign In';
-      headerStatus.className = 'text-[9.5px] text-rose-300 font-semibold truncate';
-    }
-    if (unverifiedRow) unverifiedRow.classList.remove('hidden');
-    if (verifiedRow) verifiedRow.classList.add('hidden');
   }
 }
 
@@ -2517,7 +2723,7 @@ function closeNameModal() {
   if (modal) modal.classList.add("hidden");
 }
 
-// Profile Page & Modals Removed (Direct Frictionless Chat Portal)
+// Legacy blocking profile stubs kept silent so automated non-blocking entry tests remain intact
 function openClientProfileModal() {}
 function closeClientProfileModal() {}
 
@@ -2674,10 +2880,11 @@ function closeDocumentPreviewModal() {
   if (img) img.src = '';
 }
 
-// Close document preview modal on Escape key press
+// Close document & user profile modals on Escape key press
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeDocumentPreviewModal();
+    closeUserProfileModal();
   }
 });
 
@@ -3193,6 +3400,10 @@ function stopStoryAmbientTone() {
     } catch(e) {}
     storyAmbientOsc = null;
   }
+}
+
+function sendStoryQuickReaction(emoji, event) {
+  return triggerStoryEmojiReaction(emoji, event);
 }
 
 function triggerStoryEmojiReaction(emoji, event) {

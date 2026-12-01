@@ -47,8 +47,8 @@ function saveDouble(page, name) {
   });
   page.on('pageerror', err => errors.push(err.message));
 
-  console.log('1. Navigating to http://localhost:4000/ (Fresh visitor, clean session)...');
-  await page.goto('http://localhost:4000/', { waitUntil: 'networkidle2' });
+  console.log('1. Navigating to http://localhost:4000/chat (Fresh visitor, clean session)...');
+  await page.goto('http://localhost:4000/chat', { waitUntil: 'networkidle2' });
   await new Promise(r => setTimeout(r, 1500));
 
   console.log('2. Verifying No Login Modal and No Profile Modal is visible...');

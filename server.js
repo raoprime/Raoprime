@@ -5,6 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const archiver = require('archiver');
+const Busboy = require('busboy');
 const crypto = require('crypto');
 const { pipeline } = require('stream/promises');
 const mongoose = require('mongoose');
@@ -18,11 +19,13 @@ const PORT = process.env.PORT || 4000;
 const isVercel = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
 
 // ──────────────────────────────────────────────────────────────
-// Bulletproof Cryptographic Security for Admin
-// Password: rdmy
+// Cryptographic Security for Admin (Environment-Configured)
 // ──────────────────────────────────────────────────────────────
-const SERVER_SECRET = 'RAOPRIME_VAULT_HMAC_SECRET_' + (process.env.ADMIN_SECRET || 'RDMY_MASTER_SALT_98214');
-const ADMIN_PASSWORD_HASH = crypto.createHmac('sha256', SERVER_SECRET).update('rdmy').digest('hex');
+const SERVER_SECRET = process.env.ADMIN_SECRET || crypto.randomBytes(32).toString('hex');
+const ADMIN_PASSWORD_VALUE = (process.env.ADMIN_PASSWORD || '').trim();
+const ADMIN_PASSWORD_HASH = ADMIN_PASSWORD_VALUE
+  ? crypto.createHmac('sha256', SERVER_SECRET).update(ADMIN_PASSWORD_VALUE).digest('hex')
+  : null;
 
 // In-Memory Cryptographic Admin Session Store
 const activeAdminSessions = new Set();
@@ -45,8 +48,10 @@ const ROOT_DIR = __dirname;
 const BASE_STORAGE = isVercel ? path.join(os.tmpdir(), 'raoprime_storage') : path.join(ROOT_DIR, 'storage');
 const VAULT_DIR = path.join(BASE_STORAGE, 'vault');
 const CHUNKS_DIR = path.join(BASE_STORAGE, 'chunks');
+const DEMOS_DIR = path.join(BASE_STORAGE, 'demos');
 const ASSETS_DIR = path.join(ROOT_DIR, 'public', 'assets');
 const MESSAGES_FILE = path.join(BASE_STORAGE, 'messages.json');
+const SUBMISSIONS_FILE = path.join(BASE_STORAGE, 'submissions.json');
 const VERIFICATIONS_FILE = path.join(BASE_STORAGE, 'verifications.json');
 
 function loadVerifications() {
@@ -127,7 +132,7 @@ async function lookupIpGeo(ip) {
 
 
 try {
-  [BASE_STORAGE, VAULT_DIR, CHUNKS_DIR].forEach((dir) => {
+  [BASE_STORAGE, VAULT_DIR, CHUNKS_DIR, DEMOS_DIR].forEach((dir) => {
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   });
 } catch (e) {
@@ -149,6 +154,7 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(express.static(path.join(ROOT_DIR, 'public'), {
+  index: false,
   setHeaders: (res, pathUrl) => {
     if (pathUrl.endsWith('.html') || pathUrl.endsWith('.js')) {
       res.setHeader('Cache-Control', 'no-cache, must-revalidate');
@@ -171,27 +177,9 @@ let firebaseDb = null;
 function initFirebase() {
   if (isFirebaseConnected) return true;
   try {
-    let adminModule = null;
-    try {
-      adminModule = require('firebase-admin');
-    } catch (e1) {
-      try {
-        adminModule = require('C:/Users/DELL/.gemini/antigravity/scratch/verifect/node_modules/firebase-admin');
-      } catch (e2) {}
-    }
-
-    if (!adminModule) return false;
-
-    let getFirestore = null;
-    try {
-      getFirestore = require('firebase-admin/firestore').getFirestore;
-    } catch (e3) {
-      try {
-        getFirestore = require('C:/Users/DELL/.gemini/antigravity/scratch/verifect/node_modules/firebase-admin/lib/firestore').getFirestore;
-      } catch (e4) {}
-    }
-
-    if (!getFirestore) return false;
+    const adminModule = require('firebase-admin');
+    const { getFirestore } = require('firebase-admin/firestore');
+    if (!adminModule || !getFirestore) return false;
 
     if (adminModule.apps && adminModule.apps.length > 0) {
       firebaseDb = getFirestore(adminModule.apps[0]);
@@ -200,20 +188,20 @@ function initFirebase() {
     }
 
     let keyData = null;
-    const keyPath = path.join(__dirname, 'firebase-key.json');
-    if (fs.existsSync(keyPath)) {
-      try {
-        keyData = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
-      } catch (e) {}
+    const projectId = process.env.FIREBASE_PROJECT_ID;
+    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+    let privateKey = process.env.FIREBASE_PRIVATE_KEY;
+    if (projectId && clientEmail && privateKey) {
+      privateKey = privateKey.trim().replace(/\\n/g, '\n');
+      keyData = { projectId, clientEmail, privateKey };
     }
 
     if (!keyData) {
-      const projectId = process.env.FIREBASE_PROJECT_ID || 'verfect-9d923';
-      const clientEmail = process.env.FIREBASE_CLIENT_EMAIL || 'firebase-adminsdk-fbsvc@verfect-9d923.iam.gserviceaccount.com';
-      let privateKey = process.env.FIREBASE_PRIVATE_KEY;
-      if (privateKey) {
-        privateKey = privateKey.trim().replace(/\\n/g, '\n');
-        keyData = { projectId, clientEmail, privateKey };
+      const keyPath = path.join(__dirname, 'firebase-key.json');
+      if (fs.existsSync(keyPath)) {
+        try {
+          keyData = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
+        } catch (e) {}
       }
     }
 
@@ -227,11 +215,11 @@ function initFirebase() {
 
     const app = adminModule.initializeApp({
       credential: cred,
-      databaseURL: 'https://verfect-9d923-default-rtdb.asia-southeast1.firebasedatabase.app'
+      databaseURL: process.env.FIREBASE_DATABASE_URL || 'https://verfect-9d923-default-rtdb.asia-southeast1.firebasedatabase.app'
     });
     firebaseDb = getFirestore(app);
     isFirebaseConnected = true;
-    console.log('🚀 Connected to Firebase Cloud Firestore (verfect-9d923)!');
+    console.log('🚀 Connected to Firebase Cloud Firestore!');
     return true;
   } catch (err) {
     console.warn('⚠️ Firebase init notice:', err.message);
@@ -243,7 +231,16 @@ initFirebase();
 
 // Helpers
 function sanitizeFilename(filename) {
-  return filename.replace(/[^a-zA-Z0-9._-]/g, '_');
+  return String(filename || 'file').replace(/[^a-zA-Z0-9._-]/g, '_');
+}
+
+function resolveSafePath(baseDir, rawName) {
+  const safeName = path.basename(String(rawName || ''));
+  if (!safeName || safeName === '.' || safeName === '..') return null;
+  const baseResolved = path.resolve(baseDir);
+  const fullResolved = path.resolve(baseResolved, safeName);
+  if (!fullResolved.startsWith(baseResolved + path.sep)) return null;
+  return fullResolved;
 }
 
 function formatBytes(bytes) {
@@ -850,6 +847,8 @@ app.get('/api/chat/messages', async (req, res) => {
           provider: ver.provider || 'custom',
           name: ver.name || null,
           phoneNumber: ver.phoneNumber || null,
+          role: ver.role || null,
+          bio: ver.bio || null,
           submittedAt: ver.submittedAt || null,
           remainingMinutes: Math.ceil(remainingMs / 60000),
           verifiedAt: ver.verifiedAt || null,
@@ -867,24 +866,56 @@ app.get('/api/chat/messages', async (req, res) => {
 // Client Photo Identity Verification Endpoints (Google Trust & 20-Min Auto Review)
 // ──────────────────────────────────────────────────────────────
 
-app.get('/api/chat/verification', (req, res) => {
+app.get('/api/chat/verification', async (req, res) => {
   try {
     const rawChatId = req.query.chatId || 'default';
     const chatId = normalizeChatId(rawChatId);
     const store = loadVerifications();
     const foundKey = Object.keys(store).find(k => k.toLowerCase() === chatId.toLowerCase() || k.toLowerCase() === rawChatId.toLowerCase());
-    const ver = foundKey ? store[foundKey] : (verificationsStore[chatId] || { verified: false, status: 'none', photoUrl: null });
+    let ver = foundKey ? store[foundKey] : (verificationsStore[chatId] || null);
+
+    // Hydrate profile from Firestore if not present on local disk (e.g. cold Render instance)
+    if (!ver) {
+      initFirebase();
+      if (isFirebaseConnected && firebaseDb) {
+        try {
+          const snap = await firebaseDb.collection('raoprime_chats').doc(chatId).get();
+          if (snap.exists && snap.data()?.profile) {
+            const p = snap.data().profile;
+            ver = {
+              verified: Boolean(p.verified),
+              status: p.status || 'none',
+              provider: p.provider || 'direct',
+              photoUrl: p.photoUrl || null,
+              email: p.email || null,
+              name: p.name || snap.data().clientName || null,
+              phoneNumber: p.phoneNumber || null,
+              role: p.role || null,
+              bio: p.bio || null,
+              updatedAt: p.updatedAt || null
+            };
+            verificationsStore[chatId] = ver;
+            saveVerifications(verificationsStore);
+          }
+        } catch (fbErr) {}
+      }
+    }
+
+    ver = ver || { verified: false, status: 'none', photoUrl: null };
+    const intel = clientIntelStore[chatId] || {};
 
     res.json({
       success: true,
       chatId,
       verified: Boolean(ver.verified),
       status: ver.status || (ver.verified ? 'verified' : (ver.photoUrl ? 'pending' : 'none')),
-      photoUrl: ver.photoUrl || null,
-      email: ver.email || null,
+      photoUrl: ver.photoUrl || intel.photoUrl || null,
+      email: ver.email || intel.email || null,
       provider: ver.provider || 'custom',
-      name: ver.name || null,
-      phoneNumber: ver.phoneNumber || null,
+      name: ver.name || (intel.clientName && intel.clientName !== 'Guest Visitor' ? intel.clientName : null),
+      phoneNumber: ver.phoneNumber || intel.phone || null,
+      role: ver.role || intel.role || null,
+      bio: ver.bio || intel.bio || null,
       submittedAt: ver.submittedAt || null,
       remainingMs: 0,
       remainingMinutes: 0,
@@ -1037,7 +1068,7 @@ app.get('/api/auth/google', (req, res) => {
 app.get('/api/auth/google/callback', async (req, res) => {
   const { code, state: rawChatId = 'default' } = req.query;
   if (!code) {
-    return res.redirect(`/?chat=${encodeURIComponent(rawChatId)}&auth_error=no_code`);
+    return res.redirect(`/chat?chat=${encodeURIComponent(rawChatId)}&auth_error=no_code`);
   }
 
   try {
@@ -1060,7 +1091,7 @@ app.get('/api/auth/google/callback', async (req, res) => {
     const tokenData = await tokenRes.json();
     if (!tokenData.id_token) {
       console.warn('Google token exchange error:', tokenData);
-      return res.redirect(`/?chat=${encodeURIComponent(rawChatId)}&auth_error=token_failed`);
+      return res.redirect(`/chat?chat=${encodeURIComponent(rawChatId)}&auth_error=token_failed`);
     }
 
     const parts = tokenData.id_token.split('.');
@@ -1132,10 +1163,10 @@ app.get('/api/auth/google/callback', async (req, res) => {
 
     console.log(`✅ [Google OAuth 2.0] User ${name} (${email}) authenticated. Default DP set: ${photoUrl}`);
 
-    res.redirect(`/?chat=${encodeURIComponent(normChatId)}&google_verified=1`);
+    res.redirect(`/chat?chat=${encodeURIComponent(normChatId)}&google_verified=1`);
   } catch (err) {
     console.error('Google callback error:', err);
-    res.redirect(`/?chat=${encodeURIComponent(rawChatId)}&auth_error=exception`);
+    res.redirect(`/chat?chat=${encodeURIComponent(rawChatId)}&auth_error=exception`);
   }
 });
 
@@ -1320,12 +1351,21 @@ app.post('/api/chat/verify-photo', (req, res) => {
   }
 });
 
-// Update Profile Details Endpoint (Name, WhatsApp Phone, Avatar)
+// Update User Profile Details Endpoint (Name, Role/Craft, Bio, Phone, Email, Avatar)
 app.post('/api/chat/profile/update', (req, res) => {
   try {
-    const { chatId: rawChatId = 'default', name, phoneNumber, photoUrl } = req.body;
+    const { chatId: rawChatId = 'default', name, phoneNumber, email, role, bio, photoUrl } = req.body || {};
     const chatId = normalizeChatId(rawChatId);
     const now = new Date().toISOString();
+
+    if (photoUrl !== undefined && photoUrl !== null && photoUrl !== '') {
+      const s = String(photoUrl);
+      const isValidData = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s) && s.length <= 750000;
+      const isValidHttp = /^https?:\/\//i.test(s) || s.startsWith('/assets/');
+      if (!isValidData && !isValidHttp) {
+        return res.status(400).json({ success: false, error: 'Unsupported avatar format or image too large' });
+      }
+    }
 
     if (!verificationsStore[chatId]) {
       verificationsStore[chatId] = {
@@ -1334,41 +1374,69 @@ app.post('/api/chat/profile/update', (req, res) => {
         provider: 'direct',
         photoUrl: null,
         email: null,
-        name: chatId,
+        name: null,
         phoneNumber: null,
+        role: null,
+        bio: null,
         updatedAt: now
       };
     }
 
-    if (name && typeof name === 'string' && name.trim()) {
-      verificationsStore[chatId].name = name.trim();
+    const v = verificationsStore[chatId];
+    if (typeof name === 'string') {
+      v.name = name.trim().slice(0, 80) || null;
     }
     if (phoneNumber !== undefined) {
-      verificationsStore[chatId].phoneNumber = phoneNumber ? String(phoneNumber).trim() : null;
+      v.phoneNumber = phoneNumber ? String(phoneNumber).trim().slice(0, 40) : null;
     }
-    if (photoUrl) {
-      verificationsStore[chatId].photoUrl = photoUrl;
+    if (email !== undefined) {
+      v.email = email ? String(email).trim().slice(0, 120) : null;
     }
-    verificationsStore[chatId].updatedAt = now;
-
+    if (role !== undefined) {
+      v.role = role ? String(role).trim().slice(0, 60) : null;
+    }
+    if (bio !== undefined) {
+      v.bio = bio ? String(bio).trim().slice(0, 260) : null;
+    }
+    if (photoUrl !== undefined) {
+      v.photoUrl = photoUrl ? String(photoUrl) : null;
+    }
+    v.updatedAt = now;
     saveVerifications(verificationsStore);
 
     if (!clientIntelStore[chatId]) clientIntelStore[chatId] = { chatId };
-    if (verificationsStore[chatId].name) clientIntelStore[chatId].clientName = verificationsStore[chatId].name;
-    if (verificationsStore[chatId].phoneNumber) clientIntelStore[chatId].phoneNumber = verificationsStore[chatId].phoneNumber;
-    if (verificationsStore[chatId].photoUrl) clientIntelStore[chatId].photoUrl = verificationsStore[chatId].photoUrl;
+    if (v.name) clientIntelStore[chatId].clientName = v.name;
+    if (phoneNumber !== undefined) clientIntelStore[chatId].phone = v.phoneNumber;
+    if (email !== undefined) clientIntelStore[chatId].email = v.email;
+    if (role !== undefined) clientIntelStore[chatId].role = v.role;
+    if (bio !== undefined) clientIntelStore[chatId].bio = v.bio;
+    if (photoUrl !== undefined) clientIntelStore[chatId].photoUrl = v.photoUrl;
     saveClientIntel(clientIntelStore);
+
+    setImmediate(async () => {
+      initFirebase();
+      if (isFirebaseConnected && firebaseDb) {
+        try {
+          await firebaseDb.collection('raoprime_chats').doc(chatId).set({
+            chatId,
+            clientName: v.name || clientIntelStore[chatId].clientName || chatId,
+            profile: { ...v },
+            updatedAt: now
+          }, { merge: true });
+        } catch (e) {}
+      }
+    });
 
     broadcastToRoom(chatId, 'chat:verification-updated', {
       chatId,
-      ...verificationsStore[chatId]
+      ...v
     });
     broadcastToAdmins('chat:verification-updated', {
       chatId,
-      ...verificationsStore[chatId]
+      ...v
     });
 
-    res.json({ success: true, profile: verificationsStore[chatId] });
+    res.json({ success: true, chatId, profile: v });
   } catch (err) {
     console.error('profile/update error:', err);
     res.status(500).json({ success: false, error: err.message });
@@ -1688,11 +1756,16 @@ app.all('/api/call/*', (req, res) => {
 });
 
 // ──────────────────────────────────────────────────────────────
-// Admin Authentication Endpoints (Unbreakable Security)
-// Password: rdmy
+// Admin Authentication Endpoints (Environment-Configured HMAC)
 // ──────────────────────────────────────────────────────────────
 
 app.post('/api/admin/login', (req, res) => {
+  if (!ADMIN_PASSWORD_HASH) {
+    return res.status(503).json({
+      success: false,
+      error: 'Admin password is not configured on the server (.env ADMIN_PASSWORD).'
+    });
+  }
   const ip = req.ip || req.connection?.remoteAddress || 'unknown';
   const now = Date.now();
 
@@ -1710,7 +1783,7 @@ app.post('/api/admin/login', (req, res) => {
     return res.status(400).json({ success: false, error: 'Password required' });
   }
 
-  // Timing-safe HMAC hash comparison against 'rdmy'
+  // Timing-safe HMAC hash comparison
   const inputHash = crypto.createHmac('sha256', SERVER_SECRET).update(password.trim()).digest('hex');
   const isMatch = crypto.timingSafeEqual(Buffer.from(inputHash), Buffer.from(ADMIN_PASSWORD_HASH));
 
@@ -1867,16 +1940,19 @@ app.get('/api/admin/chats', requireAdminAuth, async (req, res) => {
       chatList.push({
         isVerified: Boolean(ver.verified),
         verificationStatus: ver.status || (ver.verified ? 'verified' : (ver.photoUrl ? 'pending' : 'none')),
-        verifiedPhoto: ver.photoUrl || null,
-        verifiedEmail: ver.email || null,
+        verifiedPhoto: ver.photoUrl || clientIntelStore[chatId]?.photoUrl || null,
+        verifiedEmail: ver.email || clientIntelStore[chatId]?.email || null,
         provider: ver.provider || 'custom',
         phoneNumber: ver.phoneNumber || clientIntelStore[chatId]?.phone || null,
+        displayName: ver.name || (clientIntelStore[chatId]?.clientName && clientIntelStore[chatId].clientName !== 'Guest Visitor' ? clientIntelStore[chatId].clientName : null) || clientName,
+        role: ver.role || clientIntelStore[chatId]?.role || '',
+        bio: ver.bio || clientIntelStore[chatId]?.bio || '',
         intel: clientIntelStore[chatId] || null,
         verifiedAt: ver.verifiedAt || null,
         submittedAt: ver.submittedAt || null,
         remainingMinutes: Math.ceil(remainingMs / 60000),
         chatId,
-        clientName,
+        clientName: ver.name || clientName,
         totalMessages: messages.length,
         totalFiles: files.length,
         files: files.map((f) => f.file),
@@ -1924,10 +2000,8 @@ app.get('/api/admin/download-all/:chatId', requireAdminAuth, async (req, res) =>
     archive.pipe(res);
 
     for (const f of files) {
-      const storedName = f.file.storedName;
-      const fPath = path.join(VAULT_DIR, storedName);
-
-      if (fs.existsSync(fPath)) {
+      const fPath = resolveSafePath(VAULT_DIR, f.file?.storedName);
+      if (fPath && fs.existsSync(fPath)) {
         archive.file(fPath, { name: f.file.originalName });
       }
     }
@@ -2003,8 +2077,8 @@ app.delete('/api/admin/chat/:chatId', requireAdminAuth, async (req, res) => {
       const messages = store[chatId] || [];
       for (const m of messages) {
         if (m.type === 'file' && m.file && m.file.storedName) {
-          const fPath = path.join(VAULT_DIR, m.file.storedName);
-          if (fs.existsSync(fPath)) {
+          const fPath = resolveSafePath(VAULT_DIR, m.file.storedName);
+          if (fPath && fs.existsSync(fPath)) {
             try { fs.unlinkSync(fPath); } catch (e) {}
           }
         }
@@ -2014,11 +2088,11 @@ app.delete('/api/admin/chat/:chatId', requireAdminAuth, async (req, res) => {
     }
 
     // 3. Clear typing and presence state
-    if (presenceHeartbeats[chatId]) {
-      delete presenceHeartbeats[chatId];
+    if (presenceStatus[chatId]) {
+      delete presenceStatus[chatId];
     }
-    if (typingStates[chatId]) {
-      delete typingStates[chatId];
+    if (typingStatus[chatId]) {
+      delete typingStatus[chatId];
     }
 
     res.json({ success: true, message: `Chat ${chatId} deleted successfully` });
@@ -2036,8 +2110,9 @@ app.delete('/api/admin/chat/:chatId', requireAdminAuth, async (req, res) => {
 // 1. Init Upload Session
 app.post('/api/upload/init', (req, res) => {
   try {
-    const { uploadId, fileName, fileSize, totalChunks, chunkSize, fileType, chatId: rawChatId = 'default', sender = 'Client' } = req.body;
+    const { uploadId: rawUploadId, fileName, fileSize, totalChunks, chunkSize, fileType, chatId: rawChatId = 'default', sender = 'Client' } = req.body;
     const chatId = normalizeChatId(rawChatId);
+    const uploadId = sanitizeFilename(String(rawUploadId || '')).replace(/\./g, '_');
     if (!uploadId || !fileName || !totalChunks) {
       return res.status(400).json({ success: false, error: 'Missing parameters' });
     }
@@ -2046,7 +2121,8 @@ app.post('/api/upload/init', (req, res) => {
       return res.status(403).json({ success: false, error: 'This conversation has ended. Please start a new chat.' });
     }
 
-    const sessionDir = path.join(CHUNKS_DIR, uploadId);
+    const sessionDir = resolveSafePath(CHUNKS_DIR, uploadId);
+    if (!sessionDir) return res.status(400).json({ success: false, error: 'Invalid uploadId' });
     if (!fs.existsSync(sessionDir)) fs.mkdirSync(sessionDir, { recursive: true });
 
     const metadata = {
@@ -2071,20 +2147,21 @@ app.post('/api/upload/init', (req, res) => {
 
 // 2. Stream Individual Chunk directly to disk
 app.post('/api/upload/chunk', (req, res) => {
-  const uploadId = req.headers['x-upload-id'] || req.query.uploadId;
+  const uploadId = sanitizeFilename(String(req.headers['x-upload-id'] || req.query.uploadId || '')).replace(/\./g, '_');
   const chunkIndex = parseInt(req.headers['x-chunk-index'] || req.query.chunkIndex, 10);
   const totalChunks = parseInt(req.headers['x-total-chunks'] || req.query.totalChunks, 10);
 
-  if (!uploadId || isNaN(chunkIndex)) {
+  if (!uploadId || isNaN(chunkIndex) || chunkIndex < 0) {
     return res.status(400).json({ success: false, error: 'Invalid chunk headers' });
   }
 
-  const sessionDir = path.join(CHUNKS_DIR, uploadId);
-  if (!fs.existsSync(sessionDir)) {
+  const sessionDir = resolveSafePath(CHUNKS_DIR, uploadId);
+  if (!sessionDir || !fs.existsSync(sessionDir)) {
     return res.status(404).json({ success: false, error: 'Upload session not found' });
   }
 
-  const chunkPath = path.join(sessionDir, `chunk_${chunkIndex}`);
+  const chunkPath = resolveSafePath(sessionDir, `chunk_${chunkIndex}`);
+  if (!chunkPath) return res.status(400).json({ success: false, error: 'Invalid chunk index' });
   const writeStream = fs.createWriteStream(chunkPath);
 
   req.pipe(writeStream);
@@ -2102,10 +2179,11 @@ app.post('/api/upload/chunk', (req, res) => {
 app.post('/api/upload/finalize', async (req, res) => {
   req.setTimeout(600000); // 10 minutes timeout for high-capacity 20-30 min 4K/1080p video files
   try {
-    const { uploadId } = req.body;
+    const uploadId = sanitizeFilename(String(req.body.uploadId || '')).replace(/\./g, '_');
     if (!uploadId) return res.status(400).json({ success: false, error: 'Upload ID required' });
 
-    const sessionDir = path.join(CHUNKS_DIR, uploadId);
+    const sessionDir = resolveSafePath(CHUNKS_DIR, uploadId);
+    if (!sessionDir) return res.status(400).json({ success: false, error: 'Invalid uploadId' });
     const metaPath = path.join(sessionDir, 'metadata.json');
     if (!fs.existsSync(metaPath)) return res.status(404).json({ success: false, error: 'Metadata not found' });
 
@@ -2189,21 +2267,18 @@ app.post('/api/upload/finalize', async (req, res) => {
 app.get(['/api/download/:storedName', '/api/vault/download/:storedName'], async (req, res) => {
   try {
     const storedName = req.params.storedName;
-    const filePath = path.join(VAULT_DIR, storedName);
+    const filePath = resolveSafePath(VAULT_DIR, storedName);
     const forceDownload = req.query.download === '1' || req.query.dl === '1';
 
-    // 1. Try local disk
-    if (fs.existsSync(filePath)) {
+    if (filePath && fs.existsSync(filePath)) {
       if (forceDownload) {
         return res.download(filePath);
-      } else {
-        // Send file inline with native mime-type for image thumbnails, audio players, videos and PDF previews
-        return res.sendFile(filePath);
       }
+      return res.sendFile(filePath);
     }
 
     // Graceful fallback for missing legacy media (prevents broken image icons and 404 console errors)
-    const ext = path.extname(storedName).toLowerCase();
+    const ext = path.extname(storedName || '').toLowerCase();
     if (['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) {
       const fallback = path.join(ASSETS_DIR, 'rp-logo.jpg');
       if (fs.existsSync(fallback)) {
@@ -2217,9 +2292,344 @@ app.get(['/api/download/:storedName', '/api/vault/download/:storedName'], async 
   }
 });
 
+// ──────────────────────────────────────────────────────────────
+// Real Demo Drop Submissions API (Public Intake + Protected Admin)
+// ──────────────────────────────────────────────────────────────
+function loadSubmissions() {
+  try {
+    if (fs.existsSync(SUBMISSIONS_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(SUBMISSIONS_FILE, 'utf8'));
+      return Array.isArray(raw) ? raw : [];
+    }
+  } catch (e) {
+    console.warn('Notice reading submissions:', e.message);
+  }
+  return [];
+}
+
+function saveSubmissions(list) {
+  try {
+    fs.writeFileSync(SUBMISSIONS_FILE, JSON.stringify(list, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('Notice saving submissions:', e.message);
+  }
+}
+
+async function persistDemoRecord(entry) {
+  const list = loadSubmissions();
+  list.unshift(entry);
+  saveSubmissions(list);
+
+  initFirebase();
+  if (isFirebaseConnected && firebaseDb) {
+    try {
+      await firebaseDb.collection('raoprime_demos').doc(entry.id).set(entry);
+    } catch (fbErr) {
+      console.warn('Firebase demo save notice:', fbErr.message);
+    }
+  }
+
+  for (const [ws, meta] of wsClients.entries()) {
+    if (ws.readyState === WebSocket.OPEN && !isClientMeta(meta)) {
+      try { ws.send(JSON.stringify({ event: 'demo:submitted', demo: entry })); } catch (e) {}
+    }
+  }
+}
+
+const ALLOWED_DEMO_EXTS = new Set(['.mp3', '.wav', '.flac', '.m4a', '.ogg', '.aac', '.zip', '.webm']);
+
+app.post('/api/demos/submit', async (req, res) => {
+  const ctype = String(req.headers['content-type'] || '').toLowerCase();
+
+  if (ctype.includes('multipart/form-data')) {
+    const fields = {};
+    let uploadedFile = null;
+    let fileError = null;
+    let busboyFinished = false;
+    let fileWritePromise = Promise.resolve();
+
+    try {
+      const bb = Busboy({ headers: req.headers, limits: { fileSize: 50 * 1024 * 1024, files: 1 } });
+
+      bb.on('field', (name, val) => {
+        fields[name] = String(val || '').trim();
+      });
+
+      bb.on('file', (fieldname, fileStream, info) => {
+        const originalName = info?.filename || 'demo.mp3';
+        const ext = path.extname(originalName).toLowerCase();
+        if (!originalName || !ALLOWED_DEMO_EXTS.has(ext)) {
+          fileError = `Unsupported audio format (${ext || 'unknown'}). Allowed: .mp3, .wav, .flac, .m4a, .ogg, .aac, .zip`;
+          fileStream.resume();
+          return;
+        }
+        const safeBase = sanitizeFilename(path.basename(originalName, ext)).slice(0, 48) || 'demo';
+        const storedName = `${safeBase}_${Date.now()}${ext}`;
+        const destPath = resolveSafePath(DEMOS_DIR, storedName);
+        if (!destPath) {
+          fileError = 'Invalid demo filename';
+          fileStream.resume();
+          return;
+        }
+
+        let byteCount = 0;
+        let truncated = false;
+        const out = fs.createWriteStream(destPath);
+        fileWritePromise = new Promise((resolve) => {
+          fileStream.on('data', chunk => { byteCount += chunk.length; });
+          fileStream.on('limit', () => {
+            truncated = true;
+            fileError = 'Audio file exceeds 50MB limit. Share a cloud link for larger multi-track zips.';
+          });
+          out.on('finish', () => {
+            if (truncated || fileError) {
+              try { fs.unlinkSync(destPath); } catch (e) {}
+            } else if (byteCount > 0) {
+              uploadedFile = {
+                originalName,
+                storedName,
+                fileSize: byteCount,
+                formattedSize: formatBytes(byteCount),
+                mimeType: info?.mimeType || 'audio/mpeg',
+                audioUrl: `/api/demos/audio/${storedName}`
+              };
+            }
+            resolve();
+          });
+          out.on('error', (err) => {
+            fileError = err.message;
+            resolve();
+          });
+        });
+        fileStream.pipe(out);
+      });
+
+      bb.on('finish', async () => {
+        if (busboyFinished) return;
+        busboyFinished = true;
+        await fileWritePromise;
+        if (fileError) {
+          return res.status(400).json({ success: false, error: fileError });
+        }
+        const artistName = (fields.artistName || '').slice(0, 120);
+        const trackTitle = (fields.trackTitle || '').slice(0, 160);
+        const genre = (fields.genre || 'Indie Acoustic').slice(0, 60);
+        const trackUrl = (fields.trackUrl || '').slice(0, 500);
+        const contactInfo = (fields.contactInfo || '').slice(0, 160);
+        const story = (fields.story || '').slice(0, 2000);
+
+        if (!artistName || !trackTitle) {
+          return res.status(400).json({ success: false, error: 'Artist name and track title are required.' });
+        }
+        if (!uploadedFile && !trackUrl) {
+          return res.status(400).json({ success: false, error: 'Please attach an audio file or paste a track URL.' });
+        }
+
+        const entry = {
+          id: 'demo_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'),
+          artistName,
+          trackTitle,
+          genre,
+          trackUrl: trackUrl || null,
+          contactInfo: contactInfo || null,
+          story: story || '',
+          file: uploadedFile,
+          status: 'pending',
+          submittedAt: new Date().toISOString()
+        };
+        await persistDemoRecord(entry);
+        return res.json({ success: true, submission: entry });
+      });
+
+      bb.on('error', (err) => {
+        if (!res.headersSent) res.status(400).json({ success: false, error: err.message });
+      });
+
+      req.pipe(bb);
+    } catch (err) {
+      return res.status(500).json({ success: false, error: err.message });
+    }
+    return;
+  }
+
+  // JSON fallback submission (link-based demo)
+  try {
+    const artistName = String(req.body.artistName || '').trim().slice(0, 120);
+    const trackTitle = String(req.body.trackTitle || '').trim().slice(0, 160);
+    const genre = String(req.body.genre || 'Indie Acoustic').trim().slice(0, 60);
+    const trackUrl = String(req.body.trackUrl || '').trim().slice(0, 500);
+    const contactInfo = String(req.body.contactInfo || '').trim().slice(0, 160);
+    const story = String(req.body.story || '').trim().slice(0, 2000);
+
+    if (!artistName || !trackTitle) {
+      return res.status(400).json({ success: false, error: 'Artist name and track title are required.' });
+    }
+    if (!trackUrl) {
+      return res.status(400).json({ success: false, error: 'Please attach an audio file or paste a track URL.' });
+    }
+
+    const entry = {
+      id: 'demo_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'),
+      artistName,
+      trackTitle,
+      genre,
+      trackUrl,
+      contactInfo: contactInfo || null,
+      story,
+      file: null,
+      status: 'pending',
+      submittedAt: new Date().toISOString()
+    };
+    await persistDemoRecord(entry);
+    res.json({ success: true, submission: entry });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/demos/audio/:storedName', requireAdminAuth, (req, res) => {
+  const filePath = resolveSafePath(DEMOS_DIR, req.params.storedName);
+  if (!filePath || !fs.existsSync(filePath)) {
+    return res.status(404).send('Demo audio not found');
+  }
+  return res.sendFile(filePath);
+});
+
+app.get('/api/admin/demos', requireAdminAuth, (req, res) => {
+  const list = loadSubmissions();
+  res.json({ success: true, count: list.length, demos: list });
+});
+
+app.patch('/api/admin/demos/:id', requireAdminAuth, async (req, res) => {
+  const id = String(req.params.id || '');
+  const status = ['pending', 'shortlisted', 'reviewed', 'archived'].includes(req.body.status) ? req.body.status : null;
+  if (!status) return res.status(400).json({ success: false, error: 'Invalid status' });
+
+  const list = loadSubmissions();
+  const target = list.find(d => d.id === id);
+  if (!target) return res.status(404).json({ success: false, error: 'Submission not found' });
+
+  target.status = status;
+  target.reviewedAt = new Date().toISOString();
+  saveSubmissions(list);
+  res.json({ success: true, demo: target });
+});
+
+app.delete('/api/admin/demos/:id', requireAdminAuth, (req, res) => {
+  const id = String(req.params.id || '');
+  const list = loadSubmissions();
+  const idx = list.findIndex(d => d.id === id);
+  if (idx === -1) return res.status(404).json({ success: false, error: 'Submission not found' });
+
+  const [removed] = list.splice(idx, 1);
+  if (removed?.file?.storedName) {
+    const p = resolveSafePath(DEMOS_DIR, removed.file.storedName);
+    if (p && fs.existsSync(p)) {
+      try { fs.unlinkSync(p); } catch (e) {}
+    }
+  }
+  saveSubmissions(list);
+  res.json({ success: true });
+});
+
+// ──────────────────────────────────────────────────────────────
+// Official @raoprime YouTube Channel Live Feed API (Cached 15m)
+// ──────────────────────────────────────────────────────────────
+const RAOPRIME_YT_CHANNEL_ID = 'UCvPDJnGcviiuxluDW1zdBFg';
+const CURATED_YT_VIDEOS = [
+  {
+    id: 'fWc-2UZcik4',
+    title: 'Amit Saini Rohtakiya Live | Studio Live Session',
+    tag: 'STUDIO LIVE',
+    duration: 'Live Session',
+    thumbnail: 'https://i.ytimg.com/vi/fWc-2UZcik4/mqdefault.jpg'
+  },
+  {
+    id: 'M4WhzE6H8MA',
+    title: 'Jai Ganesh Deva | Ganesh Bhajan Special',
+    tag: 'DEVOTIONAL',
+    duration: 'Official Audio',
+    thumbnail: 'https://i.ytimg.com/vi/M4WhzE6H8MA/mqdefault.jpg'
+  },
+  {
+    id: 'YgBO2pRpBdQ',
+    title: 'ROHTAK 4 (Official Video) | Amit Saini Rohtakiya',
+    tag: 'OFFICIAL VIDEO',
+    duration: 'Music Video',
+    thumbnail: 'https://i.ytimg.com/vi/YgBO2pRpBdQ/mqdefault.jpg'
+  },
+  {
+    id: '9N0Vyu7CbiY',
+    title: 'Shiva Choudhary | Live Show Journey 2026',
+    tag: 'STAGE LIVE',
+    duration: 'Live Show',
+    thumbnail: 'https://i.ytimg.com/vi/9N0Vyu7CbiY/mqdefault.jpg'
+  }
+];
+
+let ytFeedCache = { fetchedAt: 0, payload: null };
+
+app.get('/api/youtube/videos', async (req, res) => {
+  const now = Date.now();
+  if (ytFeedCache.payload && (now - ytFeedCache.fetchedAt < 15 * 60 * 1000)) {
+    return res.json(ytFeedCache.payload);
+  }
+
+  let latestFromRss = [];
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const rssRes = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${RAOPRIME_YT_CHANNEL_ID}`, {
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (rssRes.ok) {
+      const xml = await rssRes.text();
+      latestFromRss = [...xml.matchAll(/<entry>.*?<yt:videoId>([^<]+)<\/yt:videoId>.*?<title>([^<]+)<\/title>.*?<published>([^<]+)<\/published>.*?<media:statistics views="([^"]+)"/gs)].map(m => ({
+        id: m[1],
+        title: m[2].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'"),
+        published: m[3],
+        views: Number(m[4] || 0),
+        thumbnail: `https://i.ytimg.com/vi/${m[1]}/mqdefault.jpg`
+      })).slice(0, 8);
+    }
+  } catch (e) {
+    // Fallback cleanly to curated @raoprime tracks
+  }
+
+  const payload = {
+    success: true,
+    channel: {
+      handle: '@raoprime',
+      name: 'Raoprime',
+      url: 'https://www.youtube.com/@raoprime',
+      subscribers: '5.95K+',
+      videoCount: '627+'
+    },
+    featured: CURATED_YT_VIDEOS,
+    latest: latestFromRss.length ? latestFromRss : CURATED_YT_VIDEOS
+  };
+  ytFeedCache = { fetchedAt: now, payload };
+  res.json(payload);
+});
+
+// Dedicated Studio Collaboration Lounge Routes
+app.get(['/chat', '/studio', '/lounge'], (req, res) => {
+  res.sendFile(path.join(ROOT_DIR, 'public', 'chat.html'));
+});
+
 // Admin Route
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(ROOT_DIR, 'public', 'admin.html'));
+});
+
+// Homepage & Deep-Link Compatibility Fallback
+app.get('/', (req, res) => {
+  if (req.query.chat || req.query.chatId || req.query.client || req.query.room || req.query.id) {
+    const qs = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    return res.redirect(302, '/chat' + qs);
+  }
+  res.sendFile(path.join(ROOT_DIR, 'public', 'index.html'));
 });
 
 // Fallback to index.html

@@ -65,14 +65,19 @@ const fs = require('fs');
   await page.screenshot({ path: path.join(screenshotsDir, 'raoprime_05_demo_drop.png') });
   console.log('📸 Demo Drop captured: raoprime_05_demo_drop.png');
 
-  // 6. Scroll to Live Artist Portal & Community Chat Dock
+  // 6. Scroll to Studio Lounge Gateway CTA & Navigate to dedicated /chat workspace
   await page.evaluate(() => {
-    const el = document.getElementById('community');
-    if (el) el.scrollIntoView();
+    const el = document.getElementById('lounge-cta');
+    if (el) el.scrollIntoView({ behavior: 'instant' });
   });
+  await new Promise(r => setTimeout(r, 400));
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'networkidle2' }),
+    page.click('#lounge-cta a[href="/chat"]')
+  ]);
   await new Promise(r => setTimeout(r, 600));
   await page.screenshot({ path: path.join(screenshotsDir, 'raoprime_06_community_chat_dock.png') });
-  console.log('📸 Community Chat Dock captured: raoprime_06_community_chat_dock.png');
+  console.log('📸 Dedicated Studio Lounge Workspace captured: raoprime_06_community_chat_dock.png');
 
   // 7. Test sending a message in the community chat dock
   const msgInput = await page.$('#messageInput');

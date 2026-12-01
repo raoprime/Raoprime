@@ -1,0 +1,1876 @@
+/**
+ * Flagship Generator: Raoprime Consumer Platform Homepage (public/index.html)
+ * Design System: Official YouTube Dark (#0F0F0F / #212121 / #272727 / #F1F1F1 / #3EA6FF / #FF0033)
+ *                + YouTube Music Blurred Artwork Ambient Mode + Roboto & Outfit Typography
+ * Zero CSS dot-grid noise, zero nested grey bordered box clutter.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const OUT_PATH = path.join(__dirname, '..', 'public', 'index.html');
+
+const YT_ICON_SVG = `<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>`;
+
+const VERIFIED_SVG = `<svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg>`;
+
+const htmlContent = `<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Raoprime — Open Music Collective</title>
+  <meta name="description" content="Raoprime is an open non-profit music house. Free studio mixing, 4-stem releases, 100% artist ownership, and @raoprime YouTube.">
+
+  <!-- Authentic Google Fonts: Roboto (YouTube UI) + Outfit (Clean Google Product Display) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --yt-bg-base: #0F0F0F;
+      --yt-bg-surface: #181818;
+      --yt-bg-elevated: #212121;
+      --yt-bg-chip: #272727;
+      --yt-border: #272727;
+      --yt-text-primary: #F1F1F1;
+      --yt-text-secondary: #AAAAAA;
+      --yt-red: #FF0033;
+      --yt-blue: #3EA6FF;
+      --m3-surface-low: #1E1F20;
+      --m3-surface-high: #282A2C;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--yt-bg-base);
+      color: var(--yt-text-primary);
+      font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Outfit', 'Roboto', sans-serif;
+      letter-spacing: -0.025em;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tactile Studio Surface Elevation & Specular Rim Lighting */
+    .yt-surface-card {
+      background: linear-gradient(180deg, #212225 0%, #191A1C 100%);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 18px 40px -16px rgba(0, 0, 0, 0.65);
+    }
+
+    .yt-recessed-well {
+      background: #111214;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.52);
+    }
+
+    /* YouTube Ambient Artwork Scrim */
+    .yt-ambient-backdrop {
+      filter: blur(85px) saturate(135%);
+      transform: scale(1.16);
+      transition: opacity 500ms ease;
+    }
+
+    .press-btn {
+      transition: transform 100ms ease-out, background-color 150ms ease, opacity 150ms ease;
+    }
+    .press-btn:active { transform: scale(0.96); }
+
+    #floatingDynamicIsland {
+      transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #floatingDynamicIsland { transition: opacity 150ms ease !important; transform: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-20 md:pb-0 bg-[#0F0F0F] text-[#F1F1F1] selection:bg-[#3EA6FF] selection:text-[#0F0F0F]">
+
+  <!-- ======================================================== -->
+  <!-- 1. AUTHENTIC YOUTUBE / GOOGLE TOP NAVIGATION BAR         -->
+  <!-- ======================================================== -->
+  <header class="sticky top-0 z-50 w-full bg-[#0F0F0F]/92 backdrop-blur-xl">
+    <nav class="max-w-[1340px] mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
+      
+      <a href="#hero" class="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
+        <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-8 h-8 rounded-full object-cover shrink-0">
+        <span class="font-display text-lg font-bold text-[#F1F1F1]">Raoprime</span>
+        ${VERIFIED_SVG}
+      </a>
+
+      <!-- Clean YouTube Category Chips Row (No Container Borders) -->
+      <div class="hidden md:flex items-center gap-2">
+        <a href="#music" class="px-3.5 py-1.5 rounded-lg bg-[#272727] hover:bg-[#3F3F3F] text-xs font-medium text-[#F1F1F1] transition-colors whitespace-nowrap">Releases</a>
+        <a href="#mixer" class="px-3.5 py-1.5 rounded-lg bg-[#272727] hover:bg-[#3F3F3F] text-xs font-medium text-[#F1F1F1] transition-colors whitespace-nowrap">Mix Lab</a>
+        <a href="#manifesto" class="px-3.5 py-1.5 rounded-lg bg-[#272727] hover:bg-[#3F3F3F] text-xs font-medium text-[#F1F1F1] transition-colors whitespace-nowrap">Charter</a>
+        <a href="#youtube" class="px-3.5 py-1.5 rounded-lg bg-[#272727] hover:bg-[#3F3F3F] text-xs font-medium text-[#F1F1F1] transition-colors whitespace-nowrap">YouTube</a>
+        <a href="#demodrop" class="px-3.5 py-1.5 rounded-lg bg-[#272727] hover:bg-[#3F3F3F] text-xs font-medium text-[#F1F1F1] transition-colors whitespace-nowrap">Submit Demo</a>
+      </div>
+
+      <!-- Actions -->
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="/chat" class="press-btn hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] text-xs font-medium whitespace-nowrap">
+          <span class="w-2 h-2 rounded-full bg-[#2BA640]"></span>
+          <span>Studio Chat</span>
+        </a>
+        <a href="#demodrop" class="press-btn inline-flex items-center px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-xs font-medium whitespace-nowrap">
+          Drop Demo
+        </a>
+        <button type="button" id="navUserProfileBtn" onclick="openHomeProfileModal()" class="press-btn inline-flex items-center gap-2 pl-1 pr-1 sm:pr-3 py-1 rounded-full bg-[#212225] hover:bg-[#2E3035] border border-white/[0.08] text-xs font-medium text-[#F1F1F1] whitespace-nowrap cursor-pointer shrink-0" title="Your artist profile" aria-label="User Profile">
+          <img id="homeNavAvatarImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Avatar" class="w-6 h-6 rounded-full object-cover hidden">
+          <span id="homeNavAvatarInitial" class="w-6 h-6 rounded-full bg-gradient-to-br from-[#1B6EF3] to-[#0B57D0] text-white text-[11px] font-bold flex items-center justify-center">G</span>
+          <span id="homeNavUserName" class="hidden sm:inline max-w-[90px] truncate">Profile</span>
+        </button>
+      </div>
+
+    </nav>
+  </header>
+
+  <!-- ======================================================== -->
+  <!-- 2. YOUTUBE MUSIC AMBIENT MODE HERO SPOTLIGHT             -->
+  <!-- ======================================================== -->
+  <section id="hero" class="relative overflow-hidden pt-10 sm:pt-14 pb-16 sm:pb-24 px-4 sm:px-6 scroll-mt-16">
+    <!-- Cohesive Obsidian Ambient Scrim (Spills studio warmth softly into #0F0F0F) -->
+    <div class="pointer-events-none absolute inset-0 overflow-hidden z-0">
+      <img id="heroAmbientImg" src="/assets/studio-hero.jpg" alt="" aria-hidden="true" class="yt-ambient-backdrop w-full h-full object-cover opacity-35">
+      <div class="absolute inset-0 bg-gradient-to-b from-[#0F0F0F]/40 via-[#0F0F0F]/70 to-[#0F0F0F]"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-[#0F0F0F] via-[#0F0F0F]/50 to-transparent"></div>
+    </div>
+
+    <div class="max-w-[1340px] mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+      
+      <!-- Left 6 Columns: Editorial Pitch & Open Collective Facts -->
+      <div class="lg:col-span-6 space-y-6 text-left">
+        <div class="inline-flex items-center gap-2 text-xs font-medium text-[#AAAAAA]">
+          <span class="w-2 h-2 rounded-full bg-[#FF0033]"></span>
+          <span>Raoprime Non-Profit Music House</span>
+        </div>
+
+        <h1 class="font-display text-4xl sm:text-5xl lg:text-[64px] font-bold leading-[1.03] text-[#F1F1F1]">
+          Music made with heart. Kept free for everyone.
+        </h1>
+
+        <p class="text-sm sm:text-base text-[#CCCCCC] max-w-xl leading-relaxed font-normal">
+          Free mixing, lossless 4-stem releases, and an active @raoprime broadcast stage for independent artists — while creators keep 100% of their master rights.
+        </p>
+
+        <!-- Primary Action Pills -->
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="button" id="heroPlayBtn" onclick="toggleMainPlayer()" class="press-btn px-6 py-2.5 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-sm font-medium inline-flex items-center gap-2 shadow-[0_8px_24px_rgba(255,255,255,0.12)] cursor-pointer">
+            <i id="heroPlayIcon" data-lucide="play" class="w-4 h-4 fill-current"></i>
+            <i id="heroPauseIcon" data-lucide="pause" class="w-4 h-4 fill-current hidden"></i>
+            <span id="heroPlayText">Play showcase</span>
+          </button>
+
+          <a href="/chat" class="press-btn px-6 py-2.5 rounded-full bg-[#272729] hover:bg-[#35373B] border border-white/[0.08] text-[#F1F1F1] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap">
+            <span>Open Studio Chat</span>
+            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+          </a>
+
+          <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="press-btn px-4 py-2.5 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/[0.06] text-[#F1F1F1] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap">
+            <span class="text-[#FF0033]">${YT_ICON_SVG}</span>
+            <span>@raoprime</span>
+          </a>
+        </div>
+
+        <!-- Clean Typographic Facts Row -->
+        <div class="flex flex-wrap items-center gap-8 sm:gap-12 pt-5 border-t border-white/[0.09]">
+          <div>
+            <div class="font-display text-2xl sm:text-3xl font-bold text-[#F1F1F1] tabular-nums">100%</div>
+            <div class="text-xs text-[#AAAAAA]">Artist master rights</div>
+          </div>
+          <div>
+            <div class="font-display text-2xl sm:text-3xl font-bold text-[#F1F1F1] tabular-nums">₹0</div>
+            <div class="text-xs text-[#AAAAAA]">Studio &amp; mix fee</div>
+          </div>
+          <div>
+            <div id="heroYtMetricVal" class="font-display text-2xl sm:text-3xl font-bold text-[#F1F1F1] tabular-nums">5.95K+</div>
+            <div id="heroYtMetricSub" class="text-xs text-[#AAAAAA]">627+ YouTube videos</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 6 Columns: Flagship Architectural Mastering Suite Showcase (Zero Duplication) -->
+      <div class="lg:col-span-6">
+        <div class="relative aspect-video w-full rounded-2xl overflow-hidden bg-black ring-1 ring-white/[0.10] shadow-[0_28px_70px_-15px_rgba(0,0,0,0.88)]">
+          <img id="heroFeatureCover" src="/assets/studio-hero.jpg" alt="Raoprime Obsidian Mastering Suite" class="w-full h-full object-cover">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent"></div>
+
+          <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
+            <span class="px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/[0.08] text-[11px] font-medium text-[#F1F1F1]">
+              Studio A · Mastering Suite
+            </span>
+            <span id="heroSessionStatusPill" class="px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/[0.08] text-[11px] font-medium text-[#CCCCCC]">
+              Ready
+            </span>
+          </div>
+
+          <div class="absolute bottom-3.5 left-3.5 right-3.5 flex items-center justify-between gap-3 rounded-xl bg-[#0F0F0F]/72 backdrop-blur-xl border border-white/[0.09] px-3.5 py-2.5">
+            <div class="flex items-center gap-3 min-w-0">
+              <img id="heroMiniCover" src="/assets/cover-acoustic.jpg" alt="Active studio master" class="w-10 h-10 rounded-lg object-cover shrink-0 ring-1 ring-white/[0.12]">
+              <div class="min-w-0">
+                <div id="heroActiveTrackTitle" class="text-sm font-bold text-[#F1F1F1] truncate">Midnight Ragas (Indie Fusion)</div>
+                <div id="heroActiveTrackMeta" class="text-xs text-[#AAAAAA] truncate">4-Stem WAV Preview · Scroll below to solo</div>
+              </div>
+            </div>
+            <button type="button" onclick="toggleMainPlayer()" class="press-btn w-10 h-10 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] flex items-center justify-center shrink-0 shadow-lg cursor-pointer" aria-label="Toggle studio preview">
+              <i id="heroDockPlayIcon" data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+              <i id="heroDockPauseIcon" data-lucide="pause" class="w-4 h-4 fill-current hidden"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ======================================================== -->
+  <!-- 3. RELEASES SHELF & BORDERLESS SOUNDSTAGE (YT MUSIC)     -->
+  <!-- ======================================================== -->
+  <section id="music" class="py-12 sm:py-16 px-4 sm:px-6 border-t border-[#272727] scroll-mt-16">
+    <div id="soundtrack" class="sr-only"></div>
+
+    <div class="max-w-[1340px] mx-auto space-y-8">
+      
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-[#F1F1F1]">
+            Releases & 4-Stem Soundstage
+          </h2>
+          <p class="text-sm text-[#AAAAAA] mt-1">
+            Select a cut, scrub the master waveform, and solo individual stems on the Mix Lab below.
+          </p>
+        </div>
+        <span id="stemEngineStateLabel" class="inline-flex items-center gap-2 text-xs font-medium text-[#AAAAAA] shrink-0 self-start sm:self-auto">
+          <span class="w-2 h-2 rounded-full bg-[#2BA640]"></span>
+          <span>Lossless 4-Stem WAV Engine</span>
+        </span>
+      </div>
+
+      <!-- Elevated Tonal Player Strip (Specular Hardware Rim — Clean Unified Scrubber) -->
+      <div class="yt-surface-card rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-col lg:flex-row items-center justify-between gap-6">
+          
+          <div class="flex items-center gap-4 w-full lg:w-[350px] shrink-0">
+            <img id="activeTrackThumb" src="/assets/cover-acoustic.jpg" alt="Active track cover" class="w-16 h-16 rounded-xl object-cover shrink-0 ring-1 ring-white/[0.12] cursor-pointer" onclick="toggleMainPlayer()">
+            <div class="min-w-0">
+              <span id="activeTrackBadge" class="text-xs font-medium text-[#3EA6FF] block truncate">Indie Sitar Fusion</span>
+              <h3 id="activeTrackTitle" class="text-base font-bold text-[#F1F1F1] truncate mt-0.5">Midnight Ragas (Indie Fusion)</h3>
+              <p id="activeTrackArtist" class="text-xs text-[#AAAAAA] truncate">Raoprime Collective ft. Underground Strings</p>
+            </div>
+          </div>
+
+          <div class="flex-1 w-full space-y-3">
+            <div class="flex items-center justify-center gap-3">
+              <button type="button" onclick="prevTrack()" class="p-2 text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors cursor-pointer press-btn" title="Previous track" aria-label="Previous Track">
+                <i data-lucide="skip-back" class="w-5 h-5"></i>
+              </button>
+              <button type="button" onclick="toggleMainPlayer()" id="mainPlayPauseBtn" class="w-11 h-11 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] flex items-center justify-center cursor-pointer shadow-lg press-btn" title="Play or Pause" aria-label="Play or Pause">
+                <span id="mainPlayBtn" class="sr-only">Play</span>
+                <i id="mainPlayIcon" data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i>
+                <i id="mainPauseIcon" data-lucide="pause" class="w-5 h-5 fill-current hidden"></i>
+              </button>
+              <button type="button" onclick="nextTrack()" class="p-2 text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors cursor-pointer press-btn" title="Next track" aria-label="Next Track">
+                <i data-lucide="skip-forward" class="w-5 h-5"></i>
+              </button>
+              <button type="button" onclick="cyclePlayerSpeed()" id="playerSpeedBtn" class="px-3 py-1 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] border border-white/[0.06] text-xs font-medium text-[#F1F1F1] tabular-nums cursor-pointer transition-colors" title="Playback speed">
+                1x
+              </button>
+            </div>
+
+            <!-- Single Integrated HiDPI Waveform + Flush Playhead Scrubber -->
+            <div class="flex items-center gap-3">
+              <span id="playerCurrentTime" class="text-[11px] font-medium text-[#AAAAAA] tabular-nums w-9 text-right shrink-0">0:00</span>
+              <div class="yt-recessed-well flex-1 h-12 rounded-xl overflow-hidden cursor-pointer px-2.5 relative" onclick="seekMainPlayer(event)" title="Click anywhere to seek">
+                <canvas id="spectrumCanvas" class="w-full h-full block"></canvas>
+                <div id="playerWaveform" class="sr-only"></div>
+                <div class="absolute bottom-0 inset-x-0 h-[2px] bg-white/[0.06] pointer-events-none">
+                  <div id="playerProgressBar" class="h-full bg-[#FF0033] w-0 transition-all duration-75"></div>
+                </div>
+              </div>
+              <span id="playerTotalTime" class="text-[11px] font-medium text-[#AAAAAA] tabular-nums w-9 shrink-0">0:20</span>
+            </div>
+          </div>
+
+          <div class="w-full lg:w-auto flex justify-end shrink-0">
+            <a id="activeTrackYtLink" href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="press-btn px-4 py-2 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] border border-white/[0.06] text-xs font-medium text-[#F1F1F1] inline-flex items-center gap-2 whitespace-nowrap">
+              <span class="text-[#FF0033]">${YT_ICON_SVG}</span>
+              <span>Watch on YouTube</span>
+            </a>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Borderless Release Shelf (Cohesive Obsidian Studio Photography) -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
+        
+        <button type="button" id="trackCard_0" onclick="selectTrack(0)" class="text-left group cursor-pointer space-y-2.5 focus:outline-none">
+          <div class="track-sleeve relative aspect-square rounded-xl overflow-hidden bg-[#181818] ring-2 ring-[#F1F1F1] transition-all shadow-lg">
+            <img src="/assets/cover-acoustic.jpg" alt="Midnight Ragas sleeve" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+            <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#F1F1F1] text-[#0F0F0F] flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+              <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+            </span>
+            <span class="absolute bottom-2.5 left-2.5 px-1.5 py-0.5 rounded bg-black/80 text-[11px] font-medium text-[#F1F1F1] tabular-nums">0:20</span>
+          </div>
+          <div>
+            <h4 class="text-sm font-bold text-[#F1F1F1] truncate">Midnight Ragas</h4>
+            <p class="text-xs text-[#AAAAAA] truncate">Indie Sitar Fusion · 4 Stems</p>
+          </div>
+        </button>
+
+        <button type="button" id="trackCard_1" onclick="selectTrack(1)" class="text-left group cursor-pointer space-y-2.5 focus:outline-none">
+          <div class="track-sleeve relative aspect-square rounded-xl overflow-hidden bg-[#181818] transition-all shadow-lg">
+            <img src="/assets/cover-vocal.jpg" alt="Dil Se Awaz sleeve" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+            <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#F1F1F1] text-[#0F0F0F] flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+              <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+            </span>
+            <span class="absolute bottom-2.5 left-2.5 px-1.5 py-0.5 rounded bg-black/80 text-[11px] font-medium text-[#F1F1F1] tabular-nums">0:20</span>
+          </div>
+          <div>
+            <h4 class="text-sm font-bold text-[#F1F1F1] truncate">Dil Se Awaz</h4>
+            <p class="text-xs text-[#AAAAAA] truncate">Acoustic Soul · 4 Stems</p>
+          </div>
+        </button>
+
+        <button type="button" id="trackCard_2" onclick="selectTrack(2)" class="text-left group cursor-pointer space-y-2.5 focus:outline-none">
+          <div class="track-sleeve relative aspect-square rounded-xl overflow-hidden bg-[#181818] transition-all shadow-lg">
+            <img src="/assets/cover-underground.jpg" alt="Underground Frequency sleeve" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+            <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#F1F1F1] text-[#0F0F0F] flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+              <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+            </span>
+            <span class="absolute bottom-2.5 left-2.5 px-1.5 py-0.5 rounded bg-black/80 text-[11px] font-medium text-[#F1F1F1] tabular-nums">0:20</span>
+          </div>
+          <div>
+            <h4 class="text-sm font-bold text-[#F1F1F1] truncate">Underground Frequency</h4>
+            <p class="text-xs text-[#AAAAAA] truncate">Spoken Hip-Hop · 4 Stems</p>
+          </div>
+        </button>
+
+        <button type="button" id="trackCard_3" onclick="selectTrack(3)" class="text-left group cursor-pointer space-y-2.5 focus:outline-none">
+          <div class="track-sleeve relative aspect-square rounded-xl overflow-hidden bg-[#181818] transition-all shadow-lg">
+            <img src="/assets/cover-lofi.jpg" alt="Lofi Chai Beats sleeve" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+            <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#F1F1F1] text-[#0F0F0F] flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
+              <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+            </span>
+            <span class="absolute bottom-2.5 left-2.5 px-1.5 py-0.5 rounded bg-black/80 text-[11px] font-medium text-[#F1F1F1] tabular-nums">0:20</span>
+          </div>
+          <div>
+            <h4 class="text-sm font-bold text-[#F1F1F1] truncate">Lofi Chai Beats</h4>
+            <p class="text-xs text-[#AAAAAA] truncate">Royalty-Free Lofi · 4 Stems</p>
+          </div>
+        </button>
+
+      </div>
+
+      <!-- Mix Lab (Machined Console Channel Strips — Custom Precision Hardware Faders) -->
+      <div id="mixer" class="pt-6 border-t border-[#272727] space-y-4 scroll-mt-20">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-xl font-bold text-[#F1F1F1]">Mix Lab — 4-Stem Console</h3>
+            <p class="text-xs text-[#AAAAAA]">Balance lead melody, chords, bass &amp; drums, or room vinyl foley in real time.</p>
+          </div>
+          <button type="button" onclick="resetMixerFaders()" class="press-btn px-4 py-1.5 rounded-full bg-[#272729] hover:bg-[#35373B] border border-white/[0.07] text-xs font-medium text-[#F1F1F1] cursor-pointer self-start sm:self-auto">
+            Reset all channels
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          
+          <div class="yt-surface-card p-4 rounded-2xl space-y-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#F1F1F1]">Lead melody</span>
+              <span id="melodyVolText" class="text-xs font-medium text-[#AAAAAA] tabular-nums">85%</span>
+            </div>
+            <div class="relative h-7 flex items-center select-none">
+              <div class="w-full h-2 rounded-full bg-[#101012] border border-white/[0.07] shadow-inner overflow-hidden">
+                <div id="stemFill_melody" class="h-full bg-gradient-to-r from-[#5F6368] to-[#F1F1F1] rounded-full" style="width: 85%"></div>
+              </div>
+              <div id="stemThumb_melody" class="pointer-events-none absolute top-1/2 -translate-y-1/2 w-3.5 h-5 rounded-[4px] bg-gradient-to-b from-[#FFFFFF] to-[#CFCFCF] border border-black/45 shadow-[0_2px_8px_rgba(0,0,0,0.85)] flex items-center justify-center" style="left: calc(85% - 7px)">
+                <span class="w-[1px] h-2.5 bg-black/50"></span>
+              </div>
+              <input id="stemSlider_melody" type="range" min="0" max="100" value="85" oninput="adjustStemVolume('melody', this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" aria-label="Lead melody stem volume">
+            </div>
+            <div class="flex items-center gap-2 pt-0.5">
+              <button id="stemMute_melody" type="button" onclick="toggleStemMute('melody')" class="flex-1 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#F1F1F1] transition-colors cursor-pointer">Mute</button>
+              <button id="stemSolo_melody" type="button" onclick="soloStem('melody')" class="flex-1 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#F1F1F1] transition-colors cursor-pointer">Solo</button>
+            </div>
+          </div>
+
+          <div class="yt-surface-card p-4 rounded-2xl space-y-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#F1F1F1]">Acoustic chords</span>
+              <span id="chordsVolText" class="text-xs font-medium text-[#AAAAAA] tabular-nums">75%</span>
+            </div>
+            <div class="relative h-7 flex items-center select-none">
+              <div class="w-full h-2 rounded-full bg-[#101012] border border-white/[0.07] shadow-inner overflow-hidden">
+                <div id="stemFill_chords" class="h-full bg-gradient-to-r from-[#5F6368] to-[#F1F1F1] rounded-full" style="width: 75%"></div>
+              </div>
+              <div id="stemThumb_chords" class="pointer-events-none absolute top-1/2 -translate-y-1/2 w-3.5 h-5 rounded-[4px] bg-gradient-to-b from-[#FFFFFF] to-[#CFCFCF] border border-black/45 shadow-[0_2px_8px_rgba(0,0,0,0.85)] flex items-center justify-center" style="left: calc(75% - 7px)">
+                <span class="w-[1px] h-2.5 bg-black/50"></span>
+              </div>
+              <input id="stemSlider_chords" type="range" min="0" max="100" value="75" oninput="adjustStemVolume('chords', this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" aria-label="Acoustic chords stem volume">
+            </div>
+            <div class="flex items-center gap-2 pt-0.5">
+              <button id="stemMute_chords" type="button" onclick="toggleStemMute('chords')" class="flex-1 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#F1F1F1] transition-colors cursor-pointer">Mute</button>
+              <button id="stemSolo_chords" type="button" onclick="soloStem('chords')" class="flex-1 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#F1F1F1] transition-colors cursor-pointer">Solo</button>
+            </div>
+          </div>
+
+          <div class="yt-surface-card p-4 rounded-2xl space-y-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#F1F1F1]">Bass &amp; drums</span>
+              <span id="bassVolText" class="text-xs font-medium text-[#AAAAAA] tabular-nums">90%</span>
+            </div>
+            <div class="relative h-7 flex items-center select-none">
+              <div class="w-full h-2 rounded-full bg-[#101012] border border-white/[0.07] shadow-inner overflow-hidden">
+                <div id="stemFill_bass" class="h-full bg-gradient-to-r from-[#5F6368] to-[#F1F1F1] rounded-full" style="width: 90%"></div>
+              </div>
+              <div id="stemThumb_bass" class="pointer-events-none absolute top-1/2 -translate-y-1/2 w-3.5 h-5 rounded-[4px] bg-gradient-to-b from-[#FFFFFF] to-[#CFCFCF] border border-black/45 shadow-[0_2px_8px_rgba(0,0,0,0.85)] flex items-center justify-center" style="left: calc(90% - 7px)">
+                <span class="w-[1px] h-2.5 bg-black/50"></span>
+              </div>
+              <input id="stemSlider_bass" type="range" min="0" max="100" value="90" oninput="adjustStemVolume('bass', this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" aria-label="Bass and drums stem volume">
+            </div>
+            <div class="flex items-center gap-2 pt-0.5">
+              <button id="stemMute_bass" type="button" onclick="toggleStemMute('bass')" class="flex-1 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#F1F1F1] transition-colors cursor-pointer">Mute</button>
+              <button id="stemSolo_bass" type="button" onclick="soloStem('bass')" class="flex-1 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#F1F1F1] transition-colors cursor-pointer">Solo</button>
+            </div>
+          </div>
+
+          <div class="yt-surface-card p-4 rounded-2xl space-y-3.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-[#F1F1F1]">Room vinyl foley</span>
+              <span id="foleyVolText" class="text-xs font-medium text-[#AAAAAA] tabular-nums">60%</span>
+            </div>
+            <div class="relative h-7 flex items-center select-none">
+              <div class="w-full h-2 rounded-full bg-[#101012] border border-white/[0.07] shadow-inner overflow-hidden">
+                <div id="stemFill_foley" class="h-full bg-gradient-to-r from-[#5F6368] to-[#F1F1F1] rounded-full" style="width: 60%"></div>
+              </div>
+              <div id="stemThumb_foley" class="pointer-events-none absolute top-1/2 -translate-y-1/2 w-3.5 h-5 rounded-[4px] bg-gradient-to-b from-[#FFFFFF] to-[#CFCFCF] border border-black/45 shadow-[0_2px_8px_rgba(0,0,0,0.85)] flex items-center justify-center" style="left: calc(60% - 7px)">
+                <span class="w-[1px] h-2.5 bg-black/50"></span>
+              </div>
+              <input id="stemSlider_foley" type="range" min="0" max="100" value="60" oninput="adjustStemVolume('foley', this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" aria-label="Room vinyl foley stem volume">
+            </div>
+            <div class="flex items-center gap-2 pt-0.5">
+              <button id="stemMute_foley" type="button" onclick="toggleStemMute('foley')" class="flex-1 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#F1F1F1] transition-colors cursor-pointer">Mute</button>
+              <button id="stemSolo_foley" type="button" onclick="soloStem('foley')" class="flex-1 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#F1F1F1] transition-colors cursor-pointer">Solo</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ======================================================== -->
+  <!-- 4. NON-PROFIT CHARTER ("BAAKI ISKA DIL BADA HAI")        -->
+  <!-- ======================================================== -->
+  <section id="manifesto" class="py-12 sm:py-16 px-4 sm:px-6 border-t border-[#272727] scroll-mt-16">
+    <div id="mission" class="sr-only"></div>
+
+    <div class="max-w-[1340px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+      
+      <div class="lg:col-span-5 space-y-5">
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-[#F1F1F1]">
+          Baaki iska dil bada hai.
+        </h2>
+        <p class="text-sm sm:text-base text-[#AAAAAA] leading-relaxed">
+          Traditional commercial labels claim up to 80% of streaming payouts and lock up copyright forever. Raoprime operates as an open non-profit house so independent artists keep full masters.
+        </p>
+
+        <!-- Clean Hairline Divider Rows (No Boxes) -->
+        <dl class="divide-y divide-[#272727] border-t border-b border-[#272727] text-sm">
+          <div class="py-3.5 flex items-center justify-between gap-4">
+            <dt class="font-medium text-[#F1F1F1]">Master ownership</dt>
+            <dd class="text-xs font-medium text-[#2BA640]">100% Artist owned</dd>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-4">
+            <dt class="font-medium text-[#F1F1F1]">Studio mixing</dt>
+            <dd class="text-xs text-[#AAAAAA]">Free cleanup & mastering</dd>
+          </div>
+          <div class="py-3.5 flex items-center justify-between gap-4">
+            <dt class="font-medium text-[#F1F1F1]">Regional voices</dt>
+            <dd class="text-xs text-[#AAAAAA]">Every genre welcome</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="lg:col-span-7 yt-surface-card rounded-2xl p-6 sm:p-8 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display text-lg font-bold text-[#F1F1F1]">Royalty Comparison</h3>
+            <p class="text-xs text-[#AAAAAA]">Compare typical label splits against Raoprime's 0% fee model.</p>
+          </div>
+          <span id="calcStreamsText" class="text-lg font-bold text-[#F1F1F1] tabular-nums shrink-0">250,000 Streams</span>
+        </div>
+
+        <div class="relative h-8 flex items-center select-none">
+          <div class="w-full h-2.5 rounded-full bg-[#101012] border border-white/[0.07] shadow-inner overflow-hidden">
+            <div id="royaltyFill" class="h-full bg-gradient-to-r from-[#0B57D0] to-[#3EA6FF] rounded-full" style="width: 12%"></div>
+          </div>
+          <div id="royaltyThumb" class="pointer-events-none absolute top-1/2 -translate-y-1/2 w-1.5 h-6 rounded-full bg-[#F1F1F1] shadow-[0_0_0_3px_#1E1F20,0_4px_12px_rgba(0,0,0,0.8)]" style="left: calc(12% - 3px)"></div>
+          <input id="royaltyStreamSlider" type="range" min="10000" max="2000000" step="10000" value="250000" oninput="updateRoyaltyCalc(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" aria-label="Estimated monthly streams">
+        </div>
+
+        <div class="space-y-3">
+          <div class="yt-recessed-well p-4 rounded-xl space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[#AAAAAA]">Typical commercial label (80/20 split)</span>
+              <span id="calcLabelCut" class="font-bold text-[#F1F1F1] text-sm">You keep ₹25,000</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden">
+              <div class="h-full bg-[#606060] rounded-full" style="width: 20%"></div>
+            </div>
+            <div id="calcLabelTakes" class="text-[11px] text-[#71717A]">Label keeps ₹1,00,000</div>
+          </div>
+
+          <div class="yt-recessed-well p-4 rounded-xl space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="text-[#F1F1F1]">Raoprime collective (0% cut)</span>
+              <span id="calcArtistKeep" class="font-bold text-[#3EA6FF] text-base">You keep ₹1,25,000</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden">
+              <div class="h-full bg-[#3EA6FF] rounded-full" style="width: 100%"></div>
+            </div>
+            <div class="text-[11px] text-[#AAAAAA]">100% royalties &amp; copyright stay in your name</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ======================================================== -->
+  <!-- 5. NATIVE YOUTUBE CHANNEL SHELF (@raoprime)              -->
+  <!-- ======================================================== -->
+  <section id="youtube" class="py-12 sm:py-16 px-4 sm:px-6 border-t border-[#272727] scroll-mt-16">
+    <div id="community_yt_anchor" class="sr-only"></div>
+
+    <div class="max-w-[1340px] mx-auto space-y-6">
+      
+      <!-- Authentic Flush YouTube Channel Header (Zero Card Wrapper Box) -->
+      <div class="pb-5 border-b border-[#272727] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+        <div class="flex items-center gap-4 min-w-0">
+          <img src="/assets/rp-logo.jpg" alt="@raoprime" class="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full object-cover shrink-0">
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-2">
+              <h2 class="font-display text-2xl sm:text-3xl font-bold text-[#F1F1F1] truncate">Raoprime</h2>
+              ${VERIFIED_SVG}
+            </div>
+            <p id="ytChannelStatsBadge" class="text-xs sm:text-sm text-[#AAAAAA] truncate">@raoprime · 5.95K+ subscribers · 627+ videos</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button id="ytTabFeatured" type="button" onclick="switchYoutubeTab('featured')" class="px-4 py-2 rounded-lg text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-colors">Featured</button>
+          <button id="ytTabLatest" type="button" onclick="switchYoutubeTab('latest')" class="px-4 py-2 rounded-lg text-xs font-medium bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] cursor-pointer transition-colors">Latest uploads</button>
+          <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="press-btn px-5 py-2 rounded-full bg-[#FF0033] hover:bg-[#D9002B] text-white text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap">
+            ${YT_ICON_SVG}
+            <span>Subscribe</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Borderless 16:9 YouTube Cards Grid -->
+      <div id="youtubeVideosGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        
+        <button type="button" onclick="openVideoModal('Amit Saini Rohtakiya Live | Studio Live Session', 'https://www.youtube.com/embed/fWc-2UZcik4?autoplay=1')" class="text-left group cursor-pointer space-y-3 focus:outline-none">
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] ring-1 ring-white/[0.06] shadow-lg">
+            <img src="https://i.ytimg.com/vi/fWc-2UZcik4/mqdefault.jpg" alt="Amit Saini Rohtakiya Live" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+            <span class="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
+              <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"><i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i></span>
+            </span>
+            <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-medium text-[#F1F1F1]">Live</span>
+          </div>
+          <div class="flex items-start gap-3">
+            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
+            <div class="min-w-0">
+              <h4 class="text-sm font-medium text-[#F1F1F1] line-clamp-2 leading-snug">Amit Saini Rohtakiya Live | Studio Session</h4>
+              <p class="text-xs text-[#AAAAAA] mt-1 truncate">Raoprime ${VERIFIED_SVG}</p>
+            </div>
+          </div>
+        </button>
+
+        <button type="button" onclick="openVideoModal('Jai Ganesh Deva | Diwali Special | RAOPRIME', 'https://www.youtube.com/embed/M4WhzE6H8MA?autoplay=1')" class="text-left group cursor-pointer space-y-3 focus:outline-none">
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] ring-1 ring-white/[0.06] shadow-lg">
+            <img src="https://i.ytimg.com/vi/M4WhzE6H8MA/mqdefault.jpg" alt="Jai Ganesh Deva" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+            <span class="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
+              <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"><i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i></span>
+            </span>
+            <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-medium text-[#F1F1F1]">Official Audio</span>
+          </div>
+          <div class="flex items-start gap-3">
+            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
+            <div class="min-w-0">
+              <h4 class="text-sm font-medium text-[#F1F1F1] line-clamp-2 leading-snug">Jai Ganesh Deva | Bhajan Special</h4>
+              <p class="text-xs text-[#AAAAAA] mt-1 truncate">Raoprime ${VERIFIED_SVG}</p>
+            </div>
+          </div>
+        </button>
+
+        <button type="button" onclick="openVideoModal('ROHTAK 4 (Official Video) | Amit Saini Rohtakiya', 'https://www.youtube.com/embed/YgBO2pRpBdQ?autoplay=1')" class="text-left group cursor-pointer space-y-3 focus:outline-none">
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] ring-1 ring-white/[0.06] shadow-lg">
+            <img src="https://i.ytimg.com/vi/YgBO2pRpBdQ/mqdefault.jpg" alt="ROHTAK 4 Official Video" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+            <span class="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
+              <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"><i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i></span>
+            </span>
+            <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-medium text-[#F1F1F1]">Music Video</span>
+          </div>
+          <div class="flex items-start gap-3">
+            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
+            <div class="min-w-0">
+              <h4 class="text-sm font-medium text-[#F1F1F1] line-clamp-2 leading-snug">ROHTAK 4 (Official Video) | Amit Saini</h4>
+              <p class="text-xs text-[#AAAAAA] mt-1 truncate">Raoprime ${VERIFIED_SVG}</p>
+            </div>
+          </div>
+        </button>
+
+        <button type="button" onclick="openVideoModal('Shiva Choudhary | Live Show Journey 2026', 'https://www.youtube.com/embed/9N0Vyu7CbiY?autoplay=1')" class="text-left group cursor-pointer space-y-3 focus:outline-none">
+          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] ring-1 ring-white/[0.06] shadow-lg">
+            <img src="https://i.ytimg.com/vi/9N0Vyu7CbiY/mqdefault.jpg" alt="Shiva Choudhary Live Show" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+            <span class="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
+              <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"><i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i></span>
+            </span>
+            <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-medium text-[#F1F1F1]">Tour</span>
+          </div>
+          <div class="flex items-start gap-3">
+            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
+            <div class="min-w-0">
+              <h4 class="text-sm font-medium text-[#F1F1F1] line-clamp-2 leading-snug">Shiva Choudhary | Live Show Journey 2026</h4>
+              <p class="text-xs text-[#AAAAAA] mt-1 truncate">Raoprime ${VERIFIED_SVG}</p>
+            </div>
+          </div>
+        </button>
+
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ======================================================== -->
+  <!-- 6. ARTIST DEMO SUBMISSION DESK                           -->
+  <!-- ======================================================== -->
+  <section id="demodrop" class="py-12 sm:py-16 px-4 sm:px-6 border-t border-[#272727] scroll-mt-16">
+    <div id="submit" class="sr-only"></div>
+
+    <div class="max-w-[1340px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+      
+      <div class="lg:col-span-5 space-y-5">
+        <h2 class="font-display text-3xl sm:text-4xl font-bold text-[#F1F1F1]">
+          Submit a demo for studio review.
+        </h2>
+        <p class="text-sm sm:text-base text-[#AAAAAA] leading-relaxed">
+          Phone voice memos, raw vocals, acoustic takes, or finished stems — share whatever captures your idea honestly. Our sound producers respond inside 48 hours.
+        </p>
+
+        <dl class="divide-y divide-[#272727] border-t border-b border-[#272727] text-xs">
+          <div class="py-3.5 flex items-center justify-between">
+            <dt class="text-[#AAAAAA]">Supported formats</dt>
+            <dd class="text-[#F1F1F1] font-medium">.mp3, .wav, .flac, .m4a, .zip</dd>
+          </div>
+          <div class="py-3.5 flex items-center justify-between">
+            <dt class="text-[#AAAAAA]">Direct upload limit</dt>
+            <dd class="text-[#F1F1F1] font-medium">Up to 50 MB</dd>
+          </div>
+          <div class="py-3.5 flex items-center justify-between">
+            <dt class="text-[#AAAAAA]">Artist copyright</dt>
+            <dd class="text-[#2BA640] font-medium">100% Kept by Creator</dd>
+          </div>
+        </dl>
+      </div>
+
+      <div class="lg:col-span-7 yt-surface-card rounded-2xl p-6 sm:p-8">
+        <form onsubmit="handleDemoSubmit(event)" class="space-y-4">
+          <div id="demoSuccessAlert" class="hidden p-3.5 rounded-xl bg-[#0F5223]/40 text-xs font-medium text-[#C4EED0] flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+            <span>Demo received. Saved to the Raoprime Producer Desk for review within 48 hours.</span>
+          </div>
+          <div id="demoErrorAlert" class="hidden p-3.5 rounded-xl bg-[#601410]/50 text-xs font-medium text-[#F2B8B5]"></div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="space-y-1.5">
+              <label for="demoArtistName" class="text-xs font-medium text-[#CCCCCC] block">Artist or stage name</label>
+              <input id="demoArtistName" type="text" required placeholder="Kabir & The Strings" class="yt-recessed-well w-full focus:border-[#3EA6FF] rounded-xl px-4 py-3 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+            </div>
+            <div class="space-y-1.5">
+              <label for="demoTrackTitle" class="text-xs font-medium text-[#CCCCCC] block">Track title</label>
+              <input id="demoTrackTitle" type="text" required placeholder="Raat Ki Khamoshi" class="yt-recessed-well w-full focus:border-[#3EA6FF] rounded-xl px-4 py-3 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+            </div>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="demoContactInfo" class="text-xs font-medium text-[#CCCCCC] block">Phone or email for studio reply</label>
+            <input id="demoContactInfo" type="text" required placeholder="+91 98XXXXXX10 or artist@email.com" class="yt-recessed-well w-full focus:border-[#3EA6FF] rounded-xl px-4 py-3 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+          </div>
+
+          <div class="space-y-2">
+            <span class="text-xs font-medium text-[#CCCCCC] block">Genre</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="selectGenre(this)" class="genre-chip px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer">Indie Acoustic</button>
+              <button type="button" onclick="selectGenre(this)" class="genre-chip px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#282A2C] text-[#CCCCCC] hover:text-[#F1F1F1] cursor-pointer">Hip-Hop / Rap</button>
+              <button type="button" onclick="selectGenre(this)" class="genre-chip px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#282A2C] text-[#CCCCCC] hover:text-[#F1F1F1] cursor-pointer">Sufi Classical</button>
+              <button type="button" onclick="selectGenre(this)" class="genre-chip px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#282A2C] text-[#CCCCCC] hover:text-[#F1F1F1] cursor-pointer">Haryanvi / Folk</button>
+              <button type="button" onclick="selectGenre(this)" class="genre-chip px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#282A2C] text-[#CCCCCC] hover:text-[#F1F1F1] cursor-pointer">Lofi Chill</button>
+              <button type="button" onclick="selectGenre(this)" class="genre-chip px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#282A2C] text-[#CCCCCC] hover:text-[#F1F1F1] cursor-pointer">Other</button>
+            </div>
+            <input id="demoGenreVal" type="hidden" value="Indie Acoustic">
+          </div>
+
+          <div class="space-y-2">
+            <label for="demoFileInput" class="text-xs font-medium text-[#CCCCCC] block">Audio file or private stream link</label>
+            <div id="demoDropZone" onclick="document.getElementById('demoFileInput').click()" class="cursor-pointer rounded-xl border border-dashed border-white/[0.14] hover:border-[#3EA6FF] bg-[#111214] shadow-inner p-5 text-center transition-colors">
+              <input id="demoFileInput" type="file" accept=".mp3,.wav,.flac,.m4a,.zip,audio/*" class="hidden" onchange="handleFileChosen(this)">
+              <i data-lucide="upload-cloud" class="w-6 h-6 text-[#3EA6FF] mx-auto mb-1.5"></i>
+              <p id="demoFileLabel" class="text-xs font-medium text-[#F1F1F1]">Click or drop audio (.wav, .mp3, .m4a, .zip)</p>
+              <p class="text-[11px] text-[#71717A] mt-0.5">Or paste a SoundCloud / Google Drive link below</p>
+            </div>
+            <div id="demoPreviewWrap" class="hidden pt-1">
+              <audio id="demoPreviewAudio" controls class="w-full h-9 rounded-lg"></audio>
+            </div>
+            <input id="demoTrackUrl" type="url" placeholder="https://drive.google.com/... or https://soundcloud.com/..." class="yt-recessed-well w-full focus:border-[#3EA6FF] rounded-xl px-4 py-3 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="demoStory" class="text-xs font-medium text-[#CCCCCC] block">Notes for the studio</label>
+            <textarea id="demoStory" rows="3" placeholder="Tell us about your song, lyrics, or mixing support you need..." class="yt-recessed-well w-full focus:border-[#3EA6FF] rounded-xl px-4 py-3 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none resize-none"></textarea>
+          </div>
+
+          <button id="demoSubmitBtn" type="submit" class="press-btn w-full py-3 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-sm font-medium inline-flex items-center justify-center gap-2 shadow-[0_8px_24px_rgba(255,255,255,0.12)] cursor-pointer">
+            <i data-lucide="send" class="w-4 h-4"></i>
+            <span>Send Demo to Studio</span>
+          </button>
+        </form>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ======================================================== -->
+  <!-- 7. DEDICATED STUDIO CHAT INVITATION (LINKS TO /chat)     -->
+  <!-- ======================================================== -->
+  <section id="lounge-cta" class="py-12 sm:py-16 px-4 sm:px-6 border-t border-[#272727]">
+    <div class="yt-surface-card max-w-[1340px] mx-auto rounded-2xl p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+      <div class="space-y-3 max-w-2xl">
+        <div class="flex items-center gap-3">
+          <div class="flex -space-x-2">
+            <img src="/assets/rp-logo.jpg" alt="Raoprime Desk" class="w-8 h-8 rounded-full object-cover ring-2 ring-[#1E1F20]">
+            <img src="/assets/cover-vocal.jpg" alt="Audio Producer" class="w-8 h-8 rounded-full object-cover ring-2 ring-[#1E1F20]">
+          </div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#2BA640]">
+            <span class="w-2 h-2 rounded-full bg-[#2BA640]"></span>
+            <span>Studio Chat · Producers Online</span>
+          </span>
+        </div>
+
+        <h2 class="font-display text-2xl sm:text-4xl font-bold text-[#F1F1F1]">
+          Collaborate live in the Raoprime Studio Chat.
+        </h2>
+        <p class="text-sm text-[#AAAAAA] leading-relaxed">
+          Full-screen messaging suite to exchange lossless stems, record instant voice notes, and message our producers with zero login required.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 shrink-0">
+        <a href="/chat" class="press-btn px-7 py-3 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-sm font-medium inline-flex items-center gap-2 shadow-[0_8px_24px_rgba(255,255,255,0.12)] whitespace-nowrap">
+          <span>Open Studio Chat</span>
+          <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+        </a>
+        <a href="#demodrop" class="press-btn px-5 py-3 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] border border-white/[0.06] text-[#F1F1F1] text-sm font-medium whitespace-nowrap">
+          Drop formal demo
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================== -->
+  <!-- 8. SMART FLOATING MINI PLAYER                            -->
+  <!-- ======================================================== -->
+  <div id="floatingDynamicIsland" class="fixed bottom-20 md:bottom-5 left-4 right-4 sm:right-auto sm:left-6 z-40 pointer-events-none transform translate-y-28 opacity-0 flex justify-center sm:justify-start">
+    <div class="pointer-events-auto bg-[#212123]/95 backdrop-blur-2xl border border-white/[0.08] rounded-full px-3.5 py-2 flex items-center gap-3 shadow-2xl max-w-full">
+      <img id="dockThumb" src="/assets/cover-acoustic.jpg" alt="Now playing sleeve" class="w-8 h-8 rounded-full object-cover shrink-0">
+      <div class="flex flex-col min-w-0 max-w-[130px] sm:max-w-[175px]">
+        <span id="dockTitle" class="text-xs font-bold text-[#F1F1F1] truncate">Midnight Ragas</span>
+        <span id="dockArtist" class="text-[10px] text-[#AAAAAA] truncate">Raoprime</span>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" onclick="toggleMainPlayer()" class="w-8 h-8 rounded-full bg-[#F1F1F1] text-[#0F0F0F] flex items-center justify-center cursor-pointer press-btn" aria-label="Mini Player Toggle">
+          <i id="dockPlayIcon" data-lucide="play" class="w-3.5 h-3.5 fill-current ml-0.5"></i>
+          <i id="dockPauseIcon" data-lucide="pause" class="w-3.5 h-3.5 fill-current hidden"></i>
+        </button>
+        <button type="button" onclick="nextTrack()" class="p-1.5 text-[#AAAAAA] hover:text-[#F1F1F1] cursor-pointer" aria-label="Next Track">
+          <i data-lucide="skip-forward" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <button type="button" onclick="dismissDynamicIsland()" class="p-1 text-[#AAAAAA] hover:text-[#F1F1F1] cursor-pointer shrink-0" title="Hide mini player" aria-label="Dismiss mini player">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- ======================================================== -->
+  <!-- 9. CLEAN PRODUCT FOOTER                                  -->
+  <!-- ======================================================== -->
+  <footer class="border-t border-[#272727] py-8 px-4 sm:px-6 bg-[#0F0F0F]">
+    <div class="max-w-[1340px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+      <div class="flex items-center gap-3">
+        <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-8 h-8 rounded-full object-cover">
+        <div>
+          <div class="text-sm font-bold text-[#F1F1F1] inline-flex items-center gap-1.5">
+            <span>Raoprime Foundation</span>
+            ${VERIFIED_SVG}
+          </div>
+          <p class="text-xs text-[#AAAAAA]">Non-profit independent music house · Open to everyone</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-5 text-xs font-medium text-[#AAAAAA]">
+        <a href="#music" class="hover:text-[#F1F1F1] transition-colors">Releases</a>
+        <a href="#manifesto" class="hover:text-[#F1F1F1] transition-colors">Charter</a>
+        <a href="#demodrop" class="hover:text-[#F1F1F1] transition-colors">Submit Demo</a>
+        <a href="/chat" class="hover:text-[#F1F1F1] transition-colors">Studio Chat</a>
+        <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="hover:text-[#F1F1F1] transition-colors">YouTube</a>
+        <a href="/admin" class="hover:text-[#F1F1F1] transition-colors">Producer Desk</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ======================================================== -->
+  <!-- 10. NATIVE MOBILE BOTTOM APP TAB BAR (YOUTUBE MOBILE)    -->
+  <!-- ======================================================== -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-[#0F0F0F]/95 backdrop-blur-xl border-t border-[#272727] grid grid-cols-5 items-center text-[#AAAAAA]" aria-label="Mobile Navigation">
+    <a href="#hero" class="flex flex-col items-center justify-center gap-1 text-[#F1F1F1]">
+      <i data-lucide="home" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium">Home</span>
+    </a>
+    <a href="#music" class="flex flex-col items-center justify-center gap-1 hover:text-[#F1F1F1]">
+      <i data-lucide="disc" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium">Music</span>
+    </a>
+    <a href="#youtube" class="flex flex-col items-center justify-center gap-1 hover:text-[#F1F1F1]">
+      <i data-lucide="play-circle" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium">YouTube</span>
+    </a>
+    <a href="#demodrop" class="flex flex-col items-center justify-center gap-1 hover:text-[#F1F1F1]">
+      <i data-lucide="upload" class="w-5 h-5"></i>
+      <span class="text-[10px] font-medium">Demo</span>
+    </a>
+    <a href="/chat" class="flex flex-col items-center justify-center gap-1 text-[#3EA6FF] hover:text-white relative">
+      <i data-lucide="message-circle" class="w-5 h-5"></i>
+      <span class="text-[10px] font-bold">Chat</span>
+    </a>
+  </nav>
+
+  <!-- ======================================================== -->
+  <!-- 11. VIDEO LIGHTBOX & TOAST                               -->
+  <!-- ======================================================== -->
+  <div id="videoLightboxModal" onclick="if(event.target === this) closeVideoModal()" class="fixed inset-0 bg-black/95 backdrop-blur-md z-50 hidden flex flex-col items-center justify-center p-4">
+    <div class="w-full max-w-4xl space-y-3">
+      <div class="flex items-center justify-between text-[#F1F1F1]">
+        <h4 id="videoModalTitle" class="text-sm font-bold truncate">YouTube Video</h4>
+        <button type="button" onclick="closeVideoModal()" class="p-1.5 rounded-full bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] cursor-pointer" aria-label="Close modal">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-2xl">
+        <iframe id="videoIframe" class="w-full h-full" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      </div>
+    </div>
+  </div>
+
+  <!-- Home Artist Profile Modal -->
+  <div id="homeProfileModal" onclick="if(event.target === this) closeHomeProfileModal()" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="yt-surface-card w-full max-w-md rounded-3xl overflow-hidden flex flex-col max-h-[90dvh]">
+      <div class="px-5 py-4 bg-gradient-to-r from-[#0B57D0]/20 via-[#1E1F20] to-[#282A2C]/60 border-b border-white/[0.08] flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="relative shrink-0">
+            <img id="homeModalAvatarImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Profile avatar" class="w-14 h-14 rounded-full object-cover ring-2 ring-white/20 hidden">
+            <div id="homeModalAvatarInitial" class="w-14 h-14 rounded-full bg-gradient-to-br from-[#1B6EF3] to-[#0B57D0] text-white text-xl font-bold flex items-center justify-center ring-2 ring-white/15">G</div>
+            <label for="homeAvatarFileInput" class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] flex items-center justify-center shadow-lg cursor-pointer" title="Upload photo">
+              <i data-lucide="camera" class="w-3 h-3"></i>
+            </label>
+            <input id="homeAvatarFileInput" type="file" accept="image/*" class="hidden" onchange="handleHomeAvatarUpload(this)">
+          </div>
+          <div class="min-w-0">
+            <h3 id="homePreviewName" class="font-display text-base font-bold text-[#F1F1F1] truncate">Guest Artist</h3>
+            <p id="homePreviewHandle" class="text-xs text-[#AAAAAA] truncate">@studio</p>
+            <button type="button" id="homeRemovePhotoBtn" onclick="removeHomeProfilePhoto()" class="hidden text-[11px] font-medium text-[#F2B8B5] hover:underline cursor-pointer mt-0.5">Remove photo</button>
+          </div>
+        </div>
+        <button type="button" onclick="closeHomeProfileModal()" class="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-[#CCCCCC] hover:text-white flex items-center justify-center cursor-pointer" aria-label="Close profile">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="homeProfileForm" onsubmit="saveHomeProfile(event)" class="p-5 space-y-3.5 overflow-y-auto">
+        <div class="space-y-1.5">
+          <label for="hpNameInput" class="text-xs font-medium text-[#CCCCCC] block">Display or artist name</label>
+          <input id="hpNameInput" type="text" maxlength="80" placeholder="e.g. Kabir Verma" class="yt-recessed-well w-full rounded-xl px-3.5 py-2.5 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none focus:border-[#3EA6FF]">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="hpRoleInput" class="text-xs font-medium text-[#CCCCCC] block">Role / Craft</label>
+          <select id="hpRoleInput" class="yt-recessed-well w-full rounded-xl px-3.5 py-2.5 text-sm text-[#F1F1F1] focus:outline-none focus:border-[#3EA6FF]">
+            <option value="Indie Vocalist">Indie Vocalist</option>
+            <option value="Music Producer">Music Producer</option>
+            <option value="Songwriter / Lyricist">Songwriter / Lyricist</option>
+            <option value="Instrumentalist">Instrumentalist</option>
+            <option value="Sound Engineer">Sound Engineer</option>
+            <option value="Fan / Listener">Fan / Listener</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="hpBioInput" class="text-xs font-medium text-[#CCCCCC] block">Bio / Sound focus</label>
+          <textarea id="hpBioInput" rows="2" maxlength="260" placeholder="Genre, instruments, or release plans..." class="yt-recessed-well w-full rounded-xl px-3.5 py-2.5 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none focus:border-[#3EA6FF] resize-none"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1.5">
+            <label for="hpPhoneInput" class="text-xs font-medium text-[#CCCCCC] block">Phone / WhatsApp</label>
+            <input id="hpPhoneInput" type="tel" maxlength="40" placeholder="+91 98XXXXXX10" class="yt-recessed-well w-full rounded-xl px-3.5 py-2.5 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none focus:border-[#3EA6FF]">
+          </div>
+          <div class="space-y-1.5">
+            <label for="hpEmailInput" class="text-xs font-medium text-[#CCCCCC] block">Email</label>
+            <input id="hpEmailInput" type="email" maxlength="120" placeholder="artist@email.com" class="yt-recessed-well w-full rounded-xl px-3.5 py-2.5 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none focus:border-[#3EA6FF]">
+          </div>
+        </div>
+
+        <div class="pt-1 flex items-center justify-between gap-2">
+          <a href="/chat" class="text-xs font-medium text-[#3EA6FF] hover:underline">Open Studio Chat →</a>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeHomeProfileModal()" class="px-4 py-2 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-xs font-medium text-[#F1F1F1] cursor-pointer">Cancel</button>
+            <button type="submit" id="hpSaveBtn" class="press-btn px-5 py-2 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-xs font-semibold cursor-pointer">Save Profile</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-[70] bg-[#212121] text-[#F1F1F1] text-xs font-medium px-4 py-2.5 rounded-full shadow-2xl hidden transition-opacity pointer-events-none max-w-[88vw]"></div>
+
+  <!-- ======================================================== -->
+  <!-- 12. REAL MULTI-STEM ENGINE & APPLICATION CONTROLLER      -->
+  <!-- ======================================================== -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) window.lucide.createIcons();
+      initHomeUserProfile();
+      initSpectrumCanvas();
+      setupScrollDynamicIsland();
+      setupDemoDropDrag();
+      loadLiveYoutubeFeed();
+      syncMixerUI();
+      updateRoyaltyCalc(250000);
+    });
+
+    const RAOPRIME_TRACKS = [
+      {
+        slug: 'midnight-ragas',
+        title: 'Midnight Ragas (Indie Fusion)',
+        artist: 'Raoprime Collective ft. Underground Strings',
+        genre: 'Indie Sitar Fusion',
+        ytUrl: 'https://www.youtube.com/@raoprime',
+        thumb: '/assets/cover-acoustic.jpg'
+      },
+      {
+        slug: 'dil-se-awaz',
+        title: 'Dil Se Awaz (Acoustic Soul)',
+        artist: 'Raw Studio Sessions',
+        genre: 'Acoustic Soul',
+        ytUrl: 'https://www.youtube.com/@raoprime',
+        thumb: '/assets/cover-vocal.jpg'
+      },
+      {
+        slug: 'underground-frequency',
+        title: 'Underground Frequency',
+        artist: 'Hip-Hop & Spoken Word Movement',
+        genre: 'Spoken Poetry',
+        ytUrl: 'https://www.youtube.com/@raoprime',
+        thumb: '/assets/cover-underground.jpg'
+      },
+      {
+        slug: 'lofi-chai',
+        title: 'Lofi Chai Beats (Royalty-Free)',
+        artist: 'Open Stem Library',
+        genre: 'Creator Lofi',
+        ytUrl: 'https://www.youtube.com/@raoprime',
+        thumb: '/assets/cover-lofi.jpg'
+      }
+    ];
+
+    const STEMS = ['melody', 'chords', 'bass', 'foley'];
+    let stemVols = { melody: 0.85, chords: 0.75, bass: 0.90, foley: 0.60 };
+    let stemMuted = { melody: false, chords: false, bass: false, foley: false };
+    let soloedStemName = null;
+
+    let currentTrackIdx = 0;
+    let isPlaying = false;
+    let playbackSpeed = 1.0;
+    let currentDurationSec = 20;
+    let currentElapsedSec = 0;
+
+    let audioCtx = null;
+    let masterGain = null;
+    let masterAnalyser = null;
+    let stemAudioEls = {};
+    let stemGains = {};
+    let progressRafId = null;
+
+    function initWebAudio() {
+      if (audioCtx) return;
+      try {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext();
+        masterGain = audioCtx.createGain();
+        masterAnalyser = audioCtx.createAnalyser();
+        masterAnalyser.fftSize = 128;
+        masterGain.connect(masterAnalyser);
+        masterAnalyser.connect(audioCtx.destination);
+      } catch (e) {}
+    }
+
+    function stopAllStemAudio() {
+      STEMS.forEach(stem => {
+        const el = stemAudioEls[stem];
+        if (el) {
+          el.pause();
+          el.src = '';
+          el.remove();
+        }
+      });
+      stemAudioEls = {};
+      stemGains = {};
+    }
+
+    function loadTrackStems(idx) {
+      stopAllStemAudio();
+      initWebAudio();
+      const track = RAOPRIME_TRACKS[idx] || RAOPRIME_TRACKS[0];
+      currentElapsedSec = 0;
+
+      STEMS.forEach(stem => {
+        const audio = new Audio('/assets/audio/' + track.slug + '_' + stem + '.wav');
+        audio.crossOrigin = 'anonymous';
+        audio.loop = true;
+        audio.preload = 'auto';
+        audio.playbackRate = playbackSpeed;
+
+        if (audioCtx) {
+          try {
+            const srcNode = audioCtx.createMediaElementSource(audio);
+            const gNode = audioCtx.createGain();
+            gNode.gain.value = stemMuted[stem] ? 0 : stemVols[stem];
+            srcNode.connect(gNode);
+            gNode.connect(masterGain);
+            stemGains[stem] = gNode;
+          } catch (e) {
+            audio.volume = stemMuted[stem] ? 0 : stemVols[stem];
+          }
+        } else {
+          audio.volume = stemMuted[stem] ? 0 : stemVols[stem];
+        }
+
+        if (stem === 'melody') {
+          audio.addEventListener('loadedmetadata', () => {
+            if (isFinite(audio.duration) && audio.duration > 1) {
+              currentDurationSec = Math.round(audio.duration);
+              const tot = document.getElementById('playerTotalTime');
+              if (tot) tot.textContent = formatSec(currentDurationSec);
+            }
+          });
+        }
+        stemAudioEls[stem] = audio;
+      });
+    }
+
+    function formatSec(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return m + ':' + (r < 10 ? '0' : '') + r;
+    }
+
+    function selectTrack(idx) {
+      const wasPlaying = isPlaying;
+      currentTrackIdx = idx;
+      const t = RAOPRIME_TRACKS[idx];
+
+      document.getElementById('activeTrackTitle').textContent = t.title;
+      document.getElementById('activeTrackArtist').textContent = t.artist;
+      document.getElementById('activeTrackBadge').textContent = t.genre;
+      document.getElementById('activeTrackThumb').src = t.thumb;
+      document.getElementById('activeTrackYtLink').href = t.ytUrl;
+
+      document.getElementById('dockTitle').textContent = t.title.split('(')[0].trim();
+      document.getElementById('dockArtist').textContent = t.artist;
+      document.getElementById('dockThumb').src = t.thumb;
+
+      const hTitle = document.getElementById('heroActiveTrackTitle');
+      const hMeta = document.getElementById('heroActiveTrackMeta');
+      const hMini = document.getElementById('heroMiniCover');
+      const hAmbient = document.getElementById('heroAmbientImg');
+      if (hTitle) hTitle.textContent = t.title;
+      if (hMeta) hMeta.textContent = t.genre + ' · 4 WAV Stems';
+      if (hMini) hMini.src = t.thumb;
+      if (hAmbient) hAmbient.src = t.thumb;
+
+      document.querySelectorAll('.track-sleeve').forEach((el, i) => {
+        el.classList.toggle('ring-2', i === idx);
+        el.classList.toggle('ring-[#F1F1F1]', i === idx);
+      });
+
+      if (wasPlaying || Object.keys(stemAudioEls).length > 0) {
+        loadTrackStems(idx);
+      }
+
+      if (!wasPlaying) toggleMainPlayer(true);
+      else STEMS.forEach(s => { if (stemAudioEls[s]) stemAudioEls[s].play().catch(() => {}); });
+    }
+
+    async function toggleMainPlayer(forcePlay = false) {
+      initWebAudio();
+      if (audioCtx && audioCtx.state === 'suspended') {
+        try { await audioCtx.resume(); } catch (e) {}
+      }
+
+      if (!stemAudioEls.melody) loadTrackStems(currentTrackIdx);
+      const nextState = forcePlay ? true : !isPlaying;
+
+      if (nextState) {
+        isPlaying = true;
+        const leadEl = stemAudioEls.melody;
+        const syncPos = leadEl ? leadEl.currentTime : 0;
+        STEMS.forEach(s => {
+          const el = stemAudioEls[s];
+          if (el) {
+            try { el.currentTime = syncPos; } catch (e) {}
+            el.play().catch(() => {});
+          }
+        });
+        startProgressLoop();
+      } else {
+        isPlaying = false;
+        STEMS.forEach(s => { if (stemAudioEls[s]) stemAudioEls[s].pause(); });
+        stopProgressLoop();
+      }
+
+      updatePlaybackIconsUI();
+      updateDynamicIslandVisibility();
+    }
+
+    function updatePlaybackIconsUI() {
+      const togglePair = (playId, pauseId) => {
+        const p = document.getElementById(playId);
+        const q = document.getElementById(pauseId);
+        if (p) p.classList.toggle('hidden', isPlaying);
+        if (q) q.classList.toggle('hidden', !isPlaying);
+      };
+      togglePair('mainPlayIcon', 'mainPauseIcon');
+      togglePair('heroPlayIcon', 'heroPauseIcon');
+      togglePair('heroDockPlayIcon', 'heroDockPauseIcon');
+      togglePair('dockPlayIcon', 'dockPauseIcon');
+
+      const heroBtnText = document.getElementById('heroPlayText');
+      if (heroBtnText) heroBtnText.textContent = isPlaying ? 'Pause playback' : 'Play showcase';
+
+      const pill = document.getElementById('heroSessionStatusPill');
+      if (pill) {
+        pill.textContent = isPlaying ? 'Playing live' : 'Ready';
+        pill.className = isPlaying
+          ? 'px-2.5 py-1 rounded bg-[#FF0033] text-[11px] font-medium text-white'
+          : 'px-2.5 py-1 rounded bg-black/75 text-[11px] font-medium text-[#CCCCCC]';
+      }
+    }
+
+    function nextTrack() { selectTrack((currentTrackIdx + 1) % RAOPRIME_TRACKS.length); }
+    function prevTrack() { selectTrack((currentTrackIdx - 1 + RAOPRIME_TRACKS.length) % RAOPRIME_TRACKS.length); }
+
+    function cyclePlayerSpeed() {
+      playbackSpeed = playbackSpeed === 1.0 ? 1.25 : playbackSpeed === 1.25 ? 1.5 : 1.0;
+      const btn = document.getElementById('playerSpeedBtn');
+      if (btn) btn.textContent = playbackSpeed + 'x';
+      STEMS.forEach(s => { if (stemAudioEls[s]) stemAudioEls[s].playbackRate = playbackSpeed; });
+    }
+
+    function seekMainPlayer(evt) {
+      if (!stemAudioEls.melody) loadTrackStems(currentTrackIdx);
+      const rect = evt.currentTarget.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (evt.clientX - rect.left) / rect.width));
+      const newSec = ratio * currentDurationSec;
+      currentElapsedSec = newSec;
+      STEMS.forEach(s => { if (stemAudioEls[s]) { try { stemAudioEls[s].currentTime = newSec; } catch (e) {} } });
+      updateTimeBarDOM();
+    }
+
+    function startProgressLoop() {
+      stopProgressLoop();
+      const tick = () => {
+        if (!isPlaying) return;
+        const lead = stemAudioEls.melody;
+        if (lead && isFinite(lead.currentTime)) {
+          currentElapsedSec = lead.currentTime % (currentDurationSec || 20);
+        }
+        updateTimeBarDOM();
+        progressRafId = requestAnimationFrame(tick);
+      };
+      progressRafId = requestAnimationFrame(tick);
+    }
+
+    function stopProgressLoop() {
+      if (progressRafId) {
+        cancelAnimationFrame(progressRafId);
+        progressRafId = null;
+      }
+    }
+
+    function updateTimeBarDOM() {
+      const pct = Math.min(100, Math.max(0, (currentElapsedSec / (currentDurationSec || 20)) * 100));
+      const bar = document.getElementById('playerProgressBar');
+      const cur = document.getElementById('playerCurrentTime');
+      if (bar) bar.style.width = pct + '%';
+      if (cur) cur.textContent = formatSec(currentElapsedSec);
+    }
+
+    function setSliderFill(sliderEl, pct) {
+      if (!sliderEl) return;
+      sliderEl.style.background = 'linear-gradient(90deg, #F1F1F1 ' + pct + '%, rgba(255,255,255,0.2) ' + pct + '%)';
+    }
+
+    function syncMixerUI() {
+      STEMS.forEach(stem => {
+        const slider = document.getElementById('stemSlider_' + stem);
+        const fill = document.getElementById('stemFill_' + stem);
+        const thumb = document.getElementById('stemThumb_' + stem);
+        const pctEl = document.getElementById(stem + 'VolText');
+        const muteBtn = document.getElementById('stemMute_' + stem);
+        const soloBtn = document.getElementById('stemSolo_' + stem);
+        const pct = Math.round(stemVols[stem] * 100);
+        const isMuted = Boolean(stemMuted[stem]);
+        const isSolo = soloedStemName === stem;
+
+        if (slider) {
+          slider.value = pct;
+        }
+        if (fill) {
+          fill.style.width = pct + '%';
+          fill.className = isMuted
+            ? 'h-full bg-[#FF4E45]/50 rounded-full transition-[width] duration-75'
+            : (isSolo
+              ? 'h-full bg-gradient-to-r from-[#0B57D0] to-[#3EA6FF] rounded-full transition-[width] duration-75'
+              : 'h-full bg-gradient-to-r from-[#5F6368] to-[#F1F1F1] rounded-full transition-[width] duration-75');
+        }
+        if (thumb) {
+          thumb.style.left = 'calc(' + pct + '% - 7px)';
+        }
+        if (pctEl) pctEl.textContent = pct + '%';
+
+        if (stemGains[stem] && audioCtx) {
+          stemGains[stem].gain.setTargetAtTime(isMuted ? 0 : stemVols[stem], audioCtx.currentTime, 0.015);
+        }
+
+        if (muteBtn) {
+          muteBtn.textContent = isMuted ? 'MUTED' : 'Mute';
+          muteBtn.className = isMuted
+            ? 'flex-1 py-1.5 rounded-full bg-[#3F1D20] text-[#FFB4AB] text-[11px] font-medium transition-colors cursor-pointer'
+            : 'flex-1 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#F1F1F1] transition-colors cursor-pointer';
+        }
+        if (soloBtn) {
+          soloBtn.textContent = isSolo ? 'SOLOED' : 'Solo';
+          soloBtn.className = isSolo
+            ? 'flex-1 py-1.5 rounded-full bg-[#F1F1F1] text-[#0F0F0F] text-[11px] font-bold transition-colors cursor-pointer'
+            : 'flex-1 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#F1F1F1] transition-colors cursor-pointer';
+        }
+      });
+    }
+
+    function adjustStemVolume(stem, val) {
+      initWebAudio();
+      stemVols[stem] = Math.max(0, Math.min(1, Number(val) / 100));
+      syncMixerUI();
+    }
+
+    function toggleStemMute(stem) {
+      initWebAudio();
+      soloedStemName = null;
+      stemMuted[stem] = !stemMuted[stem];
+      syncMixerUI();
+    }
+
+    function soloStem(targetStem) {
+      initWebAudio();
+      if (soloedStemName === targetStem) {
+        soloedStemName = null;
+        STEMS.forEach(s => { stemMuted[s] = false; });
+        syncMixerUI();
+        showToast('All 4 stems active');
+        return;
+      }
+      soloedStemName = targetStem;
+      STEMS.forEach(s => { stemMuted[s] = (s !== targetStem); });
+      syncMixerUI();
+      showToast('Solo active: ' + targetStem);
+    }
+
+    function resetMixerFaders() {
+      initWebAudio();
+      soloedStemName = null;
+      STEMS.forEach(s => {
+        stemMuted[s] = false;
+        stemVols[s] = { melody: 0.85, chords: 0.75, bass: 0.90, foley: 0.60 }[s];
+      });
+      syncMixerUI();
+      showToast('Stem mixer channels reset');
+    }
+
+    function initSpectrumCanvas() {
+      const canvas = document.getElementById('spectrumCanvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const barsCount = 84;
+      const peaks = Array.from({ length: barsCount }, (_, i) => {
+        const env = Math.sin((i / (barsCount - 1)) * Math.PI);
+        const harmonic = Math.abs(Math.sin(i * 0.43) * 0.55 + Math.cos(i * 0.19) * 0.45);
+        return Math.max(0.16, Math.min(0.95, 0.20 + env * 0.48 + harmonic * 0.34));
+      });
+
+      function render() {
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(240, rect.width || canvas.parentElement?.clientWidth || 600);
+        const h = Math.max(36, rect.height || 48);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const targetW = Math.floor(w * dpr);
+        const targetH = Math.floor(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, w, h);
+
+        let freqData = null;
+        if (isPlaying && masterAnalyser) {
+          freqData = new Uint8Array(masterAnalyser.frequencyBinCount);
+          masterAnalyser.getByteFrequencyData(freqData);
+        }
+
+        const totalSlotW = w / barsCount;
+        const barW = Math.max(2, Math.min(3.5, totalSlotW * 0.52));
+        const progressRatio = Math.max(0, Math.min(1, (currentElapsedSec || 0) / (currentDurationSec || 20)));
+        const centerY = h / 2;
+
+        for (let i = 0; i < barsCount; i++) {
+          let amp = peaks[i];
+          if (isPlaying && freqData && freqData.length) {
+            const binIdx = Math.min(freqData.length - 1, Math.floor((i / barsCount) * (freqData.length * 0.72)));
+            const liveVal = (freqData[binIdx] || 0) / 255;
+            amp = Math.max(0.16, Math.min(0.96, amp * 0.65 + liveVal * 0.45));
+          }
+
+          const barH = Math.max(4, amp * (h - 12));
+          const x = i * totalSlotW + (totalSlotW - barW) / 2;
+          const y = centerY - barH / 2;
+          const isPlayed = (i / barsCount) <= progressRatio;
+
+          ctx.fillStyle = isPlayed
+            ? '#F1F1F1'
+            : (isPlaying ? 'rgba(255, 255, 255, 0.34)' : 'rgba(255, 255, 255, 0.20)');
+          if (ctx.roundRect) {
+            ctx.beginPath();
+            ctx.roundRect(x, y, barW, barH, barW / 2);
+            ctx.fill();
+          } else {
+            ctx.fillRect(x, y, barW, barH);
+          }
+        }
+
+        // Precision YouTube Red Playhead Needle
+        const playheadX = Math.max(2, Math.min(w - 2, progressRatio * w));
+        ctx.fillStyle = '#FF0033';
+        ctx.fillRect(playheadX - 1, 5, 2, h - 10);
+
+        ctx.restore();
+        requestAnimationFrame(render);
+      }
+      render();
+    }
+
+    function updateRoyaltyCalc(streamsVal) {
+      const s = Number(streamsVal) || 250000;
+      const pct = Math.max(0, Math.min(100, ((s - 10000) / (2000000 - 10000)) * 100));
+      const fill = document.getElementById('royaltyFill');
+      const thumb = document.getElementById('royaltyThumb');
+      if (fill) fill.style.width = pct + '%';
+      if (thumb) thumb.style.left = 'calc(' + pct + '% - 3px)';
+
+      const grossRupees = Math.round(s * 0.50);
+      const labelTake = Math.round(grossRupees * 0.80);
+      const labelKeep = Math.round(grossRupees * 0.20);
+      const fmt = (n) => '₹' + n.toLocaleString('en-IN');
+
+      document.getElementById('calcStreamsText').textContent = Number(s).toLocaleString('en-US') + ' Streams';
+      document.getElementById('calcArtistKeep').textContent = 'You keep ' + fmt(grossRupees);
+      document.getElementById('calcLabelCut').textContent = 'You keep ' + fmt(labelKeep);
+      document.getElementById('calcLabelTakes').textContent = 'Label keeps ' + fmt(labelTake);
+    }
+
+    let ytFeedData = null;
+    async function loadLiveYoutubeFeed() {
+      try {
+        const res = await fetch('/api/youtube/videos');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.success) {
+          ytFeedData = data;
+          const badge = document.getElementById('ytChannelStatsBadge');
+          if (badge && data.channel) {
+            badge.textContent = '@raoprime · ' + data.channel.subscribers + ' subscribers · ' + data.channel.videoCount + ' videos';
+          }
+          const hVal = document.getElementById('heroYtMetricVal');
+          const hSub = document.getElementById('heroYtMetricSub');
+          if (hVal && data.channel) hVal.textContent = data.channel.subscribers;
+          if (hSub && data.channel) hSub.textContent = data.channel.videoCount + ' YouTube videos';
+        }
+      } catch (e) {}
+    }
+
+    function escapeYtAttr(s) {
+      return String(s || '').replace(/'/g, "\\\\'").replace(/"/g, '&quot;');
+    }
+    function escapeYtHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function switchYoutubeTab(mode) {
+      const fBtn = document.getElementById('ytTabFeatured');
+      const lBtn = document.getElementById('ytTabLatest');
+      const grid = document.getElementById('youtubeVideosGrid');
+      if (!grid || !ytFeedData) return;
+
+      const list = mode === 'latest' ? (ytFeedData.latest || []).slice(0, 4) : (ytFeedData.featured || []).slice(0, 4);
+      if (mode === 'latest') {
+        fBtn.className = 'px-4 py-2 rounded-lg text-xs font-medium bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] cursor-pointer transition-colors';
+        lBtn.className = 'px-4 py-2 rounded-lg text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-colors';
+      } else {
+        lBtn.className = 'px-4 py-2 rounded-lg text-xs font-medium bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] cursor-pointer transition-colors';
+        fBtn.className = 'px-4 py-2 rounded-lg text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-colors';
+      }
+
+      grid.innerHTML = list.map(v => {
+        const title = escapeYtHtml(v.title);
+        const safeJsTitle = escapeYtAttr(v.title);
+        const viewsStr = v.views ? (Number(v.views).toLocaleString('en-IN') + ' views') : (v.duration || '@raoprime');
+        const thumb = 'https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/mqdefault.jpg';
+        return \`
+          <button type="button" onclick="openVideoModal('\${safeJsTitle}', 'https://www.youtube.com/embed/\${v.id}?autoplay=1')" class="text-left group cursor-pointer space-y-3 focus:outline-none">
+            <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] ring-1 ring-white/[0.06] shadow-lg">
+              <img src="\${thumb}" alt="\${title}" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+              <span class="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
+                <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"><svg class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg></span>
+              </span>
+              <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-medium text-[#F1F1F1]">\${escapeYtHtml(viewsStr)}</span>
+            </div>
+            <div class="flex items-start gap-3">
+              <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
+              <div class="min-w-0">
+                <h4 class="text-sm font-medium text-[#F1F1F1] line-clamp-2 leading-snug">\${title}</h4>
+                <p class="text-xs text-[#AAAAAA] mt-1 truncate">Raoprime ${VERIFIED_SVG}</p>
+              </div>
+            </div>
+          </button>\`;
+      }).join('');
+    }
+
+    let islandDismissed = false;
+    let isFormOrChatInView = false;
+
+    function dismissDynamicIsland() {
+      islandDismissed = true;
+      updateDynamicIslandVisibility();
+    }
+
+    function isAnySensitiveSectionVisible() {
+      const ids = ['music', 'demodrop', 'lounge-cta'];
+      const vh = window.innerHeight || 900;
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top < vh * 0.85 && rect.bottom > 110) return true;
+      }
+      return false;
+    }
+
+    function updateDynamicIslandVisibility() {
+      const island = document.getElementById('floatingDynamicIsland');
+      if (!island) return;
+      const inSensitive = isFormOrChatInView || isAnySensitiveSectionVisible();
+      const shouldShow = isPlaying && !islandDismissed && !inSensitive && window.scrollY > 520;
+      island.classList.toggle('translate-y-28', !shouldShow);
+      island.classList.toggle('opacity-0', !shouldShow);
+      island.classList.toggle('pointer-events-none', !shouldShow);
+    }
+
+    function setupScrollDynamicIsland() {
+      window.addEventListener('scroll', updateDynamicIslandVisibility, { passive: true });
+      const sensitiveZones = ['music', 'demodrop', 'lounge-cta'].map(id => document.getElementById(id)).filter(Boolean);
+      if ('IntersectionObserver' in window && sensitiveZones.length) {
+        const visibleSet = new Set();
+        const obs = new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) visibleSet.add(entry.target.id);
+            else visibleSet.delete(entry.target.id);
+          });
+          isFormOrChatInView = visibleSet.size > 0;
+          updateDynamicIslandVisibility();
+        }, { threshold: 0.05 });
+        sensitiveZones.forEach(el => obs.observe(el));
+      }
+      document.addEventListener('focusin', (e) => {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
+          isFormOrChatInView = true;
+          updateDynamicIslandVisibility();
+        }
+      });
+    }
+
+    function selectGenre(btn) {
+      document.querySelectorAll('.genre-chip').forEach(b => {
+        b.className = 'genre-chip px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#282A2C] text-[#CCCCCC] hover:text-[#F1F1F1] cursor-pointer';
+      });
+      btn.className = 'genre-chip px-3.5 py-1.5 rounded-lg text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer';
+      document.getElementById('demoGenreVal').value = btn.textContent;
+    }
+
+    let activeDemoObjectUrl = null;
+    function handleFileChosen(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      document.getElementById('demoFileLabel').textContent = 'Ready: ' + file.name;
+      const previewWrap = document.getElementById('demoPreviewWrap');
+      const previewAudio = document.getElementById('demoPreviewAudio');
+
+      if (activeDemoObjectUrl) URL.revokeObjectURL(activeDemoObjectUrl);
+      if (!file.name.toLowerCase().endsWith('.zip') && previewAudio && previewWrap) {
+        activeDemoObjectUrl = URL.createObjectURL(file);
+        previewAudio.src = activeDemoObjectUrl;
+        previewWrap.classList.remove('hidden');
+      } else if (previewWrap) {
+        previewWrap.classList.add('hidden');
+      }
+    }
+
+    function setupDemoDropDrag() {
+      const zone = document.getElementById('demoDropZone');
+      const fileInput = document.getElementById('demoFileInput');
+      if (!zone || !fileInput) return;
+
+      zone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.classList.add('border-[#3EA6FF]');
+      });
+      zone.addEventListener('dragleave', (e) => {
+        e.preventDefault();
+        zone.classList.remove('border-[#3EA6FF]');
+      });
+      zone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        zone.classList.remove('border-[#3EA6FF]');
+        if (e.dataTransfer?.files?.length) {
+          fileInput.files = e.dataTransfer.files;
+          handleFileChosen(fileInput);
+        }
+      });
+    }
+
+    async function handleDemoSubmit(e) {
+      e.preventDefault();
+      const artist = document.getElementById('demoArtistName').value.trim();
+      const title = document.getElementById('demoTrackTitle').value.trim();
+      const contactInfo = document.getElementById('demoContactInfo').value.trim();
+      const genre = document.getElementById('demoGenreVal').value;
+      const trackUrl = document.getElementById('demoTrackUrl').value.trim();
+      const story = document.getElementById('demoStory').value.trim();
+      const fileInput = document.getElementById('demoFileInput');
+      const file = fileInput.files && fileInput.files[0];
+
+      const alertBox = document.getElementById('demoSuccessAlert');
+      const errBox = document.getElementById('demoErrorAlert');
+      const submitBtn = document.getElementById('demoSubmitBtn');
+
+      if (alertBox) alertBox.classList.add('hidden');
+      if (errBox) errBox.classList.add('hidden');
+
+      if (!file && !trackUrl) {
+        if (errBox) {
+          errBox.textContent = 'Attach an audio file (.mp3, .wav, .zip) or paste a track URL before sending.';
+          errBox.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Uploading to studio desk...';
+      }
+
+      try {
+        const fd = new FormData();
+        fd.append('artistName', artist);
+        fd.append('trackTitle', title);
+        fd.append('contactInfo', contactInfo);
+        fd.append('genre', genre);
+        fd.append('trackUrl', trackUrl);
+        fd.append('story', story);
+        if (file) fd.append('audioFile', file);
+
+        const res = await fetch('/api/demos/submit', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Submission failed');
+        }
+
+        if (alertBox) alertBox.classList.remove('hidden');
+        document.getElementById('demoFileLabel').textContent = 'Click or drop audio (.wav, .mp3, .m4a, .zip)';
+        const previewWrap = document.getElementById('demoPreviewWrap');
+        if (previewWrap) previewWrap.classList.add('hidden');
+        e.target.reset();
+        showToast('Demo received: ' + title);
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err.message;
+          errBox.classList.remove('hidden');
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i data-lucide="send" class="w-4 h-4"></i><span>Send Demo to Studio</span>';
+          if (window.lucide) window.lucide.createIcons();
+        }
+      }
+    }
+
+    function openVideoModal(title, embedUrl) {
+      document.getElementById('videoModalTitle').textContent = title;
+      document.getElementById('videoIframe').src = embedUrl;
+      document.getElementById('videoLightboxModal').classList.remove('hidden');
+    }
+
+    function closeVideoModal() {
+      document.getElementById('videoIframe').src = '';
+      document.getElementById('videoLightboxModal').classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(text) {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = text;
+      toast.classList.remove('hidden');
+      toast.style.opacity = '1';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.classList.add('hidden'), 300);
+      }, 2800);
+    }
+
+    let homeProfileState = { name: '', role: 'Indie Vocalist', bio: '', phoneNumber: '', email: '', photoUrl: null };
+    let homeAvatarDraft = undefined;
+
+    function getOrInitVisitorRoomId() {
+      let id = localStorage.getItem('raoprime_client');
+      if (!id) {
+        id = 'client_' + Math.random().toString(36).slice(2, 7);
+        try { localStorage.setItem('raoprime_client', id); } catch (e) {}
+      }
+      return id;
+    }
+
+    function applyHomeProfileUI() {
+      const displayName = (homeProfileState.name && homeProfileState.name.trim()) ? homeProfileState.name.trim() : 'Guest Artist';
+      const roomId = getOrInitVisitorRoomId();
+      const initChar = (displayName !== 'Guest Artist' ? displayName : roomId).charAt(0).toUpperCase();
+      const activePhoto = homeAvatarDraft !== undefined ? homeAvatarDraft : homeProfileState.photoUrl;
+
+      const setAv = (imgId, initId, url) => {
+        const img = document.getElementById(imgId);
+        const ini = document.getElementById(initId);
+        if (ini) ini.textContent = initChar;
+        if (url) {
+          if (img) { img.src = url; img.classList.remove('hidden'); }
+          if (ini) ini.classList.add('hidden');
+        } else {
+          if (img) { img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; img.classList.add('hidden'); }
+          if (ini) ini.classList.remove('hidden');
+        }
+      };
+
+      setAv('homeNavAvatarImg', 'homeNavAvatarInitial', homeProfileState.photoUrl);
+      setAv('homeModalAvatarImg', 'homeModalAvatarInitial', activePhoto);
+
+      const navName = document.getElementById('homeNavUserName');
+      if (navName) navName.textContent = homeProfileState.name ? displayName : 'Profile';
+
+      const prevName = document.getElementById('homePreviewName');
+      const prevHandle = document.getElementById('homePreviewHandle');
+      const rmBtn = document.getElementById('homeRemovePhotoBtn');
+      if (prevName) prevName.textContent = displayName;
+      if (prevHandle) prevHandle.textContent = (homeProfileState.role && homeProfileState.name) ? (homeProfileState.role + ' · @' + roomId) : ('@' + roomId);
+      if (rmBtn) rmBtn.classList.toggle('hidden', !activePhoto);
+
+      // Prefill Demo Drop desk if fields are blank
+      const artistIn = document.getElementById('demoArtistName');
+      const contactIn = document.getElementById('demoContactInfo');
+      if (artistIn && !artistIn.value && homeProfileState.name) artistIn.value = homeProfileState.name;
+      if (contactIn && !contactIn.value && (homeProfileState.phoneNumber || homeProfileState.email)) {
+        contactIn.value = homeProfileState.phoneNumber || homeProfileState.email;
+      }
+    }
+
+    async function initHomeUserProfile() {
+      try {
+        const cached = JSON.parse(localStorage.getItem('raoprime_profile') || 'null');
+        if (cached) homeProfileState = { ...homeProfileState, ...cached };
+      } catch (e) {}
+      applyHomeProfileUI();
+
+      try {
+        const roomId = getOrInitVisitorRoomId();
+        const res = await fetch('/api/chat/verification?chatId=' + encodeURIComponent(roomId));
+        const d = await res.json();
+        if (d.success) {
+          homeProfileState = {
+            ...homeProfileState,
+            name: d.name || homeProfileState.name || '',
+            role: d.role || homeProfileState.role || 'Indie Vocalist',
+            bio: d.bio || homeProfileState.bio || '',
+            phoneNumber: d.phoneNumber || homeProfileState.phoneNumber || '',
+            email: d.email || homeProfileState.email || '',
+            photoUrl: d.photoUrl !== undefined ? d.photoUrl : homeProfileState.photoUrl
+          };
+          try { localStorage.setItem('raoprime_profile', JSON.stringify(homeProfileState)); } catch (e) {}
+          applyHomeProfileUI();
+        }
+      } catch (e) {}
+    }
+
+    function openHomeProfileModal() {
+      homeAvatarDraft = undefined;
+      document.getElementById('hpNameInput').value = homeProfileState.name || '';
+      document.getElementById('hpRoleInput').value = homeProfileState.role || 'Indie Vocalist';
+      document.getElementById('hpBioInput').value = homeProfileState.bio || '';
+      document.getElementById('hpPhoneInput').value = homeProfileState.phoneNumber || '';
+      document.getElementById('hpEmailInput').value = homeProfileState.email || '';
+      applyHomeProfileUI();
+      document.getElementById('homeProfileModal').classList.remove('hidden');
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function closeHomeProfileModal() {
+      homeAvatarDraft = undefined;
+      document.getElementById('homeProfileModal').classList.add('hidden');
+      applyHomeProfileUI();
+    }
+
+    function handleHomeAvatarUpload(input) {
+      const file = input?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          canvas.width = 256;
+          canvas.height = 256;
+          const minSide = Math.min(img.width, img.height);
+          canvas.getContext('2d').drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, 256, 256);
+          homeAvatarDraft = canvas.toDataURL('image/jpeg', 0.86);
+          applyHomeProfileUI();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      input.value = '';
+    }
+
+    function removeHomeProfilePhoto() {
+      homeAvatarDraft = null;
+      applyHomeProfileUI();
+    }
+
+    async function saveHomeProfile(e) {
+      e.preventDefault();
+      const btn = document.getElementById('hpSaveBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+
+      const roomId = getOrInitVisitorRoomId();
+      const payload = {
+        chatId: roomId,
+        name: document.getElementById('hpNameInput').value.trim(),
+        role: document.getElementById('hpRoleInput').value,
+        bio: document.getElementById('hpBioInput').value.trim(),
+        phoneNumber: document.getElementById('hpPhoneInput').value.trim(),
+        email: document.getElementById('hpEmailInput').value.trim()
+      };
+      if (homeAvatarDraft !== undefined) payload.photoUrl = homeAvatarDraft;
+
+      try {
+        const res = await fetch('/api/chat/profile/update', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.error || 'Could not save');
+        homeProfileState = {
+          ...homeProfileState,
+          name: data.profile?.name || '',
+          role: data.profile?.role || payload.role,
+          bio: data.profile?.bio || '',
+          phoneNumber: data.profile?.phoneNumber || '',
+          email: data.profile?.email || '',
+          photoUrl: data.profile?.photoUrl !== undefined ? data.profile.photoUrl : homeProfileState.photoUrl
+        };
+        homeAvatarDraft = undefined;
+        try { localStorage.setItem('raoprime_profile', JSON.stringify(homeProfileState)); } catch (e2) {}
+        applyHomeProfileUI();
+        closeHomeProfileModal();
+        showToast('User profile updated');
+      } catch (err) {
+        showToast(err.message || 'Save failed');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Save Profile'; }
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeVideoModal();
+        closeHomeProfileModal();
+      }
+    });
+  </script>
+</body>
+</html>`;
+
+fs.writeFileSync(OUT_PATH, htmlContent, 'utf8');
+console.log('✅ OFFICIAL YOUTUBE / AMBIENT HOMEPAGE BUILT AT:', OUT_PATH);

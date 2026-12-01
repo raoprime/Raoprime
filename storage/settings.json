@@ -1,19 +1,19 @@
 {
-  "companyName": "RP Media & Production",
-  "portalTitle": "Secure Client Document & Media Portal",
-  "tagline": "Enterprise TLS 256-Bit Encrypted • Zero Data Loss Resumable Protocol",
+  "companyName": "Raoprime Music Foundation",
+  "portalTitle": "Open Non-Profit Music Collective & Studio Lounge",
+  "tagline": "Music For The Soul • Free For Everyone • 100% Artist Ownership",
   "activeLogo": "/assets/rp-logo.jpg",
-  "supportEmail": "management@rp-records.com",
+  "supportEmail": "raoprime.music@gmail.com",
+  "youtubeChannel": "https://www.youtube.com/@raoprime",
   "enablePublicTracking": true,
   "maxSimultaneousUploads": 3,
-  "themeColor": "#e50914",
+  "themeColor": "#7e192c",
   "allowedCategories": [
-    { "id": "identity", "name": "Client Identity & KYC Proofs", "desc": "Passport, National ID, Driving License, Resident Permit" },
-    { "id": "audio", "name": "Master Audio & Stem Sessions", "desc": "High-Res WAV, FLAC, AIFF, Logic/ProTools Session Zips" },
-    { "id": "video", "name": "4K/8K Video Footage & RAW Renders", "desc": "Uncompressed ProRes, MP4, MOV, Raw Camera Footage" },
-    { "id": "contracts", "name": "Legal, Contracts & Copyright Deeds", "desc": "Splitsheets, Royalty Deeds, Licensing, NDAs, Notarized Forms" },
-    { "id": "corporate", "name": "Corporate, Tax & Invoicing Records", "desc": "Invoices, Tax Declarations, GST, Company Incorporation" },
-    { "id": "artwork", "name": "Artwork & High-Res Graphics", "desc": "PSD, TIFF, Vector, 300DPI Album Covers, Posters" },
-    { "id": "general", "name": "General & Supporting Documents", "desc": "Any supplementary documents or project notes" }
+    { "id": "audio", "name": "Master Audio & Stem Sessions", "desc": "High-Res WAV, FLAC, AIFF, MP3, Logic/ProTools Session Zips" },
+    { "id": "demo", "name": "Unreleased Demos & Voice Memos", "desc": "Raw phone recordings, unplugged sketches, beat drafts" },
+    { "id": "video", "name": "Music Videos & Studio Reels", "desc": "MP4, MOV, Acoustic Live Cuts, BTS Footage" },
+    { "id": "artwork", "name": "Cover Art & Posters", "desc": "300DPI Album Covers, Thumbnails, Lyric Sheets" },
+    { "id": "credits", "name": "Splitsheets & Release Credits", "desc": "Lyricist credits, producer tags, release metadata" },
+    { "id": "general", "name": "General Studio Notes", "desc": "Any supplementary stems or collaboration notes" }
   ]
 }

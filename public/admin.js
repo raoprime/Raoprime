@@ -213,6 +213,12 @@ async function handleAdminWsEvent(payload) {
 
   switch (event) {
         
+    case 'demo:submitted': {
+      showToast('🎵 New artist demo from ' + (payload.demo?.artistName || 'Artist'));
+      loadAdminDemos();
+      break;
+    }
+
     case 'chat:telemetry-updated': {
       const target = allChats.find(c => c.chatId.toLowerCase() === normChatId);
       if (target) {
@@ -233,18 +239,31 @@ async function handleAdminWsEvent(payload) {
       if (target) {
         target.isVerified = Boolean(payload.verified);
         target.verificationStatus = payload.status || (payload.verified ? 'verified' : (payload.photoUrl ? 'pending' : 'none'));
-        target.verifiedPhoto = payload.photoUrl || null;
-        target.phoneNumber = payload.phoneNumber || target.phoneNumber || null;
+        if (payload.photoUrl !== undefined) target.verifiedPhoto = payload.photoUrl || null;
+        if (payload.phoneNumber !== undefined) target.phoneNumber = payload.phoneNumber || null;
+        if (payload.email !== undefined) target.verifiedEmail = payload.email || null;
+        if (payload.name) {
+          target.displayName = payload.name;
+          target.clientName = payload.name;
+        }
+        if (payload.role !== undefined) target.role = payload.role || '';
+        if (payload.bio !== undefined) target.bio = payload.bio || '';
         target.remainingMinutes = payload.remainingMinutes || 0;
       }
       if (activeChatId === payload.chatId) {
+        const displayName = (target && (target.displayName || target.clientName)) || payload.name || activeChatId;
+        const nameEl = document.getElementById('activeClientName');
+        if (nameEl) nameEl.textContent = displayName;
+
         const avatarEl = document.getElementById('activeClientAvatar');
         if (payload.photoUrl) {
-          avatarEl.innerHTML = `<img src="${payload.photoUrl}" class="w-full h-full object-cover rounded-full cursor-pointer" onclick="viewClientVerifiedPhoto('${payload.photoUrl}', '${escapeHtml(target ? target.clientName : activeChatId)}', '${payload.phoneNumber || ''}', '${payload.status || ''}', '${payload.chatId}')">`;
+          avatarEl.innerHTML = `<img src="${payload.photoUrl}" class="w-full h-full object-cover rounded-full cursor-pointer" onclick="viewClientVerifiedPhoto('${payload.photoUrl}', '${escapeHtml(displayName)}', '${payload.phoneNumber || ''}', '${payload.status || ''}', '${payload.chatId}')">`;
+        } else if (payload.photoUrl === null) {
+          avatarEl.textContent = displayName.charAt(0).toUpperCase();
         }
         updateAdminVerificationBadge(target || {
           chatId: payload.chatId,
-          clientName: activeChatId,
+          clientName: displayName,
           isVerified: payload.verified,
           verificationStatus: payload.status,
           verifiedPhoto: payload.photoUrl,
@@ -525,6 +544,7 @@ function startPolling() {
   initAdminWebSocket();
   triggerAdminChatsPoll();
   triggerActiveMsgsPoll();
+  loadAdminDemos();
 }
 
 async function handleAdminLogin(e) {
@@ -555,6 +575,7 @@ async function handleAdminLogin(e) {
       input.value = '';
       hideLoginGateway();
       startPolling();
+      loadAdminDemos();
       showToast('Vault unlocked. Welcome, Admin.');
     } else {
       errorBox.textContent = data.error || 'Authentication failed';
@@ -731,6 +752,10 @@ async function loadAdminChats() {
 }
 
 function filterChats() {
+  if (typeof activeAdminSidebarTab !== 'undefined' && activeAdminSidebarTab === 'demos') {
+    renderAdminDemos();
+    return;
+  }
   const query = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
   const container = document.getElementById('chatsContainer');
   if (!container) return;
@@ -2160,7 +2185,7 @@ function scrollAdminToBottom() {
 function copyClientLink() {
   if (!activeChatId) return;
   const base = window.location.origin;
-  const link = `${base}/?chat=${encodeURIComponent(activeChatId)}`;
+  const link = `${base}/chat?chat=${encodeURIComponent(activeChatId)}`;
   navigator.clipboard.writeText(link).then(() => {
     showToast(`Client link copied!`);
   }).catch(() => {
@@ -2609,7 +2634,7 @@ async function openClientIntelModal() {
 }
 
 function renderClientIntelData(current, intel = {}) {
-  const clientName = current.clientName || activeChatId;
+  const clientName = current.displayName || current.clientName || activeChatId;
   const avatarEl = document.getElementById('intelModalAvatar');
   const nameEl = document.getElementById('intelModalClientName');
   const chatEl = document.getElementById('intelModalChatId');
@@ -2623,6 +2648,11 @@ function renderClientIntelData(current, intel = {}) {
   }
   if (nameEl) nameEl.textContent = clientName;
   if (chatEl) chatEl.textContent = `ID: ${activeChatId}`;
+
+  const roleEl = document.getElementById('intelModalRole');
+  const bioEl = document.getElementById('intelModalBio');
+  if (roleEl) roleEl.textContent = current.role || intel?.role || 'Not specified';
+  if (bioEl) bioEl.textContent = current.bio || intel?.bio || 'No artist bio set yet.';
 
   // Contacts
   const phone = current.phoneNumber || intel?.phone;
@@ -2935,4 +2965,160 @@ function cycleAudioPlaybackRate(playerId) {
 
   audio.playbackRate = nextRate;
   btn.textContent = `${nextRate}x`;
+}
+
+
+// ──────────────────────────────────────────────────────────────
+// Artist Demo Submissions Management (Admin Sidebar Tab)
+// ──────────────────────────────────────────────────────────────
+let activeAdminSidebarTab = 'chats';
+let allDemos = [];
+
+function switchAdminSidebarTab(tab) {
+  activeAdminSidebarTab = tab === 'demos' ? 'demos' : 'chats';
+  const chatsBtn = document.getElementById('tabChatsBtn');
+  const demosBtn = document.getElementById('tabDemosBtn');
+  const chatsEl = document.getElementById('chatsContainer');
+  const demosEl = document.getElementById('demosContainer');
+
+  if (activeAdminSidebarTab === 'demos') {
+    if (chatsBtn) chatsBtn.className = 'flex-1 py-1.5 rounded-full text-[11px] font-bold text-[#aaaaaa] hover:text-[#f1f1f1] transition-all cursor-pointer';
+    if (demosBtn) demosBtn.className = 'flex-1 py-1.5 rounded-full text-[11px] font-bold bg-[#f1f1f1] text-[#0f0f0f] transition-all cursor-pointer flex items-center justify-center gap-1.5';
+    if (chatsEl) chatsEl.classList.add('hidden');
+    if (demosEl) demosEl.classList.remove('hidden');
+    loadAdminDemos();
+  } else {
+    if (chatsBtn) chatsBtn.className = 'flex-1 py-1.5 rounded-full text-[11px] font-bold bg-[#f1f1f1] text-[#0f0f0f] transition-all cursor-pointer';
+    if (demosBtn) demosBtn.className = 'flex-1 py-1.5 rounded-full text-[11px] font-bold text-[#aaaaaa] hover:text-[#f1f1f1] transition-all cursor-pointer flex items-center justify-center gap-1.5';
+    if (chatsEl) chatsEl.classList.remove('hidden');
+    if (demosEl) demosEl.classList.add('hidden');
+  }
+}
+
+async function loadAdminDemos() {
+  if (!adminToken) return;
+  try {
+    const res = await fetch('/api/admin/demos', {
+      headers: { 'x-admin-token': adminToken }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.success && Array.isArray(data.demos)) {
+      allDemos = data.demos;
+      const pendingCount = allDemos.filter(d => d.status === 'pending').length;
+      const badge = document.getElementById('demosBadgeCount');
+      if (badge) {
+        badge.textContent = pendingCount;
+        badge.classList.toggle('hidden', pendingCount === 0);
+      }
+      renderAdminDemos();
+    }
+  } catch (e) {
+    console.warn('Demo load notice:', e.message);
+  }
+}
+
+function renderAdminDemos() {
+  const container = document.getElementById('demosContainer');
+  if (!container) return;
+  const query = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+  const list = query
+    ? allDemos.filter(d =>
+        (d.artistName || '').toLowerCase().includes(query) ||
+        (d.trackTitle || '').toLowerCase().includes(query) ||
+        (d.genre || '').toLowerCase().includes(query)
+      )
+    : allDemos;
+
+  if (list.length === 0) {
+    container.innerHTML = `
+      <div class="py-16 text-center text-slate-500 text-xs space-y-2">
+        <i data-lucide="music" class="w-8 h-8 mx-auto text-slate-600"></i>
+        <p class="font-medium text-slate-400">No artist demos submitted yet</p>
+        <p class="text-[11px] text-slate-600">Submissions from the Demo Drop Studio appear here.</p>
+      </div>`;
+    if (window.lucide) window.lucide.createIcons();
+    return;
+  }
+
+  container.innerHTML = list.map(d => {
+    const statusColors = {
+      pending: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+      shortlisted: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+      reviewed: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
+      archived: 'bg-white/10 text-slate-400 border-white/10'
+    };
+    const badgeCls = statusColors[d.status] || statusColors.pending;
+    const isAudioPlayable = d.file && d.file.audioUrl && !String(d.file.storedName || '').endsWith('.zip');
+    const safeUrl = d.trackUrl && /^https?:\/\//i.test(d.trackUrl) ? d.trackUrl : '';
+
+    return `
+      <div class="p-3.5 rounded-2xl bg-[#101420] border border-white/10 space-y-2.5 text-left select-text">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <h4 class="text-xs font-bold text-white truncate">${escapeHtml(d.trackTitle)}</h4>
+            <p class="text-[11px] text-rose-300 font-semibold truncate">${escapeHtml(d.artistName)} • <span class="text-slate-400 font-normal">${escapeHtml(d.genre || 'Indie')}</span></p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border ${badgeCls} shrink-0">${escapeHtml(d.status || 'pending')}</span>
+        </div>
+
+        ${d.contactInfo ? `<p class="text-[10.5px] font-mono text-sky-300 truncate">Contact: ${escapeHtml(d.contactInfo)}</p>` : ''}
+        ${d.story ? `<p class="text-[11px] text-slate-400 leading-relaxed line-clamp-3">${escapeHtml(d.story)}</p>` : ''}
+
+        ${isAudioPlayable ? `
+          <audio controls preload="none" src="${d.file.audioUrl}?token=${encodeURIComponent(adminToken)}" class="w-full h-8 rounded-lg"></audio>
+          <div class="text-[10px] font-mono text-slate-400 truncate">${escapeHtml(d.file.originalName)} (${escapeHtml(d.file.formattedSize || '')})</div>
+        ` : (d.file ? `
+          <a href="${d.file.audioUrl}?token=${encodeURIComponent(adminToken)}" download class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 underline font-mono">Download ${escapeHtml(d.file.originalName)} (${escapeHtml(d.file.formattedSize || '')})</a>
+        ` : '')}
+
+        ${safeUrl ? `
+          <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-[11px] text-sky-300 hover:text-sky-200 underline break-all">Open Track Link ↗</a>
+        ` : ''}
+
+        <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-white/5 text-[10px] font-semibold">
+          <div class="flex gap-1.5">
+            <button type="button" onclick="updateDemoStatus('${d.id}', 'shortlisted')" class="px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 cursor-pointer">Shortlist</button>
+            <button type="button" onclick="updateDemoStatus('${d.id}', 'reviewed')" class="px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 cursor-pointer">Reviewed</button>
+          </div>
+          <button type="button" onclick="deleteAdminDemo('${d.id}')" class="px-2 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/25 text-rose-300 cursor-pointer">Delete</button>
+        </div>
+      </div>`;
+  }).join('');
+
+  if (window.lucide) window.lucide.createIcons();
+}
+
+async function updateDemoStatus(id, status) {
+  try {
+    const res = await fetch(`/api/admin/demos/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', 'x-admin-token': adminToken },
+      body: JSON.stringify({ status })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`Demo marked as ${status}`);
+      loadAdminDemos();
+    }
+  } catch (e) {
+    showToast('Failed to update demo status');
+  }
+}
+
+async function deleteAdminDemo(id) {
+  if (!confirm('Delete this artist demo submission permanently?')) return;
+  try {
+    const res = await fetch(`/api/admin/demos/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-token': adminToken }
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Demo deleted');
+      loadAdminDemos();
+    }
+  } catch (e) {
+    showToast('Failed to delete demo');
+  }
 }

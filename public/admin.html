@@ -83,24 +83,17 @@
     }
     .gold-btn:active { transform: scale(0.96); }
 
-    /* Executive WhatsApp Dark Mode Wallpaper Texture */
+    /* Official Material Design 3 Dark Workspace Surface (Clean, Zero Speckled Noise) */
     .chat-wallpaper {
-      background-color: #0b0e14;
-      background-image: 
-        radial-gradient(circle at 50% 12%, rgba(100, 19, 34, 0.22) 0%, transparent 65%),
-        url('/assets/chat-wallpaper.svg?v=2.2');
-      background-repeat: no-repeat, repeat;
-      background-size: 100% 500px, 380px 380px;
+      background-color: #131314;
     }
 
-    /* Message Bubbles: Modern Executive WhatsApp/Instagram Grade Precision */
+    /* Message Bubbles: Flagship Google Sapphire & Material 3 Tonal Elevation */
     .bubble-admin-out {
-      background: linear-gradient(145deg, #641322 0%, #4c0e1a 50%, #3a0812 100%);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-top: 1px solid rgba(255, 255, 255, 0.22);
+      background: linear-gradient(180deg, #1B6EF3 0%, #0B57D0 100%);
+      color: #FFFFFF;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 16px rgba(0, 0, 0, 0.32);
       border-radius: 18px 18px 4px 18px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(58, 8, 18, 0.3);
       min-width: 105px;
       width: fit-content;
       max-width: 82%;
@@ -108,12 +101,10 @@
       overflow-wrap: break-word;
     }
     .bubble-admin-in {
-      background: #141824;
-      color: #f8fafc;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-top: 1px solid rgba(255, 255, 255, 0.16);
+      background: #1E1F20;
+      color: #E3E3E3;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 14px rgba(0, 0, 0, 0.28);
       border-radius: 18px 18px 18px 4px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.2);
       min-width: 105px;
       width: fit-content;
       max-width: 82%;
@@ -151,8 +142,8 @@
       animation: messagePopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
     .chat-item.active {
-      background-color: rgba(136, 19, 55, 0.18);
-      border-left: 3px solid #881337;
+      background-color: #28292c;
+      border-left: 3px solid #a8c7fa;
     }
 
     /* Radar Ping Animation for Online Activity Indicator */
@@ -234,15 +225,15 @@
     }
   </style>
 </head>
-<body class="h-[100dvh] w-full max-w-full flex bg-[#07080c] text-slate-100 overflow-hidden select-none">
+<body class="h-[100dvh] w-full max-w-full flex bg-[#131314] text-[#f1f1f1] overflow-hidden select-none">
 
   <!-- ======================================================== -->
   <!-- LEFT SIDEBAR: CLIENT INBOX LIST                          -->
   <!-- ======================================================== -->
-  <aside id="inboxSidebar" class="w-full md:w-80 lg:w-96 h-full flex flex-col bg-[#080a10] border-r border-slate-800/80 shrink-0 z-20">
+  <aside id="inboxSidebar" class="w-full md:w-80 lg:w-96 h-full flex flex-col bg-[#1b1b1d] border-r border-white/[0.06] shrink-0 z-20">
     
     <!-- Sidebar Header: Circular RP Logo + Raoprime Admin -->
-    <div class="h-16 px-4 border-b border-slate-800/80 flex items-center justify-between bg-[#0a0c12]/95 backdrop-blur-md shrink-0 safe-top">
+    <div class="h-16 px-4 border-b border-white/[0.06] flex items-center justify-between bg-[#171719]/95 backdrop-blur-md shrink-0 safe-top">
       <div class="flex items-center gap-3 min-w-0">
         <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-10 h-10 rounded-full object-cover border border-white/20 shadow-md ring-1 ring-white/10 shrink-0">
         <div class="min-w-0">
@@ -263,11 +254,20 @@
       </div>
     </div>
 
-    <!-- Search Bar -->
-    <div class="p-3 border-b border-slate-800/60">
+    <!-- Search Bar + Tab Toggle (Chats vs Artist Demos) -->
+    <div class="p-3 border-b border-white/[0.06] space-y-2.5">
+      <div class="flex gap-1.5 p-1 rounded-full bg-[#131314] border border-white/[0.07]">
+        <button type="button" id="tabChatsBtn" onclick="switchAdminSidebarTab('chats')" class="flex-1 py-1.5 rounded-full text-[11px] font-bold bg-[#f1f1f1] text-[#0f0f0f] transition-all cursor-pointer">
+          Chats
+        </button>
+        <button type="button" id="tabDemosBtn" onclick="switchAdminSidebarTab('demos')" class="flex-1 py-1.5 rounded-full text-[11px] font-bold text-[#aaaaaa] hover:text-[#f1f1f1] transition-all cursor-pointer flex items-center justify-center gap-1.5">
+          <span>Artist Demos</span>
+          <span id="demosBadgeCount" class="hidden px-1.5 py-0.2 rounded-full bg-[#a8c7fa] text-[#0f0f0f] text-[9px] font-black">0</span>
+        </button>
+      </div>
       <div class="relative">
-        <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
-        <input type="search" id="searchInput" oninput="filterChats()" placeholder="Search clients..." class="w-full pl-9 pr-3 py-2 bg-[#12151f] border border-white/10 rounded-xl text-base sm:text-xs text-white placeholder-slate-500 focus:border-white/30">
+        <i data-lucide="search" class="w-4 h-4 text-[#aaaaaa] absolute left-3 top-1/2 -translate-y-1/2"></i>
+        <input type="search" id="searchInput" oninput="filterChats()" placeholder="Search clients or demos..." class="w-full pl-9 pr-3 py-2 bg-[#28292c] border border-white/[0.07] rounded-full text-base sm:text-xs text-[#f1f1f1] placeholder-[#9aa0a6] focus:border-[#a8c7fa]/50">
       </div>
     </div>
 
@@ -279,15 +279,23 @@
       </div>
     </div>
 
+    <!-- Artist Demo Submissions List -->
+    <div id="demosContainer" class="hidden flex-1 overflow-y-auto chat-scroll divide-y divide-slate-800/40 safe-bottom p-2.5 space-y-2.5">
+      <div class="py-16 text-center text-slate-500 text-xs space-y-2">
+        <i data-lucide="music" class="w-8 h-8 mx-auto text-slate-600"></i>
+        <p>No artist demos submitted yet.</p>
+      </div>
+    </div>
+
   </aside>
 
   <!-- ======================================================== -->
   <!-- RIGHT MAIN: SELECTED CLIENT CHAT WORKSPACE              -->
   <!-- ======================================================== -->
-  <main id="chatWorkspace" class="hidden md:flex flex-1 h-full flex-col bg-[#050608] relative">
+  <main id="chatWorkspace" class="hidden md:flex flex-1 h-full flex-col bg-[#131314] relative">
 
     <!-- Active Chat Top Header -->
-    <header class="h-16 px-2.5 sm:px-6 bg-[#0a0c12]/95 border-b border-slate-800/80 backdrop-blur-xl flex items-center justify-between z-20 shrink-0 safe-top">
+    <header class="h-16 px-2.5 sm:px-6 bg-[#171719]/95 border-b border-white/[0.06] backdrop-blur-xl flex items-center justify-between z-20 shrink-0 safe-top">
       
       <div class="flex items-center gap-2 sm:gap-3.5 min-w-0">
         <!-- Back button on mobile -->
@@ -687,6 +695,14 @@
         <div class="flex items-center justify-between text-[11px] pt-1 border-t border-white/5 text-slate-300">
           <span id="intelModalVerifyStatus">Status: Unverified</span>
           <span id="intelModalProvider">Provider: Custom</span>
+        </div>
+        <!-- Artist Craft & Bio -->
+        <div class="p-2.5 rounded-xl bg-black/40 border border-white/5 space-y-1 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] text-slate-400 font-semibold">Artist Role / Craft</span>
+            <span id="intelModalRole" class="text-[11px] font-medium text-[#A8C7FA] truncate">Not specified</span>
+          </div>
+          <p id="intelModalBio" class="text-[11px] text-slate-300 leading-relaxed pt-0.5">No artist bio set yet.</p>
         </div>
       </div>
 

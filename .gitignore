@@ -1,12 +1,21 @@
 node_modules/
 .env
+.env.*
+firebase-key.json
+*-key.json
 .vercel/
 storage/vault/*
 storage/chunks/*
+storage/demos/*
 !storage/vault/.gitkeep
 !storage/chunks/.gitkeep
+!storage/demos/.gitkeep
 *.log
 
 scratch/
+scratch_inspection/
+scratch_inspection_journey/
+public/verification_screenshots/
+.gemini/
 .agents/
 capture_*.js
