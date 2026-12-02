@@ -173,14 +173,14 @@ const html = `<!DOCTYPE html>
       </div>
 
       <!-- Active Selected Thread Pill (M3 Active Container #282A2C) -->
-      <div class="inbox-item p-3 rounded-2xl bg-[#282A2C] flex items-center gap-3 cursor-pointer" data-label="raoprime official studio desk" onclick="document.getElementById('messageInput')?.focus()">
+      <div class="inbox-item p-3 rounded-2xl bg-[#282A2C] flex items-center gap-3 cursor-pointer" data-label="raoprime direct desk" onclick="document.getElementById('messageInput')?.focus()">
         <div class="relative shrink-0">
-          <img src="/assets/rp-logo.jpg" alt="Raoprime Studio" class="w-11 h-11 rounded-full object-cover">
+          <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-11 h-11 rounded-full object-cover">
           <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#2BA640] border-2 border-[#282A2C]"></span>
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-medium text-[#F1F1F1] truncate">Raoprime Official ${VERIFIED_SVG}</span>
+            <span class="text-xs font-medium text-[#F1F1F1] truncate">Raoprime ${VERIFIED_SVG}</span>
           </div>
           <p id="inboxLastSnippet" class="text-[11px] text-[#AAAAAA] truncate mt-0.5">Active now · Zero login room</p>
         </div>
@@ -316,10 +316,10 @@ const html = `<!DOCTYPE html>
       <button type="button" onclick="openStoryViewerModal('official')" class="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group">
         <div class="w-12 h-12 rounded-full p-[2px] bg-[#8AB4F8]/80 group-hover:scale-105 transition-transform">
           <div class="w-full h-full rounded-full bg-[#131314] p-[2px]">
-            <img src="/assets/rp-logo.jpg" alt="Official" class="w-full h-full object-cover rounded-full">
+            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-full h-full object-cover rounded-full">
           </div>
         </div>
-        <span class="text-[11px] text-[#AAAAAA] group-hover:text-[#E3E3E3]">Official</span>
+        <span class="text-[11px] text-[#AAAAAA] group-hover:text-[#E3E3E3]">Raoprime</span>
       </button>
 
       <button type="button" onclick="openStoryViewerModal('vault')" class="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group">
@@ -360,7 +360,7 @@ const html = `<!DOCTYPE html>
             <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-16 h-16 rounded-full object-cover mx-auto">
             <div class="space-y-1.5">
               <div class="font-display text-2xl sm:text-3xl font-bold bg-gradient-to-r from-[#F1F1F1] to-[#A8C7FA] bg-clip-text text-transparent">
-                Hello from Raoprime Studio
+                Hello from Raoprime
               </div>
               <p class="text-xs text-[#AAAAAA]">@raoprime · Non-Profit Music Collective · Free Mixing & Stems</p>
             </div>
@@ -521,7 +521,7 @@ const html = `<!DOCTYPE html>
       <div class="text-center space-y-2 pb-5 border-b border-white/[0.08]">
         <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-16 h-16 rounded-full object-cover mx-auto">
         <div class="inline-flex items-center gap-1 text-sm font-bold text-[#F1F1F1]">
-          <span>Raoprime Studio</span>
+          <span>Raoprime</span>
           ${VERIFIED_SVG}
         </div>
         <p class="text-xs text-[#AAAAAA]">Open Non-Profit Collective · Response &lt;48h</p>

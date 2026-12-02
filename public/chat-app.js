@@ -1222,7 +1222,7 @@ function renderMessages(messages) {
         <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-16 h-16 rounded-full object-cover mx-auto">
         <div class="space-y-1.5">
           <div class="font-display text-2xl sm:text-3xl font-bold bg-gradient-to-r from-[#F1F1F1] to-[#A8C7FA] bg-clip-text text-transparent">
-            Hello from Raoprime Studio
+            Hello from Raoprime
           </div>
           <p class="text-xs text-[#AAAAAA]">@raoprime · Non-Profit Music Collective · Free Mixing &amp; Stems</p>
         </div>
@@ -3482,12 +3482,12 @@ function sendStoryReplyText() {
 // ──────────────────────────────────────────────────────────────
 const RAOPRIME_STORIES = {
   official: {
-    title: 'Raoprime Official',
+    title: 'Raoprime',
     badge: '✓ Verified Channel',
     sticker: '🔥 VIP CLIENT CHANNEL',
     avatar: '/assets/rp-logo.jpg',
-    heading: 'Welcome to Raoprime Executive Portal',
-    desc: 'The official executive portal for secure file transfers, direct master audio review, and priority creative collaboration.',
+    heading: 'Welcome to Raoprime',
+    desc: 'Direct portal for secure file transfers, master audio review, and priority creative collaboration.',
     iconSvg: `<svg class="w-12 h-12 text-rose-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`,
     actionText: 'Say Hello',
     actionHandler: () => {

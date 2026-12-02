@@ -778,7 +778,7 @@ const htmlContent = `<!DOCTYPE html>
         </div>
 
         <h2 class="font-display text-2xl sm:text-4xl font-bold text-[#F1F1F1]">
-          Collaborate live in the Raoprime Studio Chat.
+          Collaborate live on Raoprime Chat.
         </h2>
         <p class="text-sm text-[#AAAAAA] leading-relaxed">
           Full-screen messaging suite to exchange lossless stems, record instant voice notes, and message our producers with zero login required.

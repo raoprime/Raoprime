@@ -1,4 +1,4 @@
-// Raoprime Official Service Worker
+// Raoprime Service Worker
 // Enables Native Android / Desktop OS Notification Panel Alerts and Background Sync
 
 const CACHE_NAME = 'raoprime-v2.4';
