@@ -153,6 +153,19 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Official Android APK Direct Download (must run before static middleware for strict MIME headers)
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v1.0.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+  if (!fs.existsSync(ANDROID_APK_PATH)) {
+    return res.status(404).json({ error: 'Android APK package not found on server' });
+  }
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v1.0.0.apk"');
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  return res.sendFile(ANDROID_APK_PATH);
+});
+
 app.use(express.static(path.join(ROOT_DIR, 'public'), {
   index: false,
   setHeaders: (res, pathUrl) => {
