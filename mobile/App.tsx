@@ -2,7 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
   useFonts,
   PlusJakartaSans_500Medium,
@@ -25,6 +25,7 @@ import { AudioProvider } from './src/context/audio-context';
 import { ChatScreen } from './src/screens/chat-screen';
 import { DemoScreen } from './src/screens/demo-screen';
 import { HomeScreen } from './src/screens/home-screen';
+import { MusicScreen } from './src/screens/music-screen';
 import { YouScreen } from './src/screens/you-screen';
 import { Colors, Fonts, Radii, Shadows, Spacing } from './src/theme';
 
@@ -42,9 +43,6 @@ function RaoprimeShell() {
     checkAppUpdate,
     installAppUpdate,
   } = useApp();
-  const insets = useSafeAreaInsets();
-  const toastTopOffset = Math.max(insets.top + 6, 8);
-
   if (!hydrated) {
     return (
       <View style={styles.splashLoading}>
@@ -54,16 +52,30 @@ function RaoprimeShell() {
   }
 
   return (
-    <View style={styles.shell}>
+    <SafeAreaView style={styles.shell} edges={['top', 'bottom']}>
       <TopAppBar />
 
-      {/* Keep tab views mounted so scroll positions and drafts persist across switches */}
+      {toastMessage ? (
+        <View style={styles.toastBanner} pointerEvents="none">
+          <Ionicons name="checkmark-circle" size={14} color={Colors.accentGreen} />
+          <ThemedText variant="caption" style={styles.toastText} numberOfLines={1}>
+            {toastMessage}
+          </ThemedText>
+        </View>
+      ) : null}
+
       <View style={styles.stage}>
         <View
           style={activeTab === 'home' ? styles.tabPane : styles.tabHidden}
           pointerEvents={activeTab === 'home' ? 'auto' : 'none'}
         >
           <HomeScreen />
+        </View>
+        <View
+          style={activeTab === 'music' ? styles.tabPane : styles.tabHidden}
+          pointerEvents={activeTab === 'music' ? 'auto' : 'none'}
+        >
+          <MusicScreen />
         </View>
         <View
           style={activeTab === 'chat' ? styles.tabPane : styles.tabHidden}
@@ -192,21 +204,7 @@ function RaoprimeShell() {
           </Pressable>
         </Pressable>
       </Modal>
-
-      {toastMessage ? (
-        <View
-          pointerEvents="none"
-          style={[styles.toastWrap, { top: toastTopOffset }]}
-        >
-          <View style={styles.toastPill}>
-            <Ionicons name="checkmark-circle" size={15} color={Colors.accentGreen} />
-            <ThemedText variant="caption" style={styles.toastText}>
-              {toastMessage}
-            </ThemedText>
-          </View>
-        </View>
-      ) : null}
-    </View>
+    </SafeAreaView>
   );
 }
 
@@ -261,24 +259,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toastWrap: {
-    position: 'absolute',
-    left: Spacing.lg,
-    right: Spacing.lg,
-    alignItems: 'center',
-    zIndex: 99,
-  },
-  toastPill: {
+  toastBanner: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 8,
-    backgroundColor: 'rgba(24, 26, 33, 0.96)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
+    backgroundColor: '#122219',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(34, 197, 94, 0.35)',
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
-    borderRadius: Radii.pill,
-    boxShadow: Shadows.floating,
+    paddingVertical: 8,
   },
   toastText: {
     color: Colors.textPrimary,

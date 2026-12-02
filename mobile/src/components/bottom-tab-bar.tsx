@@ -1,9 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../context/app-context';
-import { Colors, Fonts, Radii, Spacing } from '../theme';
+import { Colors, Fonts, Spacing } from '../theme';
 import type { AppTabKey } from '../types/raoprime';
 import { triggerSelectionHaptic } from '../utils/haptics';
 
@@ -16,6 +15,12 @@ interface TabItemConfig {
 
 const TABS: TabItemConfig[] = [
   { key: 'home', label: 'Home', activeIcon: 'home', idleIcon: 'home-outline' },
+  {
+    key: 'music',
+    label: 'Music',
+    activeIcon: 'musical-notes',
+    idleIcon: 'musical-notes-outline',
+  },
   {
     key: 'chat',
     label: 'Chat',
@@ -37,16 +42,14 @@ const TABS: TabItemConfig[] = [
 ];
 
 /**
- * Native 4-tab bottom navigation bar with active Material-style pill indicator.
+ * Clean 5-tab bottom navigation bar with crisp icons and single-word labels.
  */
 export function BottomTabBar() {
-  const insets = useSafeAreaInsets();
   const { activeTab, setActiveTab, messages, isUpdateAvailable } = useApp();
-
   const hasUnreadChat = messages.some((m) => m.sender !== 'Client' && m.status !== 'seen');
 
   return (
-    <View style={[styles.container, { paddingBottom: Math.max(insets.bottom, 6) }]}>
+    <View style={styles.container}>
       <View style={styles.row}>
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
@@ -61,22 +64,25 @@ export function BottomTabBar() {
                 triggerSelectionHaptic();
                 setActiveTab(tab.key);
               }}
-              style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.78 }]}
+              style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.7 }]}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
               accessibilityLabel={tab.label}
             >
-              <View style={[styles.iconPill, isActive && styles.iconPillActive]}>
+              <View style={styles.iconWrap}>
                 <Ionicons
                   name={isActive ? tab.activeIcon : tab.idleIcon}
-                  size={21}
-                  color={isActive ? Colors.accentWhite : Colors.textSecondary}
+                  size={22}
+                  color={isActive ? Colors.accentWhite : Colors.textMuted}
                 />
                 {showBadge ? (
                   <View
                     style={[
                       styles.badgeDot,
-                      { backgroundColor: tab.key === 'you' ? Colors.accentBlue : Colors.accentGreen },
+                      {
+                        backgroundColor:
+                          tab.key === 'you' ? Colors.accentBlue : Colors.accentGreen,
+                      },
                     ]}
                   />
                 ) : null}
@@ -94,11 +100,11 @@ export function BottomTabBar() {
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: Colors.tabBarBg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.borderLight,
-    paddingTop: 5,
-    zIndex: 25,
+    backgroundColor: Colors.background,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderSubtle,
+    paddingTop: 6,
+    paddingBottom: 6,
   },
   row: {
     flexDirection: 'row',
@@ -113,28 +119,25 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     gap: 2,
   },
-  iconPill: {
-    paddingHorizontal: 14,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
+  iconWrap: {
     position: 'relative',
-  },
-  iconPillActive: {
-    backgroundColor: Colors.surfaceHighest,
+    width: 26,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   badgeDot: {
     position: 'absolute',
-    top: 3,
-    right: 11,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    top: 0,
+    right: 0,
+    width: 7,
+    height: 7,
+    borderRadius: 4,
   },
   label: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 10.5,
-    color: Colors.textSecondary,
-    letterSpacing: 0.1,
+    color: Colors.textMuted,
   },
   labelActive: {
     fontFamily: Fonts.bodySemiBold,

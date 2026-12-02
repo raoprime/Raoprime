@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "1.3.0",
-  "latestVersionCode": 4,
+  "latestVersion": "1.4.0",
+  "latestVersionCode": 5,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Complete flagship redesign across every tab: preserved tab state, Producer Desk welcome & Quick Studio Topics in Chat, A&R Submissions Queue, YouTube-style Account Hub & Saved Stems library, ambient MiniPlayer/FullPlayer gradients, and non-blocking top Dynamic Island toasts."
+  "releaseNotes": "Original Raoprime creator studio redesign with zero clutter: opaque Android safe-area status bar fix, dedicated Soundstage Music 5th tab, clean split Home showcase, untruncated Chat header, wrapped pills with zero edge clipping, and inline non-blocking toast banners."
 }

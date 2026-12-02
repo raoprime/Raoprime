@@ -125,7 +125,7 @@ export interface ServerEndpointState {
   resolvedUrl: string;
 }
 
-export type AppTabKey = 'home' | 'chat' | 'demo' | 'you';
+export type AppTabKey = 'home' | 'music' | 'chat' | 'demo' | 'you';
 
 export interface StoryHighlight {
   id: string;

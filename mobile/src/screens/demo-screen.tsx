@@ -12,7 +12,6 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import { LinearGradient } from 'expo-linear-gradient';
 import { DEMO_GENRES } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
@@ -26,8 +25,7 @@ import { ThemedText } from '../components/themed-text';
 type DemoTabMode = 'submit' | 'queue';
 
 /**
- * Flagship Artist A&R Portal with Studio Charter header, segmented New Demo /
- * Submissions Queue switcher, dropzone file picker, and persistent history.
+ * Clean, zero-clutter Demo Intake Desk & Submission Queue.
  */
 export function DemoScreen() {
   const { chatId, profile, serverState, setActiveTab, showToast } = useApp();
@@ -84,7 +82,7 @@ export function DemoScreen() {
       return;
     }
     if (!selectedFile && !trackUrl.trim()) {
-      showToast('Select an audio file or paste a stream link');
+      showToast('Attach an audio file or paste a stream link');
       return;
     }
 
@@ -141,282 +139,203 @@ export function DemoScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Flagship Gradient A&R Charter Card */}
-        <LinearGradient
-          colors={['#20263D', '#14161E']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.charterCard}
-        >
-          <View style={styles.charterTop}>
-            <View style={styles.eyebrowPill}>
-              <Ionicons name="sparkles" size={11} color={Colors.accentBlue} />
-              <Text style={styles.eyebrowText}>RAOPRIME A&amp;R · OPEN CALL</Text>
-            </View>
-            <Text style={styles.charterBadge}>Zero Fees</Text>
+        {/* Clean Minimal Title Header */}
+        <View style={styles.topHeader}>
+          <View style={{ flex: 1 }}>
+            <ThemedText variant="sectionTitle" style={styles.pageTitle}>
+              Submit Demo
+            </ThemedText>
+            <Text style={styles.pageSub}>100% artist ownership · Direct A&amp;R review</Text>
           </View>
 
-          <ThemedText variant="heroTitle" style={styles.charterTitle}>
-            Pitch your unreleased track
-          </ThemedText>
-          <Text style={styles.charterSub}>
-            Direct listening desk with Affaque Ahmed&apos;s production engineers — artists keep 100%
-            master rights and creative ownership.
-          </Text>
-
-          <View style={styles.metricRow}>
-            <View style={styles.metricBox}>
-              <Text style={styles.metricVal}>100%</Text>
-              <Text style={styles.metricLbl}>Master Rights</Text>
-            </View>
-            <View style={styles.metricDivider} />
-            <View style={styles.metricBox}>
-              <Text style={styles.metricVal}>&lt; 48h</Text>
-              <Text style={styles.metricLbl}>Studio Reply</Text>
-            </View>
-            <View style={styles.metricDivider} />
-            <View style={styles.metricBox}>
-              <Text style={styles.metricVal}>WAV/MP3</Text>
-              <Text style={styles.metricLbl}>Direct Stems</Text>
-            </View>
-          </View>
-        </LinearGradient>
-
-        {/* Segmented Intake vs Queue Switcher */}
-        <View style={styles.segmentWrap}>
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
-              setMode('submit');
+              setMode(mode === 'submit' ? 'queue' : 'submit');
             }}
-            style={[styles.segmentBtn, mode === 'submit' && styles.segmentBtnActive]}
+            style={styles.queueTogglePill}
           >
-            <Text style={[styles.segmentText, mode === 'submit' && styles.segmentTextActive]}>
-              New Submission
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setMode('queue');
-            }}
-            style={[styles.segmentBtn, mode === 'queue' && styles.segmentBtnActive]}
-          >
-            <Text style={[styles.segmentText, mode === 'queue' && styles.segmentTextActive]}>
-              My Demos ({submittedDemos.length})
+            <Text style={styles.queueToggleText}>
+              {mode === 'submit' ? `Queue (${submittedDemos.length})` : 'New Demo'}
             </Text>
           </Pressable>
         </View>
 
-        {/* Verified Receipt Card */}
         {receipt ? (
           <View style={styles.receiptCard}>
-            <View style={styles.receiptHeader}>
-              <Ionicons name="checkmark-circle" size={22} color={Colors.accentGreen} />
+            <View style={styles.receiptTop}>
+              <Ionicons name="checkmark-circle" size={20} color={Colors.accentGreen} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.receiptTitle}>Queued: {receipt.trackTitle}</Text>
                 <Text style={styles.receiptMeta}>
-                  {receipt.artistName} · {receipt.genre} · Ref {receipt.id}
+                  {receipt.artistName} · {receipt.genre}
                 </Text>
               </View>
             </View>
-            <View style={styles.receiptActions}>
-              <Pressable
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setActiveTab('chat');
-                }}
-                style={({ pressed }) => [styles.receiptLinkBtn, pressed && { opacity: 0.85 }]}
-              >
-                <Ionicons name="chatbubble-outline" size={14} color={Colors.accentBlue} />
-                <Text style={styles.receiptLinkText}>Discuss in Producer Desk</Text>
-              </Pressable>
-
-              <Pressable onPress={() => setMode('queue')} style={styles.receiptQueueLink}>
-                <Text style={styles.receiptQueueText}>View queue</Text>
-              </Pressable>
-            </View>
+            <Pressable
+              onPress={() => {
+                triggerSelectionHaptic();
+                setActiveTab('chat');
+              }}
+              style={styles.receiptActionRow}
+            >
+              <Text style={styles.receiptLink}>Message Producer Desk</Text>
+              <Ionicons name="chevron-forward" size={14} color={Colors.accentBlue} />
+            </Pressable>
           </View>
         ) : null}
 
         {mode === 'queue' ? (
-          <View style={styles.queueCard}>
+          <View style={styles.card}>
             {submittedDemos.length === 0 ? (
               <View style={styles.emptyQueue}>
-                <Ionicons name="disc-outline" size={34} color={Colors.textMuted} />
                 <Text style={styles.emptyQueueTitle}>No demos queued yet</Text>
                 <Text style={styles.emptyQueueSub}>
-                  Pitch your first song or stem demo and track A&amp;R review status here.
+                  Send your first track or audio link to track studio review status here.
                 </Text>
-                <Pressable onPress={() => setMode('submit')} style={styles.submitBtnCompact}>
+                <Pressable onPress={() => setMode('submit')} style={styles.submitBtn}>
                   <Text style={styles.submitText}>Submit first demo</Text>
                 </Pressable>
               </View>
             ) : (
-              submittedDemos.map((item) => (
-                <View key={item.id} style={styles.queueItem}>
-                  <View style={styles.queueIconCircle}>
-                    <Ionicons name="musical-notes" size={17} color={Colors.accentBlue} />
+              submittedDemos.map((item, idx) => (
+                <View key={item.id}>
+                  <View style={styles.queueItem}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.queueTitle} numberOfLines={1}>
+                        {item.trackTitle}
+                      </Text>
+                      <Text style={styles.queueSub} numberOfLines={1}>
+                        {item.artistName} · {item.genre} · {formatTimeShort(item.submittedAt)}
+                      </Text>
+                    </View>
+                    <View style={styles.statusPill}>
+                      <Text style={styles.statusPillText}>{item.status}</Text>
+                    </View>
                   </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.queueTitle} numberOfLines={1}>
-                      {item.trackTitle}
-                    </Text>
-                    <Text style={styles.queueSub} numberOfLines={1}>
-                      {item.artistName} · {item.genre} · {formatTimeShort(item.submittedAt)}
-                    </Text>
-                  </View>
-                  <View style={styles.statusPill}>
-                    <Text style={styles.statusPillText}>{item.status}</Text>
-                  </View>
+                  {idx < submittedDemos.length - 1 ? <View style={styles.divider} /> : null}
                 </View>
               ))
             )}
           </View>
         ) : (
-          <View style={styles.formStack}>
-            {/* Section 1: Artist & Genre Identity */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionEyebrow}>1 · TRACK IDENTITY</Text>
+          <View style={styles.card}>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Artist / Project Name *</Text>
+              <TextInput
+                value={artistName}
+                onChangeText={setArtistName}
+                placeholder="e.g. Kabir & The Strings"
+                placeholderTextColor={Colors.textMuted}
+                style={styles.input}
+              />
+            </View>
 
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Artist / Project Name *</Text>
-                <TextInput
-                  value={artistName}
-                  onChangeText={setArtistName}
-                  placeholder="e.g. Kabir & The Strings"
-                  placeholderTextColor={Colors.textMuted}
-                  style={styles.input}
-                />
-              </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Track Title *</Text>
+              <TextInput
+                value={trackTitle}
+                onChangeText={setTrackTitle}
+                placeholder="Raat Ki Khamoshi"
+                placeholderTextColor={Colors.textMuted}
+                style={styles.input}
+              />
+            </View>
 
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Track Title *</Text>
-                <TextInput
-                  value={trackTitle}
-                  onChangeText={setTrackTitle}
-                  placeholder="Raat Ki Khamoshi"
-                  placeholderTextColor={Colors.textMuted}
-                  style={styles.input}
-                />
-              </View>
-
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Primary Genre</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.genreRow}
-                >
-                  {DEMO_GENRES.map((g) => {
-                    const selected = genre === g;
-                    return (
-                      <Pressable
-                        key={g}
-                        onPress={() => {
-                          triggerSelectionHaptic();
-                          setGenre(g);
-                        }}
-                        style={[
-                          styles.genreChip,
-                          selected ? styles.genreChipActive : styles.genreChipIdle,
-                        ]}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                      >
-                        <Text
-                          style={[
-                            styles.genreText,
-                            selected && { color: Colors.textInverse },
-                          ]}
-                        >
-                          {g}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </ScrollView>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Genre</Text>
+              <View style={styles.genreWrap}>
+                {DEMO_GENRES.map((g) => {
+                  const selected = genre === g;
+                  return (
+                    <Pressable
+                      key={g}
+                      onPress={() => {
+                        triggerSelectionHaptic();
+                        setGenre(g);
+                      }}
+                      style={[
+                        styles.genreChip,
+                        selected ? styles.genreChipActive : styles.genreChipIdle,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                    >
+                      <Text style={[styles.genreText, selected && { color: Colors.textInverse }]}>
+                        {g}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
 
-            {/* Section 2: Audio File, Link & Notes */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionEyebrow}>2 · MASTER AUDIO OR LINK</Text>
-
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Master Audio File</Text>
               <Pressable
                 onPress={handlePickAudio}
-                style={({ pressed }) => [styles.dropZone, pressed && { opacity: 0.85 }]}
+                style={({ pressed }) => [styles.fileBtn, pressed && { opacity: 0.85 }]}
                 accessibilityRole="button"
                 accessibilityLabel="Select audio file for demo"
               >
-                <View style={styles.dropIconCircle}>
-                  <Ionicons
-                    name={selectedFile ? 'musical-note' : 'cloud-upload-outline'}
-                    size={22}
-                    color={selectedFile ? Colors.accentGreen : Colors.accentBlue}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.dropTitle} numberOfLines={1}>
-                    {selectedFile ? selectedFile.name : 'Choose WAV, MP3 or ZIP Stems'}
-                  </Text>
-                  <Text style={styles.dropSub}>
-                    {selectedFile
-                      ? `${Math.max(1, Math.round((selectedFile.size || 0) / 1024))} KB ready`
-                      : 'Supports studio lossless files up to 50 MB'}
-                  </Text>
-                </View>
+                <Ionicons
+                  name={selectedFile ? 'musical-note' : 'cloud-upload-outline'}
+                  size={19}
+                  color={selectedFile ? Colors.accentGreen : Colors.accentBlue}
+                />
+                <Text style={styles.fileBtnText} numberOfLines={1}>
+                  {selectedFile
+                    ? selectedFile.name
+                    : 'Choose WAV, MP3 or ZIP Stems'}
+                </Text>
                 {selectedFile ? (
                   <Pressable
                     onPress={(e) => {
                       e.stopPropagation();
                       setSelectedFile(null);
                     }}
-                    style={styles.clearFileBtn}
                   >
-                    <Ionicons name="close-circle" size={19} color={Colors.textMuted} />
+                    <Ionicons name="close-circle" size={18} color={Colors.textMuted} />
                   </Pressable>
-                ) : (
-                  <Ionicons name="add-circle-outline" size={20} color={Colors.textSecondary} />
-                )}
+                ) : null}
               </Pressable>
+            </View>
 
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Private Stream / Drive Link (Optional)</Text>
-                <TextInput
-                  value={trackUrl}
-                  onChangeText={setTrackUrl}
-                  placeholder="https://drive.google.com/... or https://soundcloud.com/..."
-                  placeholderTextColor={Colors.textMuted}
-                  autoCapitalize="none"
-                  keyboardType="url"
-                  style={styles.input}
-                />
-              </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Stream / Drive Link</Text>
+              <TextInput
+                value={trackUrl}
+                onChangeText={setTrackUrl}
+                placeholder="https://drive.google.com/... or https://soundcloud.com/..."
+                placeholderTextColor={Colors.textMuted}
+                autoCapitalize="none"
+                keyboardType="url"
+                style={styles.input}
+              />
+            </View>
 
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>Producer Note</Text>
-                <TextInput
-                  value={story}
-                  onChangeText={setStory}
-                  placeholder="Short note (mood, vocal cleanup, or stem mix request)..."
-                  placeholderTextColor={Colors.textMuted}
-                  multiline
-                  style={[styles.input, styles.textArea]}
-                />
-              </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>Producer Note</Text>
+              <TextInput
+                value={story}
+                onChangeText={setStory}
+                placeholder="Short note (mood, vocal cleanup, or stem mix request)..."
+                placeholderTextColor={Colors.textMuted}
+                multiline
+                style={[styles.input, styles.textArea]}
+              />
+            </View>
 
-              <View style={styles.fieldGroup}>
-                <Text style={styles.fieldLabel}>WhatsApp / Email</Text>
-                <TextInput
-                  value={contactInfo}
-                  onChangeText={setContactInfo}
-                  placeholder="+91 98XXXXXX10 or artist@email.com"
-                  placeholderTextColor={Colors.textMuted}
-                  autoCapitalize="none"
-                  style={styles.input}
-                />
-              </View>
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>WhatsApp / Email</Text>
+              <TextInput
+                value={contactInfo}
+                onChangeText={setContactInfo}
+                placeholder="+91 98XXXXXX10 or artist@email.com"
+                placeholderTextColor={Colors.textMuted}
+                autoCapitalize="none"
+                style={styles.input}
+              />
             </View>
 
             <Pressable
@@ -434,10 +353,7 @@ export function DemoScreen() {
               {isSubmitting ? (
                 <ActivityIndicator size="small" color={Colors.textInverse} />
               ) : (
-                <>
-                  <Ionicons name="send" size={16} color={Colors.textInverse} />
-                  <Text style={styles.submitText}>Submit demo to Raoprime</Text>
-                </>
+                <Text style={styles.submitText}>Submit Demo</Text>
               )}
             </Pressable>
           </View>
@@ -454,116 +370,48 @@ const styles = StyleSheet.create({
   },
   container: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.sm,
+    paddingTop: Spacing.md,
     paddingBottom: Spacing.xxxl,
-    gap: Spacing.md,
+    gap: Spacing.lg,
   },
-  charterCard: {
-    borderRadius: Radii.xl,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    padding: Spacing.lg,
-    gap: Spacing.sm,
-  },
-  charterTop: {
+  topHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  eyebrowPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.accentBlueMuted,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
-  },
-  eyebrowText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 10,
-    letterSpacing: 1,
-    color: Colors.accentBlue,
-  },
-  charterBadge: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11,
-    color: Colors.accentGreen,
-  },
-  charterTitle: {
-    fontSize: 22,
-    lineHeight: 28,
-  },
-  charterSub: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: Colors.textSecondary,
-  },
-  metricRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(0,0,0,0.28)',
-    borderRadius: Radii.lg,
-    paddingVertical: 10,
-    marginTop: 4,
-  },
-  metricBox: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  metricVal: {
-    fontFamily: Fonts.displaySemiBold,
-    fontSize: 14,
-    color: Colors.accentWhite,
-  },
-  metricLbl: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 10.5,
-    color: Colors.textMuted,
-  },
-  metricDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 26,
-    backgroundColor: Colors.borderLight,
-  },
-  segmentWrap: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    padding: 4,
-    gap: 4,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 9,
-    borderRadius: Radii.pill,
-    alignItems: 'center',
-  },
-  segmentBtnActive: {
-    backgroundColor: Colors.accentWhite,
-  },
-  segmentText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 12.5,
-    color: Colors.textSecondary,
-  },
-  segmentTextActive: {
-    color: Colors.textInverse,
-  },
-  receiptCard: {
-    backgroundColor: 'rgba(43, 166, 64, 0.12)',
-    borderRadius: Radii.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(43, 166, 64, 0.45)',
-    padding: Spacing.md,
     gap: Spacing.sm,
   },
-  receiptHeader: {
+  pageTitle: {
+    fontSize: 24,
+    lineHeight: 28,
+  },
+  pageSub: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  queueTogglePill: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: Radii.pill,
+  },
+  queueToggleText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 12.5,
+    color: Colors.textPrimary,
+  },
+  receiptCard: {
+    backgroundColor: Colors.accentGreenSoft,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    borderColor: 'rgba(34, 197, 94, 0.4)',
+    padding: Spacing.md,
+    gap: 8,
+  },
+  receiptTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
@@ -578,45 +426,28 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
   },
-  receiptActions: {
+  receiptActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 4,
+    gap: 4,
   },
-  receiptLinkBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  receiptLinkText: {
+  receiptLink: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12.5,
     color: Colors.accentBlue,
   },
-  receiptQueueLink: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surfaceElevated,
-  },
-  receiptQueueText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11.5,
-    color: Colors.textPrimary,
-  },
-  queueCard: {
+  card: {
     backgroundColor: Colors.surface,
-    borderRadius: Radii.xl,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
-    padding: Spacing.md,
-    gap: Spacing.sm,
+    padding: Spacing.lg,
+    gap: Spacing.md,
   },
   emptyQueue: {
     alignItems: 'center',
     paddingVertical: Spacing.xl,
-    gap: 8,
+    gap: Spacing.sm,
   },
   emptyQueueTitle: {
     fontFamily: Fonts.displaySemiBold,
@@ -628,158 +459,116 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: Colors.textSecondary,
     textAlign: 'center',
-    maxWidth: 260,
-  },
-  submitBtnCompact: {
-    backgroundColor: Colors.accentWhite,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: Radii.pill,
-    marginTop: 6,
   },
   queueItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: Radii.lg,
-    padding: 12,
-  },
-  queueIconCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: Colors.accentBlueMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: 10,
   },
   queueTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 13.5,
+    fontSize: 14,
     color: Colors.textPrimary,
   },
   queueSub: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 11.5,
+    fontSize: 12,
     color: Colors.textSecondary,
   },
   statusPill: {
     backgroundColor: Colors.accentGreenSoft,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: Radii.pill,
   },
   statusPillText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 10,
+    fontSize: 10.5,
     color: Colors.accentGreen,
   },
-  formStack: {
-    gap: Spacing.md,
-  },
-  sectionCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.xl,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
-  sectionEyebrow: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 10.5,
-    letterSpacing: 1,
-    color: Colors.textMuted,
+  divider: {
+    height: 1,
+    backgroundColor: Colors.borderSubtle,
   },
   fieldGroup: {
     gap: 6,
   },
   fieldLabel: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
+    fontSize: 12.5,
     color: Colors.textSecondary,
   },
   input: {
+    minHeight: 46,
     backgroundColor: Colors.surfaceElevated,
     borderRadius: Radii.md,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderSubtle,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 11,
+    paddingVertical: 10,
     color: Colors.textPrimary,
     fontFamily: Fonts.bodyRegular,
-    fontSize: 14,
+    fontSize: 14.5,
     ...WebInputReset,
   },
   textArea: {
     minHeight: 74,
     textAlignVertical: 'top',
   },
-  genreRow: {
-    gap: 6,
+  genreWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   genreChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: Radii.pill,
+    borderWidth: 1,
   },
   genreChipActive: {
     backgroundColor: Colors.accentWhite,
+    borderColor: Colors.accentWhite,
   },
   genreChipIdle: {
     backgroundColor: Colors.surfaceElevated,
+    borderColor: Colors.borderLight,
   },
   genreText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12,
     color: Colors.textPrimary,
   },
-  dropZone: {
+  fileBtn: {
+    height: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    backgroundColor: 'rgba(62, 166, 255, 0.06)',
-    borderRadius: Radii.lg,
+    gap: 10,
+    backgroundColor: Colors.surfaceElevated,
+    borderRadius: Radii.md,
     borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: 'rgba(62, 166, 255, 0.35)',
-    padding: Spacing.md,
+    borderColor: Colors.borderLight,
+    paddingHorizontal: Spacing.md,
   },
-  dropIconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dropTitle: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
+  fileBtnText: {
+    flex: 1,
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 13.5,
     color: Colors.textPrimary,
   },
-  dropSub: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
-  clearFileBtn: {
-    padding: 4,
-  },
   submitBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+    height: 48,
     backgroundColor: Colors.accentWhite,
     borderRadius: Radii.pill,
-    paddingVertical: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: Spacing.xs,
+    paddingHorizontal: Spacing.xl,
   },
   submitText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
+    fontSize: 14.5,
     color: Colors.textInverse,
   },
 });

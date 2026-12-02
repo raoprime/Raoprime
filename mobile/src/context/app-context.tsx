@@ -290,6 +290,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
       }
       if (url.includes('chat')) setActiveTab('chat');
+      else if (url.includes('music') || url.includes('soundstage')) setActiveTab('music');
       else if (url.includes('demo')) setActiveTab('demo');
       else if (url.includes('you') || url.includes('profile')) setActiveTab('you');
     });

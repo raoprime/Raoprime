@@ -1,15 +1,15 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import { BrandAssets, STEMS_META } from '../constants/catalog';
 import { useAudioStudio } from '../context/audio-context';
-import { Colors, Fonts, Radii, Shadows, Spacing } from '../theme';
+import { Colors, Fonts, Radii, Spacing } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatDurationSeconds } from '../utils/message-helpers';
 
 /**
- * Floating ambient gradient MiniPlayer docked right above BottomTabBar.
+ * Clean YouTube Music / Spotify style MiniPlayer bar docked cleanly above BottomTabBar
+ * with crisp 1px border, high-contrast transport controls, and zero text wrap.
  */
 export function MiniPlayerBar() {
   const {
@@ -32,18 +32,10 @@ export function MiniPlayerBar() {
   const coverSource = BrandAssets.covers[currentTrack.slug] || BrandAssets.logo;
   const pct = durationSec > 0 ? Math.min(100, Math.max(0, (currentTimeSec / durationSec) * 100)) : 0;
   const soloLabel = soloStem ? STEMS_META.find((s) => s.key === soloStem)?.label : null;
-  const tintColor = currentTrack.ambientHex
-    ? `${currentTrack.ambientHex}38`
-    : 'rgba(62, 166, 255, 0.22)';
 
   return (
     <View style={styles.outer}>
-      <LinearGradient
-        colors={[tintColor, '#17181E']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.card}
-      >
+      <View style={styles.card}>
         <Pressable
           onPress={() => {
             triggerSelectionHaptic();
@@ -53,9 +45,8 @@ export function MiniPlayerBar() {
           accessibilityRole="button"
           accessibilityLabel={`Now playing ${currentTrack.title}. Expand soundstage player`}
         >
-          <View style={styles.coverWrap}>
-            <Image source={coverSource} style={styles.cover} />
-          </View>
+          <Image source={coverSource} style={styles.cover} />
+
           <View style={styles.meta}>
             <Text style={styles.title} numberOfLines={1}>
               {currentTrack.title}
@@ -76,7 +67,7 @@ export function MiniPlayerBar() {
                 e.stopPropagation();
                 togglePlayPause();
               }}
-              style={({ pressed }) => [styles.playBtn, pressed && { opacity: 0.8 }]}
+              style={({ pressed }) => [styles.playBtn, pressed && { opacity: 0.85 }]}
               accessibilityRole="button"
               accessibilityLabel={isPlaying ? 'Pause playback' : 'Resume playback'}
             >
@@ -97,7 +88,7 @@ export function MiniPlayerBar() {
               accessibilityRole="button"
               accessibilityLabel="Next release"
             >
-              <Ionicons name="play-skip-forward" size={16} color={Colors.textPrimary} />
+              <Ionicons name="play-skip-forward" size={17} color={Colors.textPrimary} />
             </Pressable>
 
             <Pressable
@@ -109,20 +100,15 @@ export function MiniPlayerBar() {
               accessibilityRole="button"
               accessibilityLabel="Dismiss player"
             >
-              <Ionicons name="close" size={16} color={Colors.textSecondary} />
+              <Ionicons name="close" size={17} color={Colors.textSecondary} />
             </Pressable>
           </View>
         </Pressable>
 
         <View style={styles.progressTrack}>
-          <View
-            style={[
-              styles.progressFill,
-              { width: `${pct}%`, backgroundColor: currentTrack.ambientHex || Colors.accentWhite },
-            ]}
-          />
+          <View style={[styles.progressFill, { width: `${pct}%` }]} />
         </View>
-      </LinearGradient>
+      </View>
     </View>
   );
 }
@@ -130,17 +116,16 @@ export function MiniPlayerBar() {
 const styles = StyleSheet.create({
   outer: {
     paddingHorizontal: Spacing.sm,
-    paddingBottom: 5,
+    paddingTop: 4,
+    paddingBottom: 6,
     backgroundColor: Colors.background,
   },
   card: {
-    backgroundColor: '#16171C',
-    borderRadius: Radii.lg,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.surfaceElevated,
+    borderRadius: Radii.md,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
     overflow: 'hidden',
-    boxShadow: Shadows.raised,
   },
   row: {
     flexDirection: 'row',
@@ -149,15 +134,10 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     gap: 10,
   },
-  coverWrap: {
-    borderRadius: 9,
-    overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-  },
   cover: {
     width: 40,
     height: 40,
+    borderRadius: 6,
   },
   meta: {
     flex: 1,
@@ -190,7 +170,7 @@ const styles = StyleSheet.create({
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 2,
   },
   playBtn: {
     width: 34,
@@ -201,17 +181,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ctrlBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
   },
   progressTrack: {
-    height: 2.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    height: 2,
+    backgroundColor: Colors.borderSubtle,
   },
   progressFill: {
     height: '100%',
+    backgroundColor: Colors.accentWhite,
   },
 });

@@ -24,20 +24,13 @@ import {
 import * as Clipboard from 'expo-clipboard';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandAssets, STUDIO_HIGHLIGHTS } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
 import type { ChatMessage, ReplyQuote, StoryHighlight } from '../types/raoprime';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../utils/haptics';
-import {
-  formatDurationSeconds,
-  formatTimeShort,
-  getDisplayName,
-} from '../utils/message-helpers';
-import { AvatarBadge } from '../components/avatar-badge';
+import { formatDurationSeconds, formatTimeShort } from '../utils/message-helpers';
 import { ThemedText } from '../components/themed-text';
 import { VerifiedBadge } from '../components/verified-badge';
 
@@ -45,7 +38,6 @@ const QUICK_PROMPTS = [
   { label: 'Mix feedback', text: 'Sharing a vocal take for studio mix feedback.' },
   { label: 'Release charter', text: 'Tell me about your 100% artist ownership release charter.' },
   { label: '@raoprime live', text: 'Interested in pitching a live studio session for @raoprime.' },
-  { label: 'Stem check', text: 'Checking recommended WAV format and headroom for stem uploads.' },
 ];
 
 const QUICK_REACTIONS = ['❤️', '🔥', '👍', '🎧'];
@@ -71,11 +63,13 @@ function formatDateLabel(iso: string): string {
   return d.toLocaleDateString([], { month: 'short', day: 'numeric' }).toUpperCase();
 }
 
+/**
+ * Ultra-clean direct producer room with untruncated header, crisp message
+ * bubbles, inline attachment picker, and zero unnecessary card clutter.
+ */
 export function ChatScreen() {
-  const insets = useSafeAreaInsets();
   const {
     chatId,
-    profile,
     serverState,
     messages,
     messagesLoading,
@@ -122,7 +116,7 @@ export function ChatScreen() {
   const handleCopyRoomId = async () => {
     triggerSelectionHaptic();
     await Clipboard.setStringAsync(`@${chatId}`);
-    showToast(`Copied @${chatId}`);
+    showToast(`Copied room @${chatId}`);
   };
 
   const openWebRoom = () => {
@@ -148,6 +142,7 @@ export function ChatScreen() {
     triggerSelectionHaptic();
     setDraft('');
     setInputHeight(24);
+    notifyTyping(false);
 
     if (editingMsg) {
       const target = editingMsg;
@@ -304,20 +299,13 @@ export function ChatScreen() {
     await WebBrowser.openBrowserAsync(fullUrl);
   };
 
-  const statusColor =
-    wsStatus === 'connected'
-      ? Colors.accentGreen
-      : wsStatus === 'connecting' || wsStatus === 'reconnecting'
-        ? Colors.accentAmber
-        : Colors.textMuted;
-
   const statusText = isRoomEnded
     ? 'Session ended'
     : isProducerTyping
-      ? 'Producer is typing...'
+      ? 'Typing...'
       : wsStatus === 'connected'
-        ? 'Producer Desk · Active now'
-        : 'Connecting studio room...';
+        ? 'Active now'
+        : 'Connecting...';
 
   const dateBreaks = useMemo(() => {
     const map = new Map<string, string>();
@@ -358,71 +346,6 @@ export function ChatScreen() {
       const isAttachment = item.type === 'file' || item.type === 'voice' || Boolean(item.fileName);
       const isAudioFile = (item.fileType ?? '').startsWith('audio') || item.type === 'voice';
 
-      const bubbleInner = (
-        <>
-          {!isClient && !isGrouped ? (
-            <View style={styles.inboundAuthorRow}>
-              <Text style={styles.inboundAuthor}>Raoprime Producer</Text>
-              <VerifiedBadge size={11} color={Colors.accentBlue} />
-            </View>
-          ) : null}
-
-          {item.replyTo ? (
-            <View style={styles.replyQuote}>
-              <Text style={styles.replyQuoteSender} numberOfLines={1}>
-                {item.replyTo.sender}
-              </Text>
-              <Text style={styles.replyQuoteBody} numberOfLines={2}>
-                {item.replyTo.text}
-              </Text>
-            </View>
-          ) : null}
-
-          {isAttachment ? (
-            <View style={styles.fileCard}>
-              <View style={[styles.fileIconCircle, isAudioFile && styles.fileIconAudio]}>
-                <Ionicons
-                  name={isAudioFile ? 'musical-notes' : 'document-attach'}
-                  size={18}
-                  color={isAudioFile ? Colors.accentBlue : Colors.accentWhite}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.fileTitle} numberOfLines={1}>
-                  {item.type === 'voice' ? 'Studio Voice Note' : item.fileName || 'Audio / File'}
-                </Text>
-                <Text style={styles.fileSub}>
-                  {item.formattedSize || (isAudioFile ? 'Tap to listen' : 'Tap to preview')}
-                </Text>
-              </View>
-              <Ionicons name="open-outline" size={16} color={Colors.textSecondary} />
-            </View>
-          ) : null}
-
-          {item.text ? <Text style={styles.msgText}>{item.text}</Text> : null}
-
-          <View style={styles.metaFooter}>
-            {item.isEdited ? <Text style={styles.editedTag}>edited</Text> : null}
-            <Text style={styles.metaTime}>{formatTimeShort(item.timestamp)}</Text>
-            {isClient ? (
-              item.status === 'sending' ? (
-                <ActivityIndicator size={10} color={Colors.textMuted} />
-              ) : item.status === 'failed' ? (
-                <Ionicons name="alert-circle" size={13} color={Colors.accentRed} />
-              ) : item.status === 'seen' ? (
-                <Ionicons name="checkmark-done" size={14} color={Colors.accentBlue} />
-              ) : (
-                <Ionicons
-                  name={item.status === 'delivered' ? 'checkmark-done' : 'checkmark'}
-                  size={14}
-                  color="rgba(255,255,255,0.65)"
-                />
-              )
-            ) : null}
-          </View>
-        </>
-      );
-
       return (
         <View>
           {dateHeader ? (
@@ -458,20 +381,62 @@ export function ChatScreen() {
                   if (isAttachment) openAttachment(item);
                   else setActionMsg(item);
                 }}
-                style={({ pressed }) => [pressed && { opacity: 0.9 }]}
+                style={({ pressed }) => [
+                  styles.bubble,
+                  isClient ? styles.bubbleClient : styles.bubbleProducer,
+                  pressed && { opacity: 0.9 },
+                ]}
               >
-                {isClient ? (
-                  <LinearGradient
-                    colors={['#223859', '#192435']}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 1 }}
-                    style={[styles.bubble, styles.bubbleClient]}
-                  >
-                    {bubbleInner}
-                  </LinearGradient>
-                ) : (
-                  <View style={[styles.bubble, styles.bubbleProducer]}>{bubbleInner}</View>
-                )}
+                {item.replyTo ? (
+                  <View style={styles.replyQuote}>
+                    <Text style={styles.replyQuoteSender} numberOfLines={1}>
+                      {item.replyTo.sender}
+                    </Text>
+                    <Text style={styles.replyQuoteBody} numberOfLines={2}>
+                      {item.replyTo.text}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {isAttachment ? (
+                  <View style={styles.fileCard}>
+                    <Ionicons
+                      name={isAudioFile ? 'musical-notes' : 'document-attach'}
+                      size={18}
+                      color={Colors.accentWhite}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.fileTitle} numberOfLines={1}>
+                        {item.type === 'voice' ? 'Voice Note' : item.fileName || 'Attachment'}
+                      </Text>
+                      <Text style={styles.fileSub}>
+                        {item.formattedSize || (isAudioFile ? 'Tap to listen' : 'Tap to view')}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                {item.text ? <Text style={styles.msgText}>{item.text}</Text> : null}
+
+                <View style={styles.metaFooter}>
+                  {item.isEdited ? <Text style={styles.editedTag}>edited</Text> : null}
+                  <Text style={styles.metaTime}>{formatTimeShort(item.timestamp)}</Text>
+                  {isClient ? (
+                    item.status === 'sending' ? (
+                      <ActivityIndicator size={10} color={Colors.accentWhite} />
+                    ) : item.status === 'failed' ? (
+                      <Ionicons name="alert-circle" size={13} color={Colors.accentRed} />
+                    ) : item.status === 'seen' ? (
+                      <Ionicons name="checkmark-done" size={14} color="#BAE6FD" />
+                    ) : (
+                      <Ionicons
+                        name={item.status === 'delivered' ? 'checkmark-done' : 'checkmark'}
+                        size={14}
+                        color="rgba(255,255,255,0.75)"
+                      />
+                    )
+                  ) : null}
+                </View>
               </Pressable>
 
               {reactionEntries.length > 0 ? (
@@ -493,368 +458,270 @@ export function ChatScreen() {
 
   const StudioBanner = (
     <View style={styles.bannerWrap}>
-      <LinearGradient
-        colors={['#1B2030', '#13151C']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.studioCard}
-      >
-        <View style={styles.bannerAvatarStack}>
-          <Image source={BrandAssets.logo} style={styles.bannerLogo} />
-          <View style={styles.bannerUserAvatar}>
-            <AvatarBadge profile={profile} size={40} />
-          </View>
+      <Image source={BrandAssets.logo} style={styles.bannerLogo} />
+      <View style={styles.bannerTitleRow}>
+        <Text style={styles.bannerTitle}>Raoprime Producer Desk</Text>
+        <VerifiedBadge size={15} color={Colors.accentBlue} />
+      </View>
+      <Text style={styles.bannerDesc}>
+        Room @{chatId} · Direct channel for stems, vocals &amp; A&amp;R feedback.
+      </Text>
+
+      {messages.length === 0 ? (
+        <View style={styles.starterChips}>
+          {QUICK_PROMPTS.map((p) => (
+            <Pressable
+              key={p.label}
+              onPress={() => {
+                triggerSelectionHaptic();
+                sendText(p.text);
+              }}
+              style={({ pressed }) => [styles.starterChip, pressed && { opacity: 0.8 }]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.starterChipText}>{p.label}</Text>
+            </Pressable>
+          ))}
         </View>
-
-        <View style={styles.bannerTitleRow}>
-          <Text style={styles.bannerTitle}>Raoprime Producer Desk</Text>
-          <VerifiedBadge size={15} color={Colors.accentBlue} />
-        </View>
-        <Text style={styles.bannerDesc}>
-          Direct studio channel for {getDisplayName(profile)} (@{chatId}). Send WAV stems, raw vocals,
-          or arrangement notes — messages sync live with the browser studio.
-        </Text>
-
-        <View style={styles.capabilityRow}>
-          <View style={styles.capChip}>
-            <Ionicons name="flash" size={11} color={Colors.accentBlue} />
-            <Text style={styles.capText}>&lt; 24h Avg Reply</Text>
-          </View>
-          <View style={styles.capChip}>
-            <Ionicons name="musical-notes" size={11} color={Colors.accentGreen} />
-            <Text style={styles.capText}>4-Stem Review</Text>
-          </View>
-          <View style={styles.capChip}>
-            <Ionicons name="lock-closed" size={11} color={Colors.textSecondary} />
-            <Text style={styles.capText}>Encrypted Room</Text>
-          </View>
-        </View>
-
-        <View style={styles.bannerActionRow}>
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setActiveTab('demo');
-            }}
-            style={({ pressed }) => [styles.bannerBtnPrimary, pressed && { opacity: 0.85 }]}
-            accessibilityRole="button"
-            accessibilityLabel="Pitch demo from chat"
-          >
-            <Ionicons name="cloud-upload-outline" size={14} color={Colors.textInverse} />
-            <Text style={styles.bannerBtnPrimaryText}>Submit Demo</Text>
-          </Pressable>
-
-          <Pressable
-            onPress={openWebRoom}
-            style={({ pressed }) => [styles.bannerBtnSecondary, pressed && { opacity: 0.85 }]}
-            accessibilityRole="button"
-            accessibilityLabel="Open synced web chat"
-          >
-            <Ionicons name="open-outline" size={14} color={Colors.textPrimary} />
-            <Text style={styles.bannerBtnSecondaryText}>Web Sync</Text>
-          </Pressable>
-        </View>
-
-        {messages.length === 0 ? (
-          <View style={styles.starterGrid}>
-            <Text style={styles.starterTitle}>QUICK STUDIO TOPICS</Text>
-            <View style={styles.starterChips}>
-              {QUICK_PROMPTS.map((p) => (
-                <Pressable
-                  key={p.label}
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    sendText(p.text);
-                  }}
-                  style={({ pressed }) => [styles.starterChip, pressed && { opacity: 0.8 }]}
-                  accessibilityRole="button"
-                >
-                  <Text style={styles.starterChipText}>{p.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        ) : null}
-      </LinearGradient>
+      ) : null}
     </View>
   );
 
   return (
     <View style={styles.root}>
-      {/* Flagship Obsidian Producer Header */}
-      <LinearGradient
-        colors={['#171923', Colors.background]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-        style={[styles.headerWrap, { paddingTop: Math.max(insets.top, 8) }]}
-      >
-        <View style={styles.headerRow}>
-          <View style={styles.headerLeft}>
-            <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                setActiveTab('home');
-              }}
-              style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
-              accessibilityRole="button"
-              accessibilityLabel="Back to Home feed"
-            >
-              <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
-            </Pressable>
+      {/* Crisp Untruncated Direct Header */}
+      <View style={styles.headerRow}>
+        <View style={styles.headerLeft}>
+          <Pressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              setActiveTab('home');
+            }}
+            style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Back to Home feed"
+          >
+            <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
+          </Pressable>
 
-            <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                setActiveStory(STUDIO_HIGHLIGHTS[0]);
-              }}
-              style={styles.storyRingWrap}
-              accessibilityRole="button"
-              accessibilityLabel={`Open story ${STUDIO_HIGHLIGHTS[0].label}`}
-            >
-              <View style={[styles.storyRing, { borderColor: Colors.accentGreen }]}>
-                <Image source={BrandAssets.logo} style={styles.headerAvatar} />
-              </View>
-              <View style={[styles.onlineDotBadge, { backgroundColor: statusColor }]} />
-            </Pressable>
+          <Pressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              setActiveStory(STUDIO_HIGHLIGHTS[0]);
+            }}
+            style={styles.avatarWrap}
+            accessibilityRole="button"
+            accessibilityLabel={`Open story ${STUDIO_HIGHLIGHTS[0].label}`}
+          >
+            <Image source={BrandAssets.logo} style={styles.headerAvatar} />
+            <View
+              style={[
+                styles.onlineDotBadge,
+                {
+                  backgroundColor:
+                    wsStatus === 'connected' ? Colors.accentGreen : Colors.accentAmber,
+                },
+              ]}
+            />
+          </Pressable>
 
-            <View style={styles.headerMeta}>
-              <View style={styles.headerTitleRow}>
-                <Text style={styles.headerName}>Raoprime</Text>
-                <VerifiedBadge size={14} color={Colors.accentBlue} />
-              </View>
-              <Text
-                style={[styles.headerStatus, isProducerTyping && { color: Colors.accentBlue }]}
-                numberOfLines={1}
-              >
-                {statusText}
-              </Text>
+          <View style={styles.headerMeta}>
+            <View style={styles.headerTitleRow}>
+              <Text style={styles.headerName}>Raoprime</Text>
+              <VerifiedBadge size={14} color={Colors.accentBlue} />
             </View>
-          </View>
-
-          <View style={styles.headerRight}>
-            <Pressable
-              onPress={handleCopyRoomId}
-              style={({ pressed }) => [styles.roomChip, pressed && { opacity: 0.8 }]}
-              accessibilityRole="button"
-              accessibilityLabel={`Copy room handle @${chatId}`}
+            <Text
+              style={[styles.headerStatus, isProducerTyping && { color: Colors.accentBlue }]}
+              numberOfLines={1}
             >
-              <Text style={styles.roomChipText}>@{chatId}</Text>
-              <Ionicons name="copy-outline" size={12} color={Colors.textSecondary} />
-            </Pressable>
-
-            <Pressable
-              onPress={openWebRoom}
-              style={({ pressed }) => [styles.headerIconBtn, pressed && { opacity: 0.7 }]}
-              accessibilityRole="button"
-              accessibilityLabel="Open room in browser"
-            >
-              <Ionicons name="open-outline" size={18} color={Colors.textPrimary} />
-            </Pressable>
+              {statusText}
+            </Text>
           </View>
         </View>
-      </LinearGradient>
+
+        <View style={styles.headerRight}>
+          <Pressable
+            onPress={handleCopyRoomId}
+            style={({ pressed }) => [styles.headerIconBtn, pressed && { opacity: 0.7 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Copy room handle @${chatId}`}
+          >
+            <Ionicons name="link-outline" size={20} color={Colors.textPrimary} />
+          </Pressable>
+
+          <Pressable
+            onPress={openWebRoom}
+            style={({ pressed }) => [styles.headerIconBtn, pressed && { opacity: 0.7 }]}
+            accessibilityRole="button"
+            accessibilityLabel="Open room in browser"
+          >
+            <Ionicons name="open-outline" size={19} color={Colors.textPrimary} />
+          </Pressable>
+        </View>
+      </View>
 
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <LinearGradient
-          colors={['#101219', Colors.background, '#111218']}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.flex}
-        >
-          {messagesError ? (
-            <View style={styles.errorBanner}>
-              <Text style={styles.errorText}>{messagesError}</Text>
-              <Pressable onPress={() => refreshChat()}>
-                <Text style={styles.retryText}>Retry</Text>
-              </Pressable>
-            </View>
-          ) : null}
+        {messagesError ? (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorText}>{messagesError}</Text>
+            <Pressable onPress={() => refreshChat()}>
+              <Text style={styles.retryText}>Retry</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
-          {messagesLoading && messages.length === 0 ? (
-            <View style={styles.centerBox}>
-              <ActivityIndicator color={Colors.accentWhite} />
-              <Text style={styles.loadingText}>Syncing studio room @{chatId}...</Text>
-            </View>
-          ) : (
-            <FlatList
-              ref={listRef}
-              data={messages}
-              keyExtractor={(m) => m.id}
-              renderItem={renderMessage}
-              ListHeaderComponent={StudioBanner}
-              ListFooterComponent={
-                isProducerTyping ? (
-                  <View style={styles.typingIndicator}>
-                    <Image source={BrandAssets.logo} style={styles.typingMiniAvatar} />
-                    <View style={styles.typingBubble}>
-                      <Text style={styles.typingText}>Producer is typing...</Text>
-                    </View>
+        {messagesLoading && messages.length === 0 ? (
+          <View style={styles.centerBox}>
+            <ActivityIndicator color={Colors.accentWhite} />
+          </View>
+        ) : (
+          <FlatList
+            ref={listRef}
+            data={messages}
+            keyExtractor={(m) => m.id}
+            renderItem={renderMessage}
+            ListHeaderComponent={StudioBanner}
+            ListFooterComponent={
+              isProducerTyping ? (
+                <View style={styles.typingIndicator}>
+                  <Image source={BrandAssets.logo} style={styles.typingMiniAvatar} />
+                  <View style={styles.typingBubble}>
+                    <Text style={styles.typingText}>Typing...</Text>
                   </View>
-                ) : undefined
-              }
-              contentContainerStyle={styles.listContent}
-              showsVerticalScrollIndicator={false}
-            />
-          )}
+                </View>
+              ) : undefined
+            }
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+          />
+        )}
 
-          {/* Upload Progress Strip */}
-          {uploadPct !== null ? (
-            <View style={styles.uploadBar}>
-              <Text style={styles.uploadLabel}>
-                Uploading studio file · {Math.round(uploadPct * 100)}%
+        {uploadPct !== null ? (
+          <View style={styles.uploadBar}>
+            <Text style={styles.uploadLabel}>
+              Uploading · {Math.round(uploadPct * 100)}%
+            </Text>
+            <View style={styles.uploadTrack}>
+              <View style={[styles.uploadFill, { width: `${Math.round(uploadPct * 100)}%` }]} />
+            </View>
+          </View>
+        ) : null}
+
+        {replyTo || editingMsg ? (
+          <View style={styles.replyComposerBar}>
+            <View style={styles.replyStripe} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.replyBarTitle}>
+                {editingMsg ? 'Editing message' : `Replying to ${replyTo?.sender}`}
               </Text>
-              <View style={styles.uploadTrack}>
-                <View style={[styles.uploadFill, { width: `${Math.round(uploadPct * 100)}%` }]} />
-              </View>
+              <Text style={styles.replyBarSub} numberOfLines={1}>
+                {editingMsg ? editingMsg.text : replyTo?.text}
+              </Text>
             </View>
-          ) : null}
+            <Pressable
+              onPress={() => {
+                setReplyTo(null);
+                setEditingMsg(null);
+                if (editingMsg) setDraft('');
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel reply or edit"
+            >
+              <Ionicons name="close-circle" size={20} color={Colors.textSecondary} />
+            </Pressable>
+          </View>
+        ) : null}
 
-          {/* Quick Suggestion Ribbon when active conversation */}
-          {!isRoomEnded && !isRecordingVoice && messages.length > 0 && draft.length === 0 ? (
-            <View style={styles.quickStripWrap}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.quickStripScroll}
-              >
-                {QUICK_PROMPTS.map((p) => (
-                  <Pressable
-                    key={p.label}
-                    onPress={() => {
-                      triggerSelectionHaptic();
-                      setDraft(p.text);
-                    }}
-                    style={({ pressed }) => [styles.quickPill, pressed && { opacity: 0.78 }]}
-                  >
-                    <Ionicons name="sparkles-outline" size={11} color={Colors.accentBlue} />
-                    <Text style={styles.quickPillText}>{p.label}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
+        {isRoomEnded ? (
+          <View style={styles.endedNotice}>
+            <Text style={styles.endedText}>Session archived. Switch handles in You tab.</Text>
+          </View>
+        ) : isRecordingVoice ? (
+          <View style={styles.voiceBar}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Discard voice recording"
+              onPress={() => stopAndSendVoice(true)}
+              style={styles.voiceCancelBtn}
+            >
+              <Ionicons name="trash-outline" size={20} color={Colors.accentRed} />
+            </Pressable>
+
+            <View style={styles.voiceTimerCluster}>
+              <View style={styles.recDot} />
+              <Text style={styles.voiceTimerText}>
+                Recording · {formatDurationSeconds((recorderState.durationMillis ?? 0) / 1000)}
+              </Text>
             </View>
-          ) : null}
 
-          {/* Reply / Edit Strip */}
-          {replyTo || editingMsg ? (
-            <View style={styles.replyComposerBar}>
-              <View style={styles.replyStripe} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.replyBarTitle}>
-                  {editingMsg ? 'Editing message' : `Replying to ${replyTo?.sender}`}
-                </Text>
-                <Text style={styles.replyBarSub} numberOfLines={1}>
-                  {editingMsg ? editingMsg.text : replyTo?.text}
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => {
-                  setReplyTo(null);
-                  setEditingMsg(null);
-                  if (editingMsg) setDraft('');
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send voice recording"
+              onPress={() => stopAndSendVoice(false)}
+              style={styles.voiceSendBtn}
+            >
+              <Ionicons name="arrow-up" size={18} color={Colors.textInverse} />
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.composerRow}>
+            <Pressable
+              onPress={() => {
+                triggerSelectionHaptic();
+                setAttachModalOpen(true);
+              }}
+              style={({ pressed }) => [styles.attachBtn, pressed && { opacity: 0.75 }]}
+              accessibilityRole="button"
+              accessibilityLabel="Attach audio stem or document"
+            >
+              <Ionicons name="add" size={22} color={Colors.textPrimary} />
+            </Pressable>
+
+            <View style={styles.inputShell}>
+              <TextInput
+                value={draft}
+                onChangeText={handleDraftChange}
+                onContentSizeChange={(e) => {
+                  const nextH = Math.min(108, Math.max(24, Math.ceil(e.nativeEvent.contentSize.height)));
+                  setInputHeight(nextH);
                 }}
-                accessibilityRole="button"
-                accessibilityLabel="Cancel reply or edit"
-              >
-                <Ionicons name="close-circle" size={20} color={Colors.textSecondary} />
-              </Pressable>
+                placeholder="Message Raoprime..."
+                placeholderTextColor={Colors.textMuted}
+                multiline
+                style={[styles.textInput, { height: inputHeight }]}
+                onSubmitEditing={() => {
+                  if (Platform.OS === 'web') handleSend();
+                }}
+              />
             </View>
-          ) : null}
 
-          {/* Composer Bar */}
-          {isRoomEnded ? (
-            <View style={styles.endedNotice}>
-              <Ionicons name="lock-closed-outline" size={15} color={Colors.textMuted} />
-              <Text style={styles.endedText}>
-                Studio session closed. Switch handles in You tab to open a new thread.
-              </Text>
-            </View>
-          ) : isRecordingVoice ? (
-            <View style={styles.voiceBar}>
+            {draft.trim().length > 0 ? (
               <Pressable
+                onPress={handleSend}
+                style={({ pressed }) => [styles.sendBtn, pressed && { opacity: 0.85 }]}
                 accessibilityRole="button"
-                accessibilityLabel="Discard voice recording"
-                onPress={() => stopAndSendVoice(true)}
-                style={styles.voiceCancelBtn}
-              >
-                <Ionicons name="trash-outline" size={20} color={Colors.accentRed} />
-              </Pressable>
-
-              <View style={styles.voiceTimerCluster}>
-                <View style={styles.recDot} />
-                <Text style={styles.voiceTimerText}>
-                  Recording · {formatDurationSeconds((recorderState.durationMillis ?? 0) / 1000)}
-                </Text>
-              </View>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Send voice recording"
-                onPress={() => stopAndSendVoice(false)}
-                style={styles.voiceSendBtn}
+                accessibilityLabel="Send message"
               >
                 <Ionicons name="arrow-up" size={18} color={Colors.textInverse} />
               </Pressable>
-            </View>
-          ) : (
-            <View style={styles.composerRow}>
+            ) : (
               <Pressable
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setAttachModalOpen(true);
-                }}
-                style={({ pressed }) => [styles.attachBtn, pressed && { opacity: 0.75 }]}
+                onPress={startVoiceRecording}
+                style={({ pressed }) => [styles.composerIconBtn, pressed && { opacity: 0.7 }]}
                 accessibilityRole="button"
-                accessibilityLabel="Attach audio stem or document"
+                accessibilityLabel="Record voice memo"
               >
-                <Ionicons name="add" size={22} color={Colors.textPrimary} />
+                <Ionicons name="mic-outline" size={21} color={Colors.textPrimary} />
               </Pressable>
-
-              <View style={styles.inputShell}>
-                <TextInput
-                  value={draft}
-                  onChangeText={handleDraftChange}
-                  onContentSizeChange={(e) => {
-                    const nextH = Math.min(108, Math.max(24, Math.ceil(e.nativeEvent.contentSize.height)));
-                    setInputHeight(nextH);
-                  }}
-                  placeholder="Message Raoprime..."
-                  placeholderTextColor={Colors.textMuted}
-                  multiline
-                  style={[styles.textInput, { height: inputHeight }]}
-                  onSubmitEditing={() => {
-                    if (Platform.OS === 'web') handleSend();
-                  }}
-                />
-              </View>
-
-              {draft.trim().length > 0 ? (
-                <Pressable
-                  onPress={handleSend}
-                  style={({ pressed }) => [styles.sendBtn, pressed && { opacity: 0.85 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Send message"
-                >
-                  <Ionicons name="arrow-up" size={18} color={Colors.textInverse} />
-                </Pressable>
-              ) : (
-                <Pressable
-                  onPress={startVoiceRecording}
-                  style={({ pressed }) => [styles.composerIconBtn, pressed && { opacity: 0.7 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Record voice memo"
-                >
-                  <Ionicons name="mic-outline" size={21} color={Colors.textPrimary} />
-                </Pressable>
-              )}
-            </View>
-          )}
-        </LinearGradient>
+            )}
+          </View>
+        )}
       </KeyboardAvoidingView>
 
-      {/* Rich Attachment Action Sheet Modal */}
+      {/* Attachment Picker Sheet */}
       <Modal
         visible={attachModalOpen}
         transparent
@@ -864,47 +731,32 @@ export function ChatScreen() {
         <Pressable style={styles.sheetBackdrop} onPress={() => setAttachModalOpen(false)}>
           <Pressable style={styles.attachSheet} onPress={(e) => e.stopPropagation()}>
             <View style={styles.sheetGrabber} />
-            <Text style={styles.sheetHeading}>Share to Studio Room</Text>
+            <Text style={styles.sheetHeading}>Attach Studio File</Text>
 
             <View style={styles.attachGrid}>
               <Pressable
                 onPress={() => handlePickDocument(['audio/*', 'application/zip'])}
-                style={({ pressed }) => [styles.attachTile, pressed && { opacity: 0.82 }]}
+                style={styles.attachTile}
               >
-                <View style={[styles.attachIconCircle, { backgroundColor: 'rgba(62,166,255,0.16)' }]}>
-                  <Ionicons name="musical-notes" size={22} color={Colors.accentBlue} />
-                </View>
-                <Text style={styles.attachTileTitle}>Audio / Stem</Text>
-                <Text style={styles.attachTileSub}>WAV, MP3, ZIP</Text>
+                <Ionicons name="musical-notes" size={22} color={Colors.accentBlue} />
+                <Text style={styles.attachTileTitle}>Audio / ZIP</Text>
               </Pressable>
 
-              <Pressable
-                onPress={handlePickPhoto}
-                style={({ pressed }) => [styles.attachTile, pressed && { opacity: 0.82 }]}
-              >
-                <View style={[styles.attachIconCircle, { backgroundColor: 'rgba(43,166,64,0.16)' }]}>
-                  <Ionicons name="image" size={22} color={Colors.accentGreen} />
-                </View>
-                <Text style={styles.attachTileTitle}>Cover / Photo</Text>
-                <Text style={styles.attachTileSub}>Artwork, notes</Text>
+              <Pressable onPress={handlePickPhoto} style={styles.attachTile}>
+                <Ionicons name="image" size={22} color={Colors.accentGreen} />
+                <Text style={styles.attachTileTitle}>Photo</Text>
               </Pressable>
 
-              <Pressable
-                onPress={() => handlePickDocument(['*/*'])}
-                style={({ pressed }) => [styles.attachTile, pressed && { opacity: 0.82 }]}
-              >
-                <View style={[styles.attachIconCircle, { backgroundColor: 'rgba(245,158,11,0.16)' }]}>
-                  <Ionicons name="document-text" size={22} color={Colors.accentAmber} />
-                </View>
+              <Pressable onPress={() => handlePickDocument(['*/*'])} style={styles.attachTile}>
+                <Ionicons name="document-text" size={22} color={Colors.accentAmber} />
                 <Text style={styles.attachTileTitle}>Document</Text>
-                <Text style={styles.attachTileSub}>Lyrics, PDF</Text>
               </Pressable>
             </View>
           </Pressable>
         </Pressable>
       </Modal>
 
-      {/* Studio Story Highlight Viewer */}
+      {/* Story Modal */}
       <Modal
         visible={Boolean(activeStory)}
         transparent
@@ -915,9 +767,7 @@ export function ChatScreen() {
           {activeStory ? (
             <View style={styles.storyCard}>
               <View style={styles.storyTopRow}>
-                <View style={styles.storyBadgePill}>
-                  <Text style={styles.storyBadgeText}>{activeStory.badgeText}</Text>
-                </View>
+                <Text style={styles.storyBadgeText}>{activeStory.badgeText}</Text>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Close story"
@@ -926,10 +776,10 @@ export function ChatScreen() {
                   <Ionicons name="close" size={24} color={Colors.accentWhite} />
                 </Pressable>
               </View>
-              <ThemedText variant="heroTitle" style={{ marginTop: Spacing.lg }}>
+              <ThemedText variant="heroTitle" style={{ marginTop: Spacing.md }}>
                 {activeStory.title}
               </ThemedText>
-              <ThemedText variant="body" style={styles.storySub}>
+              <ThemedText variant="body" style={{ color: Colors.textSecondary, marginTop: 8 }}>
                 {activeStory.subtitle}
               </ThemedText>
             </View>
@@ -937,7 +787,7 @@ export function ChatScreen() {
         </View>
       </Modal>
 
-      {/* Message Quick Action Sheet */}
+      {/* Message Actions Modal */}
       <Modal
         visible={Boolean(actionMsg)}
         transparent
@@ -1035,62 +885,48 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  headerWrap: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.borderSubtle,
-  },
   headerRow: {
-    height: 58,
+    height: 54,
     paddingHorizontal: Spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.borderSubtle,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.sm,
+    backgroundColor: Colors.background,
   },
   headerLeft: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    minWidth: 0,
+    gap: 10,
   },
   backBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarWrap: {
+    position: 'relative',
+  },
+  headerAvatar: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  storyRingWrap: {
-    position: 'relative',
-  },
-  storyRing: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    borderWidth: 2,
-    padding: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
   },
   onlineDotBadge: {
     position: 'absolute',
-    right: 0,
-    bottom: 0,
-    width: 11,
-    height: 11,
-    borderRadius: 6,
+    right: -1,
+    bottom: -1,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
     borderWidth: 2,
     borderColor: Colors.background,
   },
   headerMeta: {
     flex: 1,
-    minWidth: 0,
   },
   headerTitleRow: {
     flexDirection: 'row',
@@ -1104,7 +940,7 @@ const styles = StyleSheet.create({
   },
   headerStatus: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 11.5,
+    fontSize: 12,
     color: Colors.textSecondary,
   },
   headerRight: {
@@ -1112,27 +948,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  roomChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: Radii.pill,
-  },
-  roomChipText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
   headerIconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: Colors.surfaceElevated,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1158,151 +977,57 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.sm,
-  },
-  loadingText: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 13,
-    color: Colors.textSecondary,
   },
   listContent: {
     paddingHorizontal: Spacing.md,
     paddingBottom: Spacing.md,
   },
   bannerWrap: {
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.sm,
-  },
-  studioCard: {
-    borderRadius: Radii.xl,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    padding: Spacing.lg,
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
     alignItems: 'center',
-    gap: 10,
-  },
-  bannerAvatarStack: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    gap: 6,
   },
   bannerLogo: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: '#191C27',
-  },
-  bannerUserAvatar: {
-    marginLeft: -10,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderColor: '#191C27',
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    marginBottom: 4,
   },
   bannerTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   bannerTitle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 17,
+    fontSize: 16,
     color: Colors.textPrimary,
   },
   bannerDesc: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 12.5,
-    lineHeight: 18,
     color: Colors.textSecondary,
     textAlign: 'center',
-  },
-  capabilityRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  capChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    borderRadius: Radii.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-  },
-  capText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 10.5,
-    color: Colors.textSecondary,
-  },
-  bannerActionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingTop: 2,
-  },
-  bannerBtnPrimary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.accentWhite,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
-  },
-  bannerBtnPrimaryText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 12,
-    color: Colors.textInverse,
-  },
-  bannerBtnSecondary: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
-  },
-  bannerBtnSecondaryText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 12,
-    color: Colors.textPrimary,
-  },
-  starterGrid: {
-    width: '100%',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.borderSubtle,
-    paddingTop: 12,
-    marginTop: 4,
-    gap: 8,
-    alignItems: 'center',
-  },
-  starterTitle: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 10,
-    letterSpacing: 1,
-    color: Colors.textMuted,
   },
   starterChips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 7,
+    gap: 8,
+    marginTop: 10,
   },
   starterChip: {
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
     borderRadius: Radii.pill,
   },
   starterChipText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
+    fontSize: 12.5,
     color: Colors.textPrimary,
   },
   datePillWrap: {
@@ -1312,12 +1037,7 @@ const styles = StyleSheet.create({
   datePillText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 10.5,
-    letterSpacing: 0.6,
     color: Colors.textMuted,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
   },
   systemRow: {
     alignItems: 'center',
@@ -1363,40 +1083,27 @@ const styles = StyleSheet.create({
   },
   bubble: {
     borderRadius: 18,
-    paddingHorizontal: 13,
-    paddingVertical: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     gap: 4,
   },
   bubbleClient: {
+    backgroundColor: Colors.bubbleOutbound,
     borderBottomRightRadius: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(62,166,255,0.22)',
   },
   bubbleProducer: {
     backgroundColor: Colors.bubbleInbound,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     borderBottomLeftRadius: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderSubtle,
-  },
-  inboundAuthorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginBottom: 2,
-  },
-  inboundAuthor: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11,
-    color: Colors.accentBlue,
   },
   replyQuote: {
     borderLeftWidth: 2,
     borderLeftColor: Colors.accentBlue,
-    backgroundColor: 'rgba(0,0,0,0.24)',
+    backgroundColor: 'rgba(0,0,0,0.22)',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 6,
-    marginBottom: 2,
   },
   replyQuoteSender: {
     fontFamily: Fonts.bodySemiBold,
@@ -1405,28 +1112,17 @@ const styles = StyleSheet.create({
   },
   replyQuoteBody: {
     fontFamily: Fonts.bodyRegular,
-    color: 'rgba(255,255,255,0.75)',
+    color: 'rgba(255,255,255,0.8)',
     fontSize: 12,
   },
   fileCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(0,0,0,0.28)',
-    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.25)',
+    borderRadius: 10,
     padding: 9,
-    minWidth: 195,
-  },
-  fileIconCircle: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fileIconAudio: {
-    backgroundColor: Colors.accentBlueMuted,
+    minWidth: 180,
   },
   fileTitle: {
     fontFamily: Fonts.bodySemiBold,
@@ -1440,7 +1136,7 @@ const styles = StyleSheet.create({
   },
   msgText: {
     fontFamily: Fonts.bodyRegular,
-    color: Colors.textPrimary,
+    color: Colors.accentWhite,
     fontSize: 14.5,
     lineHeight: 20,
   },
@@ -1449,24 +1145,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 5,
-    marginTop: 1,
   },
   editedTag: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 10,
-    color: Colors.textMuted,
+    color: 'rgba(255,255,255,0.65)',
   },
   metaTime: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 10,
-    color: 'rgba(255,255,255,0.65)',
+    color: 'rgba(255,255,255,0.72)',
     fontVariant: ['tabular-nums'],
   },
   reactionsBadge: {
     flexDirection: 'row',
     gap: 3,
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
     borderRadius: Radii.pill,
     paddingHorizontal: 7,
@@ -1477,7 +1172,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingTop: 10,
+    paddingTop: 8,
   },
   typingMiniAvatar: {
     width: 24,
@@ -1485,11 +1180,11 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   typingBubble: {
-    backgroundColor: Colors.bubbleInbound,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderSubtle,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 7,
     borderRadius: 16,
   },
   typingText: {
@@ -1498,7 +1193,7 @@ const styles = StyleSheet.create({
     color: Colors.accentBlue,
   },
   uploadBar: {
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.surface,
     paddingHorizontal: Spacing.lg,
     paddingVertical: 8,
     gap: 5,
@@ -1511,52 +1206,26 @@ const styles = StyleSheet.create({
   uploadTrack: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: Colors.surfaceHighest,
     overflow: 'hidden',
   },
   uploadFill: {
     height: '100%',
     backgroundColor: Colors.accentBlue,
   },
-  quickStripWrap: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.borderSubtle,
-    backgroundColor: '#121318',
-    paddingVertical: 7,
-  },
-  quickStripScroll: {
-    paddingHorizontal: Spacing.md,
-    gap: 7,
-  },
-  quickPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: Radii.pill,
-  },
-  quickPillText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11.5,
-    color: Colors.textPrimary,
-  },
   replyComposerBar: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: '#151720',
-    borderTopWidth: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
     borderTopColor: Colors.borderSubtle,
     paddingHorizontal: Spacing.lg,
     paddingVertical: 8,
   },
   replyStripe: {
     width: 3,
-    height: 30,
+    height: 28,
     borderRadius: 2,
     backgroundColor: Colors.accentBlue,
   },
@@ -1571,27 +1240,23 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   endedNotice: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#14151B',
     padding: Spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
     borderTopColor: Colors.borderSubtle,
+    alignItems: 'center',
   },
   endedText: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12,
+    fontSize: 12.5,
     color: Colors.textMuted,
   },
   voiceBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#14151B',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.borderLight,
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderSubtle,
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
   },
@@ -1632,9 +1297,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 8,
-    backgroundColor: '#131419',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.borderLight,
+    backgroundColor: Colors.background,
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderSubtle,
     paddingHorizontal: Spacing.md,
     paddingVertical: 8,
   },
@@ -1643,7 +1308,7 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1651,8 +1316,8 @@ const styles = StyleSheet.create({
   inputShell: {
     flex: 1,
     backgroundColor: Colors.surfaceElevated,
-    borderRadius: 22,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 21,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -1679,21 +1344,21 @@ const styles = StyleSheet.create({
     height: 40,
     borderRadius: 20,
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sheetBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.68)',
+    backgroundColor: 'rgba(0,0,0,0.72)',
     justifyContent: 'flex-end',
   },
   attachSheet: {
-    backgroundColor: '#181A22',
+    backgroundColor: Colors.surface,
     borderTopLeftRadius: Radii.xxl,
     borderTopRightRadius: Radii.xxl,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
     borderColor: Colors.borderLight,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
@@ -1720,29 +1385,17 @@ const styles = StyleSheet.create({
   attachTile: {
     flex: 1,
     backgroundColor: Colors.surfaceElevated,
-    borderRadius: Radii.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: Radii.md,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
-    padding: Spacing.md,
+    paddingVertical: Spacing.md,
     alignItems: 'center',
     gap: 6,
-  },
-  attachIconCircle: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   attachTileTitle: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12.5,
     color: Colors.textPrimary,
-  },
-  attachTileSub: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 10.5,
-    color: Colors.textMuted,
   },
   storyOverlay: {
     flex: 1,
@@ -1751,9 +1404,9 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
   },
   storyCard: {
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.surface,
     borderRadius: Radii.xl,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
     padding: Spacing.xl,
   },
@@ -1762,26 +1415,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  storyBadgePill: {
-    backgroundColor: Colors.accentBlueMuted,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-  },
   storyBadgeText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 11,
+    fontSize: 11.5,
     color: Colors.accentBlue,
-  },
-  storySub: {
-    color: Colors.textSecondary,
-    marginTop: Spacing.sm,
   },
   reactionRow: {
     flexDirection: 'row',
     justifyContent: 'space-around',
     paddingBottom: Spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
     borderBottomColor: Colors.borderSubtle,
   },
   reactionChip: {

@@ -3,7 +3,6 @@ import {
   Animated,
   Image,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,9 +10,8 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandAssets, STEMS_META } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
@@ -26,9 +24,9 @@ import { ThemedText } from '../components/themed-text';
 function LiveEqualizerBars({ playing, accent }: { playing: boolean; accent: string }) {
   const anims = useRef([
     new Animated.Value(0.35),
-    new Animated.Value(0.7),
+    new Animated.Value(0.75),
     new Animated.Value(0.5),
-    new Animated.Value(0.85),
+    new Animated.Value(0.9),
     new Animated.Value(0.45),
   ]).current;
 
@@ -42,7 +40,7 @@ function LiveEqualizerBars({ playing, accent }: { playing: boolean; accent: stri
       Animated.loop(
         Animated.sequence([
           Animated.timing(val, {
-            toValue: 0.92,
+            toValue: 0.94,
             duration: 240 + idx * 75,
             useNativeDriver: false,
           }),
@@ -82,16 +80,12 @@ function LiveEqualizerBars({ playing, accent }: { playing: boolean; accent: stri
 }
 
 /**
- * Fullscreen modal soundstage player with ambient track gradient, animated
- * studio visualizer, 4-stem mixer, and bookmark persistence.
+ * Sharp, ultra-readable OLED Soundstage Player & 4-Stem Mixer console.
  */
 export function FullPlayerSheet() {
-  const insets = useSafeAreaInsets();
   const { chatId, showToast } = useApp();
   const {
     currentTrack,
-    tracks,
-    currentTrackIndex,
     isPlaying,
     isBuffering,
     currentTimeSec,
@@ -102,7 +96,6 @@ export function FullPlayerSheet() {
     soloStem,
     isFullPlayerOpen,
     setFullPlayerOpen,
-    selectTrack,
     togglePlayPause,
     playNextTrack,
     playPrevTrack,
@@ -121,10 +114,7 @@ export function FullPlayerSheet() {
   const isSaved = savedTrackIds.includes(currentTrack.slug);
   const coverSource = BrandAssets.covers[currentTrack.slug] || BrandAssets.logo;
   const pct = durationSec > 0 ? Math.min(100, Math.max(0, (currentTimeSec / durationSec) * 100)) : 0;
-  const rawHex = currentTrack.ambientHex || Colors.accentBlue;
-  // Ensure warm dark theme hues like #8B4513 stay vibrant on dark mixer bars & equalizer
-  const accent = rawHex.toLowerCase() === '#8b4513' ? '#E59853' : rawHex;
-  const ambientGlow = `${rawHex}42`;
+  const accent = Colors.accentBlue;
 
   return (
     <Modal
@@ -133,14 +123,7 @@ export function FullPlayerSheet() {
       transparent={false}
       onRequestClose={() => setFullPlayerOpen(false)}
     >
-      <LinearGradient
-        colors={[ambientGlow, '#13141B', Colors.background]}
-        locations={[0, 0.36, 0.85]}
-        style={[
-          styles.modalRoot,
-          { paddingTop: Math.max(insets.top, 12), paddingBottom: Math.max(insets.bottom, 16) },
-        ]}
-      >
+      <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
         <View style={styles.sheetHeader}>
           <Pressable
             onPress={() => {
@@ -156,9 +139,6 @@ export function FullPlayerSheet() {
 
           <View style={styles.sheetTitleWrap}>
             <Text style={styles.eyebrow}>RAOPRIME SOUNDSTAGE</Text>
-            <Text style={styles.subContext} numberOfLines={1}>
-              {currentTrack.genre} · 4-Stem Engine
-            </Text>
           </View>
 
           <View style={styles.headerRightGroup}>
@@ -199,21 +179,19 @@ export function FullPlayerSheet() {
           showsVerticalScrollIndicator={false}
           bounces={false}
         >
-          {/* Floating Cover Stage */}
           <View style={styles.artworkStage}>
-            <View style={[styles.artworkFrame, { borderColor: `${accent}55` }]}>
+            <View style={styles.artworkFrame}>
               <Image source={coverSource} style={styles.artwork} />
             </View>
           </View>
 
-          {/* Title + Animated Equalizer */}
           <View style={styles.trackMetaRow}>
             <View style={{ flex: 1 }}>
               <ThemedText variant="heroTitle" style={styles.trackTitle} numberOfLines={1}>
                 {currentTrack.title}
               </ThemedText>
               <Text style={styles.artistText} numberOfLines={1}>
-                {currentTrack.artist} · {currentTrack.genre}
+                {currentTrack.artist}
               </Text>
             </View>
             <View style={styles.eqBadge}>
@@ -221,7 +199,6 @@ export function FullPlayerSheet() {
             </View>
           </View>
 
-          {/* Interactive Scrubber */}
           <View style={styles.scrubberBlock}>
             <Pressable
               accessibilityRole="adjustable"
@@ -235,10 +212,8 @@ export function FullPlayerSheet() {
               style={styles.scrubberHitbox}
             >
               <View style={styles.scrubberTrack}>
-                <View style={[styles.scrubberFill, { width: `${pct}%`, backgroundColor: accent }]} />
-                <View
-                  style={[styles.scrubberThumb, { left: `${pct}%`, backgroundColor: Colors.accentWhite }]}
-                />
+                <View style={[styles.scrubberFill, { width: `${pct}%` }]} />
+                <View style={[styles.scrubberThumb, { left: `${pct}%` }]} />
               </View>
             </Pressable>
             <View style={styles.timeRow}>
@@ -247,7 +222,6 @@ export function FullPlayerSheet() {
             </View>
           </View>
 
-          {/* Transport Controls */}
           <View style={styles.transportRow}>
             <Pressable
               onPress={playPrevTrack}
@@ -260,7 +234,7 @@ export function FullPlayerSheet() {
 
             <Pressable
               onPress={togglePlayPause}
-              style={({ pressed }) => [styles.primaryPlay, pressed && { transform: [{ scale: 0.96 }] }]}
+              style={({ pressed }) => [styles.primaryPlay, pressed && { opacity: 0.88 }]}
               accessibilityRole="button"
               accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
             >
@@ -282,13 +256,10 @@ export function FullPlayerSheet() {
             </Pressable>
           </View>
 
-          {/* 4-Stem Continuous Mix Lab */}
+          {/* Clean High-Contrast 4-Stem Mix Lab */}
           <View style={styles.mixerCard}>
             <View style={styles.mixerHeader}>
-              <View style={styles.mixerHeaderLeft}>
-                <Ionicons name="options-outline" size={16} color={accent} />
-                <Text style={styles.mixerTitle}>4-STEM MIX LAB</Text>
-              </View>
+              <Text style={styles.mixerTitle}>4-STEM MIX LAB</Text>
               <Pressable
                 onPress={() => {
                   triggerSelectionHaptic();
@@ -339,7 +310,11 @@ export function FullPlayerSheet() {
                           styles.stemFill,
                           {
                             width: `${effectivePct}%`,
-                            backgroundColor: isAudible ? accent : Colors.textMuted,
+                            backgroundColor: isSolo
+                              ? Colors.accentBlue
+                              : isAudible
+                                ? Colors.accentWhite
+                                : Colors.textMuted,
                           },
                         ]}
                       />
@@ -357,9 +332,7 @@ export function FullPlayerSheet() {
                         isMuted && { backgroundColor: Colors.accentRedSoft, borderColor: Colors.accentRed },
                       ]}
                     >
-                      <Text
-                        style={[styles.stemBadgeText, isMuted && { color: Colors.accentRed }]}
-                      >
+                      <Text style={[styles.stemBadgeText, isMuted && { color: Colors.accentRed }]}>
                         M
                       </Text>
                     </Pressable>
@@ -374,9 +347,7 @@ export function FullPlayerSheet() {
                         isSolo && { backgroundColor: Colors.accentBlueMuted, borderColor: Colors.accentBlue },
                       ]}
                     >
-                      <Text
-                        style={[styles.stemBadgeText, isSolo && { color: Colors.accentBlue }]}
-                      >
+                      <Text style={[styles.stemBadgeText, isSolo && { color: Colors.accentBlue }]}>
                         S
                       </Text>
                     </Pressable>
@@ -386,53 +357,20 @@ export function FullPlayerSheet() {
             })}
           </View>
 
-          {/* Up Next Track Switcher Pills */}
-          <View style={styles.queueWrap}>
-            <Text style={styles.queueLabel}>SOUNDSTAGE CATALOG</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.queueRow}
-            >
-              {tracks.map((t, i) => {
-                const active = i === currentTrackIndex;
-                return (
-                  <Pressable
-                    key={t.slug}
-                    onPress={() => selectTrack(i, true)}
-                    style={({ pressed }) => [
-                      styles.queueChip,
-                      active && { backgroundColor: Colors.accentWhite, borderColor: Colors.accentWhite },
-                      pressed && { opacity: 0.85 },
-                    ]}
-                  >
-                    <Text
-                      style={[styles.queueChipText, active && { color: Colors.textInverse }]}
-                      numberOfLines={1}
-                    >
-                      {t.title}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
               WebBrowser.openBrowserAsync(currentTrack.ytUrl).catch(() => {});
             }}
-            style={({ pressed }) => [styles.ytBtn, pressed && { opacity: 0.8 }]}
+            style={({ pressed }) => [styles.ytBtn, pressed && { opacity: 0.85 }]}
             accessibilityRole="link"
             accessibilityLabel="Watch session on YouTube"
           >
-            <Ionicons name="logo-youtube" size={18} color={Colors.accentRed} />
-            <Text style={styles.ytBtnText}>Watch session on YouTube</Text>
-            <Ionicons name="open-outline" size={14} color={Colors.textSecondary} />
+            <Ionicons name="play-circle-outline" size={18} color={Colors.textPrimary} />
+            <Text style={styles.ytBtnText}>Watch Full Studio Session</Text>
           </Pressable>
         </ScrollView>
-      </LinearGradient>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -443,11 +381,11 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   sheetHeader: {
+    height: 52,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.sm,
   },
   headerBtn: {
     width: 38,
@@ -459,30 +397,24 @@ const styles = StyleSheet.create({
   sheetTitleWrap: {
     flex: 1,
     alignItems: 'center',
-    gap: 2,
   },
   eyebrow: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 10,
+    fontSize: 10.5,
     letterSpacing: 1.4,
     color: Colors.textSecondary,
-  },
-  subContext: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11.5,
-    color: Colors.textPrimary,
   },
   headerRightGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
   speedPill: {
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radii.pill,
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
   },
   speedText: {
@@ -493,25 +425,21 @@ const styles = StyleSheet.create({
   },
   scrollBody: {
     paddingHorizontal: Spacing.xl,
+    paddingTop: Spacing.sm,
     paddingBottom: Spacing.xxxl,
     gap: Spacing.lg,
   },
   artworkStage: {
     alignItems: 'center',
-    paddingTop: Spacing.xs,
   },
   artworkFrame: {
     width: '100%',
-    maxWidth: 310,
+    maxWidth: 290,
     aspectRatio: 1,
     borderRadius: Radii.xl,
-    borderCurve: 'continuous',
     overflow: 'hidden',
     borderWidth: 1,
-    ...Platform.select({
-      web: { boxShadow: '0 22px 48px rgba(0, 0, 0, 0.65)' },
-      default: { elevation: 12 },
-    }),
+    borderColor: Colors.borderLight,
   },
   artwork: {
     width: '100%',
@@ -524,12 +452,12 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   trackTitle: {
-    fontSize: 24,
-    lineHeight: 30,
+    fontSize: 22,
+    lineHeight: 28,
   },
   artistText: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 14,
+    fontSize: 13.5,
     color: Colors.textSecondary,
     marginTop: 2,
   },
@@ -537,8 +465,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 8,
     borderRadius: Radii.md,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
   },
   eqRow: {
@@ -560,13 +488,14 @@ const styles = StyleSheet.create({
   scrubberTrack: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: Colors.borderLight,
     position: 'relative',
     justifyContent: 'center',
   },
   scrubberFill: {
     height: '100%',
     borderRadius: 2,
+    backgroundColor: Colors.accentWhite,
   },
   scrubberThumb: {
     position: 'absolute',
@@ -574,6 +503,7 @@ const styles = StyleSheet.create({
     height: 12,
     borderRadius: 6,
     marginLeft: -6,
+    backgroundColor: Colors.accentWhite,
   },
   timeRow: {
     flexDirection: 'row',
@@ -597,21 +527,22 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
   },
   primaryPlay: {
-    width: 66,
-    height: 66,
-    borderRadius: 33,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
   },
   mixerCard: {
-    backgroundColor: 'rgba(24, 25, 32, 0.94)',
-    borderRadius: Radii.xl,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
     padding: Spacing.lg,
     gap: Spacing.md,
@@ -621,25 +552,22 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  mixerHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   mixerTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 11.5,
+    fontSize: 11,
     letterSpacing: 1.1,
     color: Colors.textSecondary,
   },
   resetBtn: {
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: Radii.pill,
     backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
   },
   resetText: {
-    fontFamily: Fonts.bodyMedium,
+    fontFamily: Fonts.bodySemiBold,
     fontSize: 11,
     color: Colors.textPrimary,
   },
@@ -649,7 +577,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   stemLabelCol: {
-    width: 82,
+    width: 84,
   },
   stemName: {
     fontFamily: Fonts.bodySemiBold,
@@ -662,7 +590,7 @@ const styles = StyleSheet.create({
   stemVolNum: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 10.5,
-    color: Colors.textMuted,
+    color: Colors.textSecondary,
     fontVariant: ['tabular-nums'],
   },
   stemSliderTouch: {
@@ -670,9 +598,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   stemTrack: {
-    height: 5,
+    height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: Colors.surfaceHighest,
     overflow: 'hidden',
   },
   stemFill: {
@@ -684,11 +612,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   stemBadgeBtn: {
-    width: 28,
-    height: 28,
+    width: 30,
+    height: 30,
     borderRadius: 8,
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
     alignItems: 'center',
     justifyContent: 'center',
@@ -698,45 +626,20 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.textSecondary,
   },
-  queueWrap: {
-    gap: 8,
-  },
-  queueLabel: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 10.5,
-    letterSpacing: 1.1,
-    color: Colors.textMuted,
-  },
-  queueRow: {
-    gap: 8,
-  },
-  queueChip: {
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
-  },
-  queueChipText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
-    color: Colors.textPrimary,
-  },
   ytBtn: {
+    height: 46,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 13,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
     borderColor: Colors.borderLight,
   },
   ytBtnText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
+    fontSize: 13.5,
     color: Colors.textPrimary,
   },
 });

@@ -1,8 +1,6 @@
 import React from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandAssets } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, Radii, Spacing } from '../theme';
@@ -11,17 +9,15 @@ import { getDisplayName } from '../utils/message-helpers';
 import { AvatarBadge } from './avatar-badge';
 
 /**
- * Compact YouTube-style dark header with live studio status pill, web portal
- * shortcut, in-app update trigger, and profile avatar.
+ * Clean YouTube-grade 54px top header: bold wordmark on the left, spaced action
+ * icons and artist avatar on the right, crisp 1px bottom divider.
  */
 export function TopAppBar() {
-  const insets = useSafeAreaInsets();
   const {
     activeTab,
     profile,
     chatId,
     serverState,
-    wsStatus,
     setActiveTab,
     isUpdateAvailable,
     updateInfo,
@@ -32,38 +28,20 @@ export function TopAppBar() {
     return null;
   }
 
-  const liveColor =
-    wsStatus === 'connected'
-      ? Colors.accentGreen
-      : wsStatus === 'connecting' || wsStatus === 'reconnecting'
-        ? Colors.accentAmber
-        : Colors.textMuted;
-
   return (
-    <LinearGradient
-      colors={['#14151A', Colors.background]}
-      start={{ x: 0, y: 0 }}
-      end={{ x: 0, y: 1 }}
-      style={[styles.wrap, { paddingTop: Math.max(insets.top, 8) }]}
-    >
+    <View style={styles.wrap}>
       <View style={styles.row}>
         <Pressable
           onPress={() => {
             triggerSelectionHaptic();
             setActiveTab('home');
           }}
-          style={({ pressed }) => [styles.brandPress, pressed && { opacity: 0.78 }]}
+          style={({ pressed }) => [styles.brandPress, pressed && { opacity: 0.75 }]}
           accessibilityRole="button"
           accessibilityLabel="Raoprime Home"
         >
           <Image source={BrandAssets.logo} style={styles.logo} />
-          <View>
-            <View style={styles.brandRow}>
-              <Text style={styles.brandText}>Raoprime</Text>
-              <View style={[styles.liveDot, { backgroundColor: liveColor }]} />
-            </View>
-            <Text style={styles.brandSub}>Creator Studio · @raoprimemusic</Text>
-          </View>
+          <Text style={styles.brandText}>Raoprime</Text>
         </Pressable>
 
         <View style={styles.actions}>
@@ -77,7 +55,6 @@ export function TopAppBar() {
               accessibilityRole="button"
               accessibilityLabel={`Update available v${updateInfo.latestVersion}`}
             >
-              <Ionicons name="sparkles" size={12} color={Colors.accentBlue} />
               <Text style={styles.updatePillText}>v{updateInfo.latestVersion}</Text>
             </Pressable>
           ) : null}
@@ -94,7 +71,7 @@ export function TopAppBar() {
             accessibilityRole="button"
             accessibilityLabel="Quick open chat"
           >
-            <Ionicons name="chatbubble-ellipses-outline" size={19} color={Colors.textPrimary} />
+            <Ionicons name="chatbubble-outline" size={20} color={Colors.textPrimary} />
           </Pressable>
 
           <Pressable
@@ -109,7 +86,6 @@ export function TopAppBar() {
             }}
             style={({ pressed }) => [
               styles.iconBtn,
-              isUpdateAvailable && styles.iconBtnUpdate,
               pressed && { backgroundColor: Colors.surfacePressed },
             ]}
             accessibilityRole="button"
@@ -117,7 +93,7 @@ export function TopAppBar() {
           >
             <Ionicons
               name={isUpdateAvailable ? 'cloud-download' : 'cloud-download-outline'}
-              size={19}
+              size={20}
               color={isUpdateAvailable ? Colors.accentBlue : Colors.textPrimary}
             />
             {isUpdateAvailable ? <View style={styles.updateDot} /> : null}
@@ -132,22 +108,22 @@ export function TopAppBar() {
             accessibilityRole="button"
             accessibilityLabel={`Open profile for ${getDisplayName(profile)}`}
           >
-            <AvatarBadge profile={profile} size={32} />
+            <AvatarBadge profile={profile} size={28} />
           </Pressable>
         </View>
       </View>
-    </LinearGradient>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrap: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.background,
+    borderBottomWidth: 1,
     borderBottomColor: Colors.borderSubtle,
-    zIndex: 20,
   },
   row: {
-    height: 54,
+    height: 52,
     paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
@@ -156,37 +132,18 @@ const styles = StyleSheet.create({
   brandPress: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 9,
   },
   logo: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    width: 28,
+    height: 28,
+    borderRadius: 7,
   },
   brandText: {
     fontFamily: Fonts.displayBold,
-    fontSize: 18,
-    lineHeight: 20,
-    letterSpacing: -0.45,
+    fontSize: 19,
+    letterSpacing: -0.5,
     color: Colors.textPrimary,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  brandSub: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 10,
-    lineHeight: 13,
-    color: Colors.textMuted,
   },
   actions: {
     flexDirection: 'row',
@@ -194,14 +151,11 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   updatePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
     backgroundColor: Colors.accentBlueMuted,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(62,166,255,0.45)',
+    borderWidth: 1,
+    borderColor: Colors.accentBlue,
     paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingVertical: 4,
     borderRadius: Radii.pill,
   },
   updatePillText: {
@@ -217,9 +171,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
-  iconBtnUpdate: {
-    backgroundColor: Colors.accentBlueMuted,
-  },
   updateDot: {
     position: 'absolute',
     top: 7,
@@ -230,8 +181,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accentBlue,
   },
   avatarBtn: {
-    marginLeft: 2,
+    marginLeft: 4,
     padding: 2,
-    borderRadius: 20,
+    borderRadius: 18,
   },
 });

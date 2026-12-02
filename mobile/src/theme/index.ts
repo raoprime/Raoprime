@@ -5,37 +5,37 @@ import { Platform, type TextStyle } from 'react-native';
  * Every visual token originates here so screens share exact elevation, rhythm, and contrast.
  */
 export const Colors = {
-  background: '#0F0F11',
-  surface: '#17171A',
-  surfaceElevated: '#1F2024',
-  surfaceHighest: '#28292E',
-  surfaceInteractive: '#27272A',
+  background: '#09090B',
+  surface: '#141418',
+  surfaceElevated: '#1C1C22',
+  surfaceHighest: '#25252D',
+  surfaceInteractive: '#23232B',
   surfacePressed: 'rgba(255, 255, 255, 0.08)',
-  surfaceGlass: 'rgba(15, 15, 17, 0.94)',
-  tabBarBg: 'rgba(15, 15, 17, 0.96)',
+  surfaceGlass: 'rgba(9, 9, 11, 0.96)',
+  tabBarBg: '#09090B',
 
-  textPrimary: '#F1F1F1',
-  textSecondary: '#AAAAAA',
+  textPrimary: '#F4F4F5',
+  textSecondary: '#A1A1AA',
   textMuted: '#71717A',
-  textInverse: '#0F0F0F',
+  textInverse: '#09090B',
 
   accentWhite: '#FFFFFF',
   accentBlue: '#3EA6FF',
   accentBlueMuted: 'rgba(62, 166, 255, 0.14)',
-  accentGreen: '#2BA640',
-  accentGreenSoft: 'rgba(43, 166, 64, 0.16)',
-  accentRed: '#FF0033',
-  accentRedSoft: 'rgba(255, 0, 51, 0.14)',
+  accentGreen: '#22C55E',
+  accentGreenSoft: 'rgba(34, 197, 94, 0.16)',
+  accentRed: '#EF4444',
+  accentRedSoft: 'rgba(239, 68, 68, 0.16)',
   accentAmber: '#F59E0B',
 
-  borderSubtle: 'rgba(255, 255, 255, 0.06)',
-  borderLight: 'rgba(255, 255, 255, 0.10)',
+  borderSubtle: '#22222A',
+  borderLight: '#2E2E38',
   borderFocus: '#3EA6FF',
 
-  bubbleOutbound: '#1A2536',
-  bubbleInbound: '#18191D',
-  bubbleOutboundText: '#F3F6FA',
-  bubbleInboundText: '#ECEEF2',
+  bubbleOutbound: '#1D4ED8',
+  bubbleInbound: '#1B1B22',
+  bubbleOutboundText: '#FFFFFF',
+  bubbleInboundText: '#F4F4F5',
 } as const;
 
 export const Spacing = {
