@@ -126,7 +126,7 @@ export function SearchModal() {
               <Pressable
                 onPress={() => {
                   setSearchOpen(false);
-                  setActiveTab('chat');
+                  setActiveTab('chat', { nested: true });
                 }}
                 style={styles.chatCta}
               >

@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "3.1.0",
-  "latestVersionCode": 9,
+  "latestVersion": "3.1.1",
+  "latestVersionCode": 10,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v3.1.0: High-level Studio Support & Concierge Hub (live diagnostics, priority ticket tracking & direct producer escalation) plus a completely decluttered obsidian Profile experience."
+  "releaseNotes": "Raoprime Studio v3.1.1: Raoprime Red (#D71920) & #0A0A0A obsidian polish, consistent bottom nav indicators & top bar, fixed Profile & Diagnostics overflow on 360px screens, improved Music/Home proportions, rounded Submit fields with Punjabi genre & 50MB limit info, and cleaner Producer Desk empty state."
 }

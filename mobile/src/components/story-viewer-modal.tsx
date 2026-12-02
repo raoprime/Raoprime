@@ -55,7 +55,7 @@ export function StoryViewerModal() {
     if (!clean) return;
     setReplyDraft('');
     setActiveStoryIndex(null);
-    setActiveTab('chat');
+    setActiveTab('chat', { nested: true });
     await sendText(`[${story.title}] ${clean}`);
     showToast('Sent message to Producer Desk');
   };
@@ -139,7 +139,7 @@ export function StoryViewerModal() {
               if (replyDraft.trim()) sendStoryReply();
               else {
                 setActiveStoryIndex(null);
-                setActiveTab('chat');
+                setActiveTab('chat', { nested: true });
               }
             }}
             style={styles.sendBtn}
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   eyebrowText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 11.5,
-    color: Colors.accentBlue,
+    color: Colors.brandRed,
     letterSpacing: 0.4,
   },
   storyTitle: {

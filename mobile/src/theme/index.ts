@@ -1,50 +1,53 @@
 import { Platform, StyleSheet, type TextStyle } from 'react-native';
 
 /**
- * Raoprime Studio Design System v3.0.0
- * Architectural obsidian surfaces, crisp 0.5px hairlines, tonal hierarchy,
- * refined symbol discipline, and hardware-native contrast.
+ * Raoprime Studio Design System v3.1.1
+ * Grounded #0A0A0A dark canvas, #141414 / #1A1A1A elevated surfaces, #D71920
+ * Raoprime Brand Red active accents, and crisp hairline contrast.
  */
 export const Colors = {
-  background: '#08080A',
-  surface: '#111115',
-  surfaceElevated: '#18181E',
-  surfaceHighest: '#22222A',
-  surfaceInteractive: '#1C1C23',
+  background: '#0A0A0A',
+  surface: '#141414',
+  surfaceElevated: '#1A1A1A',
+  surfaceHighest: '#242429',
+  surfaceInteractive: '#1E1E22',
   surfacePressed: 'rgba(255, 255, 255, 0.06)',
   surfaceTint: 'rgba(255, 255, 255, 0.045)',
-  surfaceGlass: 'rgba(10, 10, 13, 0.94)',
-  tabBarGlass: '#0A0A0D',
+  surfaceGlass: 'rgba(10, 10, 10, 0.94)',
+  tabBarGlass: '#0A0A0A',
   hairline: 'rgba(255, 255, 255, 0.08)',
   hairlineStrong: 'rgba(255, 255, 255, 0.14)',
   tabBarRim: 'rgba(255, 255, 255, 0.08)',
   chipSurface: 'rgba(255, 255, 255, 0.06)',
-  tabBarBg: '#0A0A0D',
+  tabBarBg: '#0A0A0A',
 
-  textPrimary: '#F4F4F6',
-  textSecondary: '#9A9AA6',
-  textMuted: '#646470',
-  textInverse: '#08080A',
+  textPrimary: '#FFFFFF',
+  textSecondary: '#A1A1AA',
+  textMuted: '#71717A',
+  textInverse: '#0A0A0A',
 
   accentWhite: '#FFFFFF',
+  brandRed: '#D71920',
+  brandRedSoft: 'rgba(215, 25, 32, 0.16)',
+  brandRedBorder: 'rgba(215, 25, 32, 0.42)',
   accentBlue: '#60A5FA',
   accentBlueMuted: 'rgba(96, 165, 250, 0.14)',
   accentGreen: '#34D399',
   accentGreenSoft: 'rgba(52, 211, 153, 0.13)',
   accentRed: '#F87171',
   accentRedSoft: 'rgba(248, 113, 113, 0.14)',
-  ytRed: '#E11D48',
-  ytRedSoft: 'rgba(225, 29, 72, 0.14)',
+  ytRed: '#D71920',
+  ytRedSoft: 'rgba(215, 25, 32, 0.16)',
   accentAmber: '#FBBF24',
 
-  borderSubtle: 'rgba(255, 255, 255, 0.07)',
-  borderLight: 'rgba(255, 255, 255, 0.13)',
-  borderFocus: 'rgba(255, 255, 255, 0.36)',
+  borderSubtle: 'rgba(255, 255, 255, 0.08)',
+  borderLight: 'rgba(255, 255, 255, 0.14)',
+  borderFocus: 'rgba(215, 25, 32, 0.65)',
 
-  bubbleOutbound: '#2563EB',
-  bubbleInbound: '#15151B',
+  bubbleOutbound: '#1E1E24',
+  bubbleInbound: '#141414',
   bubbleOutboundText: '#FFFFFF',
-  bubbleInboundText: '#F4F4F6',
+  bubbleInboundText: '#FFFFFF',
 } as const;
 
 export const HairlineWidth = StyleSheet.hairlineWidth;

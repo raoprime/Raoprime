@@ -296,7 +296,7 @@ function RaoprimeShell() {
                   <Feather
                     name={isUpdateAvailable ? 'download-cloud' : 'check-circle'}
                     size={20}
-                    color={isUpdateAvailable ? Colors.accentBlue : Colors.accentGreen}
+                    color={isUpdateAvailable ? Colors.brandRed : Colors.accentGreen}
                   />
                   <View style={{ flex: 1, gap: 2 }}>
                     <ThemedText variant="sectionTitle">
@@ -332,7 +332,7 @@ function RaoprimeShell() {
                       <ThemedText variant="caption" style={{ color: Colors.textPrimary }}>
                         Downloading APK
                       </ThemedText>
-                      <ThemedText variant="caption" style={{ color: Colors.accentBlue }}>
+                      <ThemedText variant="caption" style={{ color: Colors.brandRed }}>
                         {Math.round(updateDownloadPct * 100)}%
                       </ThemedText>
                     </View>
@@ -500,7 +500,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: Colors.accentBlue,
+    backgroundColor: Colors.brandRed,
     borderRadius: 2,
   },
   updateBtnRow: {

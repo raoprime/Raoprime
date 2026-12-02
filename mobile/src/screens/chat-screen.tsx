@@ -79,6 +79,7 @@ export function ChatScreen() {
     isRoomEnded,
     wsStatus,
     isServerOnline,
+    isChatNested,
     popTabHistory,
     setActiveStoryIndex,
     refreshChat,
@@ -498,23 +499,48 @@ export function ChatScreen() {
     </View>
   );
 
+  const EmptyDeskStarter = (
+    <View style={styles.emptyStarterCard}>
+      <View style={styles.emptyStarterAccent} />
+      <View style={styles.emptyStarterBody}>
+        <View style={styles.emptyStarterHeader}>
+          <Text style={styles.emptyStarterHeading}>Producer Desk Active</Text>
+          <View style={styles.emptyStarterLivePill}>
+            <LiveStatusDot active color={Colors.accentGreen} size={5} />
+            <Text style={styles.emptyStarterLiveText}>Live</Text>
+          </View>
+        </View>
+        <Text style={styles.emptyStarterCopy}>
+          Message our audio team anytime for vocal cleanup, 4-stem WAV delivery, mix notes, or release rights guidance.
+        </Text>
+        <View style={styles.emptyStarterTags}>
+          <Text style={styles.emptyTagChip}>Free Mixing</Text>
+          <Text style={styles.emptyTagChip}>Lossless WAVs</Text>
+          <Text style={styles.emptyTagChip}>100% Ownership</Text>
+        </View>
+      </View>
+    </View>
+  );
+
   return (
     <View style={styles.root}>
-      {/* Minimalist Direct Header */}
+      {/* Minimalist Direct Header (hides back button when opened directly from bottom nav) */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              popTabHistory();
-            }}
-            style={styles.backBtn}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Back to Home feed"
-          >
-            <Feather name="chevron-left" size={22} color={Colors.textPrimary} />
-          </Pressable>
+          {isChatNested ? (
+            <Pressable
+              onPress={() => {
+                triggerSelectionHaptic();
+                popTabHistory();
+              }}
+              style={styles.backBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Back to previous tab"
+            >
+              <Feather name="chevron-left" size={22} color={Colors.textPrimary} />
+            </Pressable>
+          ) : null}
 
           <Pressable
             onPress={() => {
@@ -538,7 +564,7 @@ export function ChatScreen() {
                 active={liveOnline || isProducerTyping}
                 color={
                   isProducerTyping
-                    ? Colors.accentBlue
+                    ? Colors.brandRed
                     : liveOnline
                       ? Colors.accentGreen
                       : Colors.accentAmber
@@ -546,7 +572,7 @@ export function ChatScreen() {
                 size={5}
               />
               <Text
-                style={[styles.headerStatus, isProducerTyping && { color: Colors.accentBlue }]}
+                style={[styles.headerStatus, isProducerTyping && { color: Colors.brandRed }]}
                 numberOfLines={1}
               >
                 {statusText}
@@ -602,6 +628,7 @@ export function ChatScreen() {
             keyExtractor={(m) => m.id}
             renderItem={renderMessage}
             ListHeaderComponent={StudioBanner}
+            ListEmptyComponent={EmptyDeskStarter}
             ListFooterComponent={
               isProducerTyping ? (
                 <View style={styles.typingIndicator}>
@@ -990,7 +1017,7 @@ const styles = StyleSheet.create({
   retryText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12,
-    color: Colors.accentBlue,
+    color: Colors.brandRed,
   },
   centerBox: {
     flex: 1,
@@ -999,7 +1026,74 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.md,
+    paddingBottom: Spacing.lg,
+  },
+  emptyStarterCard: {
+    flexDirection: 'row',
+    marginTop: Spacing.xs,
+    marginHorizontal: Spacing.xs,
+    borderRadius: Radii.lg,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    overflow: 'hidden',
+  },
+  emptyStarterAccent: {
+    width: 3,
+    backgroundColor: Colors.brandRed,
+  },
+  emptyStarterBody: {
+    flex: 1,
+    padding: 14,
+    gap: 8,
+  },
+  emptyStarterHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  emptyStarterHeading: {
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 14.5,
+    color: Colors.textPrimary,
+  },
+  emptyStarterLivePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 2.5,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.accentGreenSoft,
+  },
+  emptyStarterLiveText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 11,
+    color: Colors.accentGreen,
+  },
+  emptyStarterCopy: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 13,
+    lineHeight: 19,
+    color: Colors.textSecondary,
+  },
+  emptyStarterTags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    paddingTop: 2,
+  },
+  emptyTagChip: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 11,
+    color: Colors.textPrimary,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: Radii.sm,
   },
   bannerWrap: {
     paddingVertical: Spacing.xl,
@@ -1042,16 +1136,16 @@ const styles = StyleSheet.create({
   bannerLinkText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12,
-    color: Colors.accentBlue,
+    color: Colors.brandRed,
   },
   bottomStarterDock: {
-    paddingVertical: 8,
+    paddingVertical: 10,
     borderTopWidth: HairlineWidth,
     borderTopColor: Colors.hairline,
     backgroundColor: Colors.background,
   },
   bottomStarterScroll: {
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: Spacing.lg,
     gap: 8,
   },
   starterCard: {
@@ -1136,7 +1230,7 @@ const styles = StyleSheet.create({
   },
   replyQuote: {
     borderLeftWidth: 2,
-    borderLeftColor: Colors.accentBlue,
+    borderLeftColor: Colors.brandRed,
     backgroundColor: 'rgba(0,0,0,0.22)',
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -1144,7 +1238,7 @@ const styles = StyleSheet.create({
   },
   replyQuoteSender: {
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.accentBlue,
+    color: Colors.brandRed,
     fontSize: 11,
   },
   replyQuoteBody: {
@@ -1246,7 +1340,7 @@ const styles = StyleSheet.create({
   typingText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12,
-    color: Colors.accentBlue,
+    color: Colors.brandRed,
   },
   uploadBar: {
     backgroundColor: Colors.surface,
@@ -1267,7 +1361,7 @@ const styles = StyleSheet.create({
   },
   uploadFill: {
     height: '100%',
-    backgroundColor: Colors.accentBlue,
+    backgroundColor: Colors.brandRed,
   },
   replyComposerBar: {
     flexDirection: 'row',
@@ -1283,12 +1377,12 @@ const styles = StyleSheet.create({
     width: 2.5,
     height: 26,
     borderRadius: 1.5,
-    backgroundColor: Colors.accentBlue,
+    backgroundColor: Colors.brandRed,
   },
   replyBarTitle: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 11.5,
-    color: Colors.accentBlue,
+    color: Colors.brandRed,
   },
   replyBarSub: {
     fontFamily: Fonts.bodyRegular,
@@ -1349,7 +1443,8 @@ const styles = StyleSheet.create({
     borderTopWidth: HairlineWidth,
     borderTopColor: Colors.hairline,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 9,
+    paddingTop: 10,
+    paddingBottom: 12,
   },
   composerIconBtn: {
     width: 38,

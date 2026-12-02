@@ -177,18 +177,23 @@ export function HomeScreen() {
                       <StudioImage source={cover} style={styles.mixArt} contentFit="cover" />
                       {playingThis ? (
                         <View style={styles.liveArtPill}>
-                          <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={11} />
+                          <AnimatedWaveform playing color={Colors.brandRed} maxHeight={11} />
                         </View>
                       ) : null}
+                      <View style={styles.mixDurationBadge}>
+                        <Text style={styles.mixDurationText}>
+                          {formatDurationSeconds(track.durationSec)}
+                        </Text>
+                      </View>
                     </View>
                     <Text
-                      style={[styles.mixTitle, isCurrent && { color: Colors.accentBlue }]}
+                      style={[styles.mixTitle, isCurrent && { color: Colors.brandRed }]}
                       numberOfLines={1}
                     >
                       {track.title}
                     </Text>
                     <Text style={styles.mixSub} numberOfLines={1}>
-                      {track.genre} · {formatDurationSeconds(track.durationSec)}
+                      {track.genre}
                     </Text>
                   </TactilePressable>
                 );
@@ -394,7 +399,7 @@ export function HomeScreen() {
                   <Pressable
                     onPress={() => {
                       setMenuVideo(null);
-                      setActiveTab('chat');
+                      setActiveTab('chat', { nested: true });
                     }}
                     style={styles.menuRow}
                   >
@@ -474,14 +479,14 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: 2,
     borderRadius: 1,
-    backgroundColor: Colors.accentWhite,
+    backgroundColor: Colors.brandRed,
   },
   scroll: {
     flex: 1,
   },
   content: {
     paddingTop: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
+    paddingBottom: 48,
     gap: Spacing.lg,
   },
   sectionBlock: {
@@ -521,12 +526,12 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   mixTile: {
-    width: 128,
+    width: 148,
     gap: 6,
   },
   mixArtWrap: {
-    width: 128,
-    height: 128,
+    width: 148,
+    height: 148,
     borderRadius: Radii.md,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
@@ -542,21 +547,40 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 8,
     right: 8,
-    backgroundColor: 'rgba(8, 8, 10, 0.78)',
+    backgroundColor: 'rgba(10, 10, 10, 0.84)',
     borderRadius: 6,
     paddingHorizontal: 6,
     paddingVertical: 4,
   },
+  mixDurationBadge: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    backgroundColor: 'rgba(10, 10, 10, 0.84)',
+    paddingHorizontal: 6,
+    paddingVertical: 2.5,
+    borderRadius: 5,
+    borderWidth: HairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  mixDurationText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 10.5,
+    lineHeight: 14,
+    color: Colors.accentWhite,
+    fontVariant: ['tabular-nums'],
+  },
   mixTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
+    fontSize: 14,
+    lineHeight: 19,
     color: Colors.textPrimary,
   },
   mixSub: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 11.5,
+    fontSize: 12,
+    lineHeight: 16,
     color: Colors.textSecondary,
-    fontVariant: ['tabular-nums'],
   },
   shortsRow: {
     paddingHorizontal: Spacing.lg,
@@ -623,7 +647,7 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   retryLinkText: {
-    color: Colors.accentBlue,
+    color: Colors.brandRed,
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12.5,
   },

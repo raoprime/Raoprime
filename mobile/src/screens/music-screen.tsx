@@ -279,10 +279,11 @@ export function MusicScreen() {
               <TactilePressable
                 scaleTo={0.985}
                 onPress={() => selectTrack(idx, true)}
-                style={styles.trackRow}
+                style={[styles.trackRow, active && styles.trackRowActive]}
                 accessibilityRole="button"
                 accessibilityLabel={`Play ${track.title}`}
               >
+                {active ? <View style={styles.activeTrackAccentBar} /> : null}
                 <View style={styles.trackThumbWrap}>
                   <StudioImage source={cover} style={styles.trackThumb} contentFit="cover" />
                 </View>
@@ -290,13 +291,13 @@ export function MusicScreen() {
                 <View style={styles.trackMeta}>
                   <View style={styles.trackTitleRow}>
                     <Text
-                      style={[styles.rowTitle, active && { color: Colors.accentBlue }]}
+                      style={[styles.rowTitle, active && { color: Colors.brandRed }]}
                       numberOfLines={1}
                     >
                       {track.title}
                     </Text>
                     {active ? (
-                      <AnimatedWaveform playing={isPlaying} color={Colors.accentBlue} maxHeight={11} />
+                      <AnimatedWaveform playing={isPlaying} color={Colors.brandRed} maxHeight={11} />
                     ) : null}
                   </View>
                   <Text style={styles.rowSub} numberOfLines={1}>
@@ -338,20 +339,20 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: {
-    paddingBottom: Spacing.xxxl,
-    gap: Spacing.lg,
+    paddingBottom: 48,
+    gap: Spacing.md,
   },
   ambientStage: {
-    paddingTop: Spacing.lg,
+    paddingTop: Spacing.md,
     paddingBottom: Spacing.sm,
-    gap: Spacing.lg,
+    gap: 11,
   },
   coverStage: {
     alignItems: 'center',
   },
   coverWrap: {
-    width: 176,
-    height: 176,
+    width: 134,
+    height: 134,
     borderRadius: Radii.lg,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
@@ -367,52 +368,54 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 12,
+    gap: 10,
   },
   metaTextCol: {
     flex: 1,
     minWidth: 0,
-    gap: 3,
+    gap: 2,
   },
   trackTitle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 20,
-    lineHeight: 25,
-    letterSpacing: -0.3,
+    fontSize: 18.5,
+    lineHeight: 23,
+    letterSpacing: -0.25,
     color: Colors.textPrimary,
   },
   artistText: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 13,
+    fontSize: 12.5,
+    lineHeight: 17,
     color: Colors.textSecondary,
   },
   bareTools: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    flexShrink: 0,
+    gap: 2,
   },
   toolIconBtn: {
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
   speedTextBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingHorizontal: 7,
+    paddingVertical: 5,
   },
   speedText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 12.5,
+    fontSize: 12,
     color: Colors.textSecondary,
     fontVariant: ['tabular-nums'],
   },
   scrubberBlock: {
     paddingHorizontal: Spacing.lg,
-    gap: 4,
+    gap: 2,
   },
   scrubberHit: {
-    paddingVertical: 12,
+    paddingVertical: 8,
   },
   scrubberTrack: {
     height: 3,
@@ -424,7 +427,7 @@ const styles = StyleSheet.create({
   scrubberFill: {
     height: '100%',
     borderRadius: 1.5,
-    backgroundColor: Colors.accentWhite,
+    backgroundColor: Colors.brandRed,
   },
   scrubberThumb: {
     position: 'absolute',
@@ -448,18 +451,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 32,
+    gap: 28,
   },
   secBtn: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   playBtn: {
-    width: 54,
-    height: 54,
-    borderRadius: 27,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
@@ -475,13 +478,15 @@ const styles = StyleSheet.create({
   },
   stemSegment: {
     flex: 1,
-    paddingVertical: 8,
+    paddingVertical: 6.5,
     borderRadius: 7,
     alignItems: 'center',
     justifyContent: 'center',
   },
   stemSegmentActive: {
     backgroundColor: Colors.surfaceHighest,
+    borderBottomWidth: 1.5,
+    borderBottomColor: Colors.brandRed,
   },
   stemSegText: {
     fontFamily: Fonts.bodyMedium,
@@ -493,26 +498,40 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
   },
   queueBlock: {
-    gap: 4,
+    gap: 2,
   },
   queueHeading: {
     paddingHorizontal: Spacing.lg,
-    paddingBottom: Spacing.xs,
+    paddingBottom: 2,
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 16.5,
+    fontSize: 15.5,
     color: Colors.textPrimary,
-    letterSpacing: -0.25,
+    letterSpacing: -0.2,
   },
   trackRow: {
+    position: 'relative',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 12,
+    paddingVertical: 10,
+  },
+  trackRowActive: {
+    backgroundColor: 'rgba(215, 25, 32, 0.08)',
+  },
+  activeTrackAccentBar: {
+    position: 'absolute',
+    left: 0,
+    top: 10,
+    bottom: 10,
+    width: 2.5,
+    borderTopRightRadius: 2,
+    borderBottomRightRadius: 2,
+    backgroundColor: Colors.brandRed,
   },
   trackThumbWrap: {
-    width: 46,
-    height: 46,
+    width: 42,
+    height: 42,
     borderRadius: 8,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,

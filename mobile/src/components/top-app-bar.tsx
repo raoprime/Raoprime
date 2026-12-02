@@ -21,11 +21,9 @@ export function TopAppBar() {
     chatId,
     isServerOnline,
     isUpdateAvailable,
-    supportTickets,
     setSearchOpen,
     setNotificationsOpen,
     setActiveStoryIndex,
-    openSupportCenter,
   } = useApp();
   const { submittedDemos } = useArtistLibrary(chatId);
 
@@ -34,7 +32,6 @@ export function TopAppBar() {
   }
 
   const hasInboxAlert = isUpdateAvailable || submittedDemos.length > 0;
-  const openTicketsCount = supportTickets.filter((t) => t.status !== 'resolved').length;
 
   return (
     <View style={styles.wrap}>
@@ -88,44 +85,21 @@ export function TopAppBar() {
             <Feather name="search" size={20} color={Colors.textPrimary} />
           </TactilePressable>
 
-          {activeTab === 'you' ? (
-            <TactilePressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                openSupportCenter();
-              }}
-              style={styles.bareGlyphBtn}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Open Studio Support"
-            >
-              <Feather name="headphones" size={19} color={Colors.textPrimary} />
-              {openTicketsCount > 0 ? (
-                <View style={[styles.bellDot, { backgroundColor: Colors.accentGreen }]} />
-              ) : null}
-            </TactilePressable>
-          ) : (
-            <TactilePressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                setNotificationsOpen(true);
-              }}
-              style={styles.bareGlyphBtn}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Studio activity and app updates"
-            >
-              <Feather name="bell" size={20} color={Colors.textPrimary} />
-              {hasInboxAlert ? (
-                <View
-                  style={[
-                    styles.bellDot,
-                    { backgroundColor: isUpdateAvailable ? Colors.accentBlue : Colors.ytRed },
-                  ]}
-                />
-              ) : null}
-            </TactilePressable>
-          )}
+          <TactilePressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              setNotificationsOpen(true);
+            }}
+            style={styles.bareGlyphBtn}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Studio activity and app updates"
+          >
+            <Feather name="bell" size={20} color={Colors.textPrimary} />
+            {hasInboxAlert ? (
+              <View style={[styles.bellDot, { backgroundColor: Colors.brandRed }]} />
+            ) : null}
+          </TactilePressable>
         </View>
       </View>
     </View>

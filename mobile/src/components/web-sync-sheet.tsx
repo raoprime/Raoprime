@@ -311,6 +311,6 @@ const styles = StyleSheet.create({
   testText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12.5,
-    color: Colors.accentBlue,
+    color: Colors.brandRed,
   },
 });

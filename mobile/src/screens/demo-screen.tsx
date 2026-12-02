@@ -12,7 +12,11 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import { DEMO_GENRES } from '../constants/catalog';
+import {
+  DEMO_GENRES,
+  MAX_DEMO_UPLOAD_BYTES,
+  MAX_DEMO_UPLOAD_MB,
+} from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
 import { type PickedUploadFile, submitStudioDemo } from '../services/api';
@@ -45,6 +49,7 @@ export function DemoScreen() {
   const [showOptional, setShowOptional] = useState(false);
   const [showArtistField, setShowArtistField] = useState(!profile.name?.trim());
   const [selectedFile, setSelectedFile] = useState<PickedUploadFile | null>(null);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [receipt, setReceipt] = useState<DemoSubmissionRecord | null>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
@@ -73,6 +78,10 @@ export function DemoScreen() {
       });
       if (res.canceled || !res.assets?.length) return;
       const asset = res.assets[0];
+      if (asset.size && asset.size > MAX_DEMO_UPLOAD_BYTES) {
+        showToast(`File exceeds ${MAX_DEMO_UPLOAD_MB}MB limit — paste a Drive/Cloud link instead`);
+        return;
+      }
       setSelectedFile({
         uri: asset.uri,
         name: asset.name,
@@ -201,7 +210,7 @@ export function DemoScreen() {
             <Pressable
               onPress={() => {
                 triggerSelectionHaptic();
-                setActiveTab('chat');
+                setActiveTab('chat', { nested: true });
               }}
               hitSlop={8}
             >
@@ -284,7 +293,9 @@ export function DemoScreen() {
                       {selectedFile ? selectedFile.name : 'Choose audio or vocal file'}
                     </Text>
                     <Text style={styles.dropSub}>
-                      {selectedFile ? 'Tap to replace file' : 'MP3 · WAV · M4A · ZIP'}
+                      {selectedFile
+                        ? 'Tap to replace file'
+                        : `MP3 · WAV · M4A · ZIP • Max ${MAX_DEMO_UPLOAD_MB}MB`}
                     </Text>
                   </View>
                   {selectedFile ? (
@@ -300,35 +311,49 @@ export function DemoScreen() {
                   ) : null}
                 </TactilePressable>
               ) : (
-                <View style={styles.lineInputWrap}>
+                <View
+                  style={[
+                    styles.roundedInputWrap,
+                    focusedField === 'url' && styles.roundedInputFocused,
+                  ]}
+                >
                   <TextInput
                     value={trackUrl}
                     onChangeText={setTrackUrl}
+                    onFocus={() => setFocusedField('url')}
+                    onBlur={() => setFocusedField((f) => (f === 'url' ? null : f))}
                     placeholder="https://drive.google.com/... or YouTube link"
                     placeholderTextColor={Colors.textMuted}
                     autoCapitalize="none"
                     keyboardType="url"
-                    style={styles.lineInput}
+                    style={styles.roundedInput}
                   />
                 </View>
               )}
             </View>
 
-            {/* Hairline Track Title Field */}
+            {/* Rounded Dark Card Track Title Field */}
             <View style={styles.fieldBlock}>
               <Text style={styles.fieldLabel}>Track Title</Text>
-              <View style={styles.lineInputWrap}>
+              <View
+                style={[
+                  styles.roundedInputWrap,
+                  focusedField === 'title' && styles.roundedInputFocused,
+                ]}
+              >
                 <TextInput
                   value={trackTitle}
                   onChangeText={setTrackTitle}
+                  onFocus={() => setFocusedField('title')}
+                  onBlur={() => setFocusedField((f) => (f === 'title' ? null : f))}
                   placeholder="e.g. Raat Ki Khamoshi"
                   placeholderTextColor={Colors.textMuted}
-                  style={styles.lineInput}
+                  style={styles.roundedInput}
                 />
               </View>
             </View>
 
-            {/* Clean Wrapping Genre Selector (zero edge clipping) */}
+            {/* Clean Wrapping Genre Selector (includes Punjabi, zero clipping) */}
             <View style={styles.fieldBlock}>
               <Text style={styles.fieldLabel}>Genre</Text>
               <View style={styles.genreGrid}>
@@ -359,11 +384,16 @@ export function DemoScreen() {
               </View>
             </View>
 
-            {/* Artist Identity Line */}
+            {/* Artist Identity Card (no multi-line awkward wrapping) */}
             {!showArtistField && artistName.trim() ? (
               <View style={styles.identityLineRow}>
-                <Feather name="user" size={15} color={Colors.textSecondary} />
-                <Text style={styles.identityLineText}>Submitting as {artistName}</Text>
+                <Feather name="user" size={16} color={Colors.textSecondary} />
+                <View style={styles.identityTextStack}>
+                  <Text style={styles.identityCaption}>Submitting as</Text>
+                  <Text style={styles.identityNameText} numberOfLines={1}>
+                    {artistName.trim()}
+                  </Text>
+                </View>
                 <Pressable onPress={() => setShowArtistField(true)} hitSlop={8}>
                   <Text style={styles.identityEditLink}>Edit</Text>
                 </Pressable>
@@ -371,13 +401,20 @@ export function DemoScreen() {
             ) : (
               <View style={styles.fieldBlock}>
                 <Text style={styles.fieldLabel}>Artist Name</Text>
-                <View style={styles.lineInputWrap}>
+                <View
+                  style={[
+                    styles.roundedInputWrap,
+                    focusedField === 'artist' && styles.roundedInputFocused,
+                  ]}
+                >
                   <TextInput
                     value={artistName}
                     onChangeText={setArtistName}
+                    onFocus={() => setFocusedField('artist')}
+                    onBlur={() => setFocusedField((f) => (f === 'artist' ? null : f))}
                     placeholder="Your stage or artist name"
                     placeholderTextColor={Colors.textMuted}
-                    style={styles.lineInput}
+                    style={styles.roundedInput}
                   />
                 </View>
               </View>
@@ -403,24 +440,38 @@ export function DemoScreen() {
 
             {showOptional ? (
               <View style={styles.optionalBox}>
-                <View style={styles.lineInputWrap}>
+                <View
+                  style={[
+                    styles.roundedInputWrap,
+                    focusedField === 'contact' && styles.roundedInputFocused,
+                  ]}
+                >
                   <TextInput
                     value={contactInfo}
                     onChangeText={setContactInfo}
+                    onFocus={() => setFocusedField('contact')}
+                    onBlur={() => setFocusedField((f) => (f === 'contact' ? null : f))}
                     placeholder="WhatsApp or Email (optional)"
                     placeholderTextColor={Colors.textMuted}
                     autoCapitalize="none"
-                    style={styles.lineInput}
+                    style={styles.roundedInput}
                   />
                 </View>
-                <View style={styles.lineInputWrap}>
+                <View
+                  style={[
+                    styles.roundedInputWrap,
+                    focusedField === 'story' && styles.roundedInputFocused,
+                  ]}
+                >
                   <TextInput
                     value={story}
                     onChangeText={setStory}
+                    onFocus={() => setFocusedField('story')}
+                    onBlur={() => setFocusedField((f) => (f === 'story' ? null : f))}
                     placeholder="Vocal cleanup or mix instructions..."
                     placeholderTextColor={Colors.textMuted}
                     multiline
-                    style={[styles.lineInput, styles.textArea]}
+                    style={[styles.roundedInput, styles.textArea]}
                   />
                 </View>
               </View>
@@ -480,12 +531,12 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: 2,
     borderRadius: 1,
-    backgroundColor: Colors.accentWhite,
+    backgroundColor: Colors.brandRed,
   },
   container: {
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
+    paddingBottom: 52,
     gap: Spacing.lg,
   },
   receiptBanner: {
@@ -598,7 +649,7 @@ const styles = StyleSheet.create({
   sourceSwitchLink: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12.5,
-    color: Colors.accentBlue,
+    color: Colors.brandRed,
   },
   fileDropBox: {
     flexDirection: 'row',
@@ -623,29 +674,35 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   fieldBlock: {
-    gap: 6,
+    gap: 7,
   },
   fieldLabel: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12,
     color: Colors.textSecondary,
   },
-  lineInputWrap: {
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.hairlineStrong,
-    paddingVertical: 2,
+  roundedInputWrap: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    borderColor: Colors.hairline,
+    paddingHorizontal: 14,
+    minHeight: 46,
+    justifyContent: 'center',
   },
-  lineInput: {
-    minHeight: 42,
-    paddingHorizontal: 0,
-    paddingVertical: 8,
+  roundedInputFocused: {
+    borderColor: Colors.brandRedBorder,
+  },
+  roundedInput: {
+    paddingVertical: 10,
     color: Colors.textPrimary,
     fontFamily: Fonts.bodyRegular,
-    fontSize: 15,
+    fontSize: 14.5,
+    lineHeight: 20,
     ...WebInputReset,
   },
   textArea: {
-    minHeight: 64,
+    minHeight: 72,
     textAlignVertical: 'top',
   },
   genreGrid: {
@@ -655,16 +712,16 @@ const styles = StyleSheet.create({
     paddingTop: 2,
   },
   genreOption: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: Radii.sm,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: Radii.pill,
     backgroundColor: Colors.surface,
     borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    borderColor: Colors.hairlineStrong,
   },
   genreOptionActive: {
-    backgroundColor: Colors.accentWhite,
-    borderColor: Colors.accentWhite,
+    backgroundColor: Colors.brandRedSoft,
+    borderColor: Colors.brandRed,
   },
   genreText: {
     fontFamily: Fonts.bodyMedium,
@@ -673,32 +730,47 @@ const styles = StyleSheet.create({
   },
   genreTextActive: {
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.textInverse,
+    color: Colors.accentWhite,
   },
   identityLineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingVertical: 10,
-    borderBottomWidth: HairlineWidth,
-    borderBottomColor: Colors.hairline,
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: Radii.md,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
   },
-  identityLineText: {
+  identityTextStack: {
     flex: 1,
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 13.5,
+    minWidth: 0,
+    gap: 1,
+  },
+  identityCaption: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 11,
+    lineHeight: 15,
+    color: Colors.textSecondary,
+  },
+  identityNameText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 14,
+    lineHeight: 19,
     color: Colors.textPrimary,
   },
   identityEditLink: {
-    fontFamily: Fonts.bodyMedium,
+    fontFamily: Fonts.bodySemiBold,
     fontSize: 12.5,
-    color: Colors.accentBlue,
+    color: Colors.brandRed,
   },
   optionalToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingVertical: 2,
+    paddingVertical: 4,
   },
   optionalText: {
     fontFamily: Fonts.bodyMedium,
@@ -709,12 +781,13 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   submitBtn: {
-    height: 46,
+    height: 48,
     backgroundColor: Colors.accentWhite,
     borderRadius: Radii.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    marginTop: 6,
+    marginBottom: 12,
   },
   submitText: {
     fontFamily: Fonts.bodySemiBold,

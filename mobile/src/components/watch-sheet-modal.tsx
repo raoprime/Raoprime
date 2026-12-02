@@ -110,7 +110,7 @@ export function WatchSheetModal() {
             <TactilePressable
               onPress={() => {
                 setActiveWatchVideo(null);
-                setActiveTab('chat');
+                setActiveTab('chat', { nested: true });
               }}
               style={styles.toolCell}
             >

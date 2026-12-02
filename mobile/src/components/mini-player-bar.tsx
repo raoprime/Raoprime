@@ -60,7 +60,7 @@ export function MiniPlayerBar() {
             <Text style={styles.title} numberOfLines={1}>
               {currentTrack.title}
             </Text>
-            {isPlaying ? <AnimatedWaveform playing color={Colors.accentBlue} maxHeight={10} /> : null}
+            {isPlaying ? <AnimatedWaveform playing color={Colors.brandRed} maxHeight={10} /> : null}
           </View>
           <Text style={styles.subtitle} numberOfLines={1}>
             {soloLabel ? `${soloLabel} stem` : currentTrack.artist} · {formatDurationSeconds(currentTimeSec)}
@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: Colors.accentWhite,
+    backgroundColor: Colors.brandRed,
   },
   row: {
     flexDirection: 'row',

@@ -156,13 +156,13 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Official Android APK Direct Download (must run before static middleware for strict MIME headers)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v3.1.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v3.1.1.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v3.1.1.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   if (!fs.existsSync(ANDROID_APK_PATH)) {
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v3.1.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v3.1.1.apk"');
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -186,11 +186,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '3.1.0',
-    latestVersionCode: 9,
+    latestVersion: '3.1.1',
+    latestVersionCode: 10,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v3.1.0: High-level Studio Support & Concierge Hub (live diagnostics, priority ticket tracking & direct producer escalation) plus a completely decluttered obsidian Profile experience.'
+    releaseNotes: 'Raoprime Studio v3.1.1: Raoprime Red (#D71920) & #0A0A0A obsidian polish, consistent bottom nav indicators & top bar, fixed Profile & Diagnostics overflow, improved Music/Home proportions, rounded Submit fields, and cleaner Producer Desk empty state.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {

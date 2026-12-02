@@ -116,9 +116,10 @@ export const ARTIST_ROLES = [
 
 export const DEMO_GENRES = [
   'Indie Acoustic',
+  'Punjabi',
+  'Haryanvi / Folk',
   'Hip-Hop / Rap',
   'Sufi Classical',
-  'Haryanvi / Folk',
   'Lofi Chill',
   'Other',
 ] as const;
@@ -128,9 +129,10 @@ export const DEMO_GENRE_OPTIONS: Array<{
   icon: 'musical-notes-outline' | 'mic-outline' | 'sparkles-outline' | 'flame-outline' | 'headset-outline' | 'layers-outline';
 }> = [
   { label: 'Indie Acoustic', icon: 'musical-notes-outline' },
+  { label: 'Punjabi', icon: 'flame-outline' },
+  { label: 'Haryanvi / Folk', icon: 'flame-outline' },
   { label: 'Hip-Hop / Rap', icon: 'mic-outline' },
   { label: 'Sufi Classical', icon: 'sparkles-outline' },
-  { label: 'Haryanvi / Folk', icon: 'flame-outline' },
   { label: 'Lofi Chill', icon: 'headset-outline' },
   { label: 'Other', icon: 'layers-outline' },
 ];
@@ -179,5 +181,7 @@ export function getStemAudioUrl(baseUrl: string, slug: string, stem: StemMeta['k
   return `${cleanBase}/assets/audio/${slug}_${stem}.wav`;
 }
 
-export const APP_VERSION = '3.1.0';
-export const APP_VERSION_CODE = 9;
+export const MAX_DEMO_UPLOAD_MB = 50;
+export const MAX_DEMO_UPLOAD_BYTES = MAX_DEMO_UPLOAD_MB * 1024 * 1024;
+export const APP_VERSION = '3.1.1';
+export const APP_VERSION_CODE = 10;

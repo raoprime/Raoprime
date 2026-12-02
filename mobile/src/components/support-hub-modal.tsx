@@ -107,6 +107,7 @@ export function SupportHubModal() {
   const [latencyMs, setLatencyMs] = useState<number | null>(null);
   const [checkingDiag, setCheckingDiag] = useState(false);
   const [diagError, setDiagError] = useState(false);
+  const [diagExpanded, setDiagExpanded] = useState(false);
   const [expandedFaqIdx, setExpandedFaqIdx] = useState<number | null>(0);
 
   // New Ticket Form state
@@ -295,50 +296,103 @@ export function SupportHubModal() {
             contentContainerStyle={styles.scrollBody}
             showsVerticalScrollIndicator={false}
           >
-            {/* Live Telemetry Matrix */}
+            {/* Collapsible Live Telemetry Summary Card (zero horizontal overflow on 360px) */}
             <View style={styles.diagCard}>
               <View style={styles.diagHeader}>
-                <View style={styles.diagTitleCluster}>
-                  <Feather name="activity" size={14} color={Colors.accentGreen} />
-                  <Text style={styles.diagHeading}>Live System Diagnostics</Text>
-                </View>
-                <Pressable onPress={runDiagnostics} disabled={checkingDiag} hitSlop={8}>
-                  <Text style={styles.retestText}>
-                    {checkingDiag ? 'Testing...' : latencyMs ? `${latencyMs} ms · Re-test` : 'Re-test'}
+                <Pressable
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setDiagExpanded((v) => !v);
+                  }}
+                  style={styles.diagSummaryPress}
+                  accessibilityRole="button"
+                  accessibilityLabel="Toggle live system diagnostics details"
+                >
+                  <LiveStatusDot
+                    active={!diagError && !checkingDiag}
+                    color={
+                      diagError
+                        ? Colors.accentAmber
+                        : checkingDiag
+                          ? Colors.textSecondary
+                          : Colors.accentGreen
+                    }
+                    size={6.5}
+                  />
+                  <Text style={styles.diagHeading} numberOfLines={1}>
+                    {checkingDiag
+                      ? 'Status: Checking...'
+                      : diagError
+                        ? 'Status: Offline'
+                        : `Operational · ${latencyMs ? `${latencyMs}ms` : 'Online'}`}
                   </Text>
                 </Pressable>
+
+                <View style={styles.diagRightActions}>
+                  <Pressable
+                    onPress={runDiagnostics}
+                    disabled={checkingDiag}
+                    style={styles.retestPill}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel="Re-test studio server connectivity"
+                  >
+                    <Text style={styles.retestText}>
+                      {checkingDiag ? 'Testing' : 'Re-test'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      triggerSelectionHaptic();
+                      setDiagExpanded((v) => !v);
+                    }}
+                    hitSlop={6}
+                    style={styles.diagChevronBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={diagExpanded ? 'Hide diagnostic details' : 'Show diagnostic details'}
+                  >
+                    <Feather
+                      name={diagExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={16}
+                      color={Colors.textSecondary}
+                    />
+                  </Pressable>
+                </View>
               </View>
 
-              <HairlineDivider />
-
-              <View style={styles.diagGrid}>
-                <View style={styles.diagCell}>
-                  <Text style={styles.diagKey}>API Server</Text>
-                  <Text style={styles.diagVal}>
-                    {diagError ? 'Unreachable' : latencyMs ? `Online · ${latencyMs}ms` : 'Online'}
-                  </Text>
-                </View>
-                <View style={styles.diagCell}>
-                  <Text style={styles.diagKey}>Live Socket</Text>
-                  <Text style={styles.diagVal}>
-                    {wsStatus === 'connected' ? 'Real-Time Active' : wsStatus}
-                  </Text>
-                </View>
-                <View style={styles.diagCell}>
-                  <Text style={styles.diagKey}>YouTube Feed</Text>
-                  <Text style={styles.diagVal}>
-                    {diagnostics
-                      ? `${diagnostics.youtubeCounts.videos}V · ${diagnostics.youtubeCounts.shorts}S Ready`
-                      : 'Cached'}
-                  </Text>
-                </View>
-                <View style={styles.diagCell}>
-                  <Text style={styles.diagKey}>Room &amp; Build</Text>
-                  <Text style={styles.diagVal} numberOfLines={1}>
-                    @{chatId} · v{APP_VERSION}
-                  </Text>
-                </View>
-              </View>
+              {diagExpanded ? (
+                <>
+                  <HairlineDivider />
+                  <View style={styles.diagGrid}>
+                    <View style={styles.diagCell}>
+                      <Text style={styles.diagKey}>API Server</Text>
+                      <Text style={styles.diagVal} numberOfLines={1}>
+                        {diagError ? 'Unreachable' : latencyMs ? `Online · ${latencyMs}ms` : 'Online'}
+                      </Text>
+                    </View>
+                    <View style={styles.diagCell}>
+                      <Text style={styles.diagKey}>Live Socket</Text>
+                      <Text style={styles.diagVal} numberOfLines={1}>
+                        {wsStatus === 'connected' ? 'Real-Time Active' : wsStatus}
+                      </Text>
+                    </View>
+                    <View style={styles.diagCell}>
+                      <Text style={styles.diagKey}>YouTube Feed</Text>
+                      <Text style={styles.diagVal} numberOfLines={1}>
+                        {diagnostics
+                          ? `${diagnostics.youtubeCounts.videos}V · ${diagnostics.youtubeCounts.shorts}S Ready`
+                          : 'Cached'}
+                      </Text>
+                    </View>
+                    <View style={styles.diagCell}>
+                      <Text style={styles.diagKey}>Room &amp; Build</Text>
+                      <Text style={styles.diagVal} numberOfLines={1}>
+                        @{chatId} · v{APP_VERSION}
+                      </Text>
+                    </View>
+                  </View>
+                </>
+              ) : null}
             </View>
 
             {/* Guided Topic Grid */}
@@ -354,7 +408,7 @@ export function SupportHubModal() {
                     accessibilityRole="button"
                     accessibilityLabel={`Support topic ${topic.title}`}
                   >
-                    <Feather name={topic.icon} size={17} color={Colors.textPrimary} />
+                    <Feather name={topic.icon} size={17} color={Colors.brandRed} />
                     <Text style={styles.topicTitle}>{topic.title}</Text>
                     <Text style={styles.topicDesc}>{topic.desc}</Text>
                   </TactilePressable>
@@ -371,7 +425,7 @@ export function SupportHubModal() {
               }}
               style={styles.utilityShortcut}
             >
-              <Feather name="sliders" size={16} color={Colors.accentBlue} />
+              <Feather name="sliders" size={16} color={Colors.brandRed} />
               <Text style={styles.utilityShortcutText}>Switch Server Mode or Sync Web Room ID</Text>
               <Feather name="chevron-right" size={16} color={Colors.textMuted} />
             </Pressable>
@@ -442,7 +496,7 @@ export function SupportHubModal() {
                   <TactilePressable
                     onPress={() => {
                       setSupportOpen(false);
-                      setActiveTab('chat');
+                      setActiveTab('chat', { nested: true });
                     }}
                     style={styles.confirmSecondaryBtn}
                   >
@@ -682,14 +736,14 @@ export function SupportHubModal() {
                           <Pressable
                             onPress={() => {
                               setSupportOpen(false);
-                              setActiveTab('chat');
+                              setActiveTab('chat', { nested: true });
                             }}
                             style={styles.ticketMiniBtn}
                             accessibilityRole="button"
                             accessibilityLabel={`Open chat for ${ticket.ticketCode}`}
                           >
-                            <Feather name="message-circle" size={13} color={Colors.accentBlue} />
-                            <Text style={[styles.ticketMiniText, { color: Colors.accentBlue }]}>
+                            <Feather name="message-circle" size={13} color={Colors.brandRed} />
+                            <Text style={[styles.ticketMiniText, { color: Colors.textPrimary }]}>
                               Open Chat
                             </Text>
                           </Pressable>
@@ -724,7 +778,7 @@ export function SupportHubModal() {
               onPress={() => {
                 triggerSelectionHaptic();
                 setSupportOpen(false);
-                setActiveTab('chat');
+                setActiveTab('chat', { nested: true });
               }}
               style={styles.bottomSecondaryCta}
               accessibilityRole="button"
@@ -821,40 +875,69 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: 2,
     borderRadius: 1,
-    backgroundColor: Colors.accentWhite,
+    backgroundColor: Colors.brandRed,
   },
   scrollBody: {
     padding: Spacing.lg,
     gap: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
+    paddingBottom: 44,
   },
   diagCard: {
     borderRadius: Radii.lg,
     borderWidth: HairlineWidth,
     borderColor: Colors.hairlineStrong,
     backgroundColor: Colors.surface,
-    padding: Spacing.lg,
-    gap: 12,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 12,
+    gap: 11,
   },
   diagHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
-  diagTitleCluster: {
+  diagSummaryPress: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
+    paddingVertical: 2,
   },
   diagHeading: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 13.5,
+    flex: 1,
+    minWidth: 0,
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12.5,
+    lineHeight: 17,
     color: Colors.textPrimary,
   },
+  diagRightActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexShrink: 0,
+    gap: 6,
+  },
+  retestPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.brandRedSoft,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.brandRedBorder,
+  },
   retestText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
-    color: Colors.accentBlue,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 11,
+    lineHeight: 14,
+    color: Colors.textPrimary,
+  },
+  diagChevronBtn: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   diagGrid: {
     flexDirection: 'row',
@@ -863,6 +946,7 @@ const styles = StyleSheet.create({
   },
   diagCell: {
     width: '47%',
+    minWidth: 0,
     gap: 2,
   },
   diagKey: {

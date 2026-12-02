@@ -58,7 +58,8 @@ import { triggerSuccessHaptic } from '../utils/haptics';
 interface AppContextValue {
   hydrated: boolean;
   activeTab: AppTabKey;
-  setActiveTab: (tab: AppTabKey) => void;
+  isChatNested: boolean;
+  setActiveTab: (tab: AppTabKey, options?: { nested?: boolean }) => void;
   popTabHistory: () => boolean;
   serverState: ServerEndpointState;
   switchServerMode: (mode: ServerMode, customUrl?: string) => Promise<void>;
@@ -143,6 +144,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [activeTab, setActiveTabState] = useState<AppTabKey>('home');
+  const [isChatNested, setIsChatNested] = useState(false);
   const tabHistoryRef = useRef<AppTabKey[]>([]);
 
   const [serverState, setServerState] = useState<ServerEndpointState>({
@@ -202,7 +204,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const serverUrlRef = useRef(serverState.resolvedUrl);
   serverUrlRef.current = serverState.resolvedUrl;
 
-  const setActiveTab = useCallback((nextTab: AppTabKey) => {
+  const setActiveTab = useCallback((nextTab: AppTabKey, options?: { nested?: boolean }) => {
+    setIsChatNested(nextTab === 'chat' ? Boolean(options?.nested) : false);
     setActiveTabState((prev) => {
       if (prev === nextTab) return prev;
       if (nextTab === 'home') {
@@ -216,6 +219,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const popTabHistory = useCallback((): boolean => {
+    setIsChatNested(false);
     const prev = tabHistoryRef.current.pop();
     if (prev) {
       setActiveTabState(prev);
@@ -894,6 +898,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () => ({
       hydrated,
       activeTab,
+      isChatNested,
       setActiveTab,
       popTabHistory,
       serverState,
@@ -956,6 +961,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [
       hydrated,
       activeTab,
+      isChatNested,
       setActiveTab,
       popTabHistory,
       serverState,
