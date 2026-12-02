@@ -1,5 +1,6 @@
 import React from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BrandAssets } from '../constants/catalog';
 import { useApp } from '../context/app-context';
@@ -12,23 +13,14 @@ import { VerifiedBadge } from './verified-badge';
 
 export function TopAppBar() {
   const insets = useSafeAreaInsets();
-  const { profile, wsStatus, setActiveTab } = useApp();
-
-  const statusColor =
-    wsStatus === 'connected'
-      ? Colors.accentGreen
-      : wsStatus === 'reconnecting' || wsStatus === 'connecting'
-      ? Colors.accentAmber
-      : Colors.textMuted;
-
-  const statusLabel =
-    wsStatus === 'connected'
-      ? 'Synced'
-      : wsStatus === 'reconnecting'
-      ? 'Reconnecting'
-      : wsStatus === 'connecting'
-      ? 'Connecting'
-      : 'Offline';
+  const {
+    profile,
+    activeTab,
+    setActiveTab,
+    isUpdateAvailable,
+    setUpdateModalOpen,
+    checkAppUpdate,
+  } = useApp();
 
   return (
     <View
@@ -55,25 +47,39 @@ export function TopAppBar() {
         </Pressable>
 
         <View style={styles.rightCluster}>
-          {wsStatus !== 'connected' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Connection status ${statusLabel}`}
-              onPress={() => {
-                triggerSelectionHaptic();
-                setActiveTab('chat');
-              }}
-              style={({ pressed }) => [
-                styles.syncPill,
-                pressed && { backgroundColor: Colors.surfaceHighest },
-              ]}
-            >
-              <View style={[styles.dot, { backgroundColor: statusColor }]} />
-              <ThemedText variant="caption" style={styles.syncText}>
-                {statusLabel}
-              </ThemedText>
-            </Pressable>
-          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quick open chat"
+            onPress={() => {
+              triggerSelectionHaptic();
+              setActiveTab('chat');
+            }}
+            style={({ pressed }) => [styles.iconActionBtn, pressed && styles.pressedFade]}
+          >
+            <Ionicons
+              name={activeTab === 'chat' ? 'chatbubble-ellipses' : 'chatbubble-ellipses-outline'}
+              size={20}
+              color={activeTab === 'chat' ? Colors.accentWhite : Colors.textPrimary}
+            />
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="In-app updates"
+            onPress={() => {
+              triggerSelectionHaptic();
+              checkAppUpdate(false);
+              setUpdateModalOpen(true);
+            }}
+            style={({ pressed }) => [styles.iconActionBtn, pressed && styles.pressedFade]}
+          >
+            <Ionicons
+              name={isUpdateAvailable ? 'cloud-download' : 'arrow-down-circle-outline'}
+              size={21}
+              color={isUpdateAvailable ? Colors.accentBlue : Colors.textPrimary}
+            />
+            {isUpdateAvailable ? <View style={styles.badgeDot} /> : null}
+          </Pressable>
 
           <Pressable
             accessibilityRole="button"
@@ -84,7 +90,7 @@ export function TopAppBar() {
             }}
             style={({ pressed }) => [styles.avatarBtn, pressed && styles.pressedFade]}
           >
-            <AvatarBadge profile={profile} size={30} />
+            <AvatarBadge profile={profile} size={28} />
           </Pressable>
         </View>
       </View>
@@ -94,12 +100,12 @@ export function TopAppBar() {
 
 const styles = StyleSheet.create({
   wrapper: {
-    backgroundColor: Colors.surfaceGlass,
+    backgroundColor: Colors.background,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: Colors.borderSubtle,
   },
   bar: {
-    height: 50,
+    height: 48,
     paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
@@ -112,14 +118,14 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   logo: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
   },
   brandName: {
     fontFamily: Fonts.displayBold,
     fontSize: 18,
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
     color: Colors.textPrimary,
   },
   rightCluster: {
@@ -127,26 +133,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
   },
-  syncPill: {
-    flexDirection: 'row',
+  iconActionBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
+    justifyContent: 'center',
+    position: 'relative',
   },
-  dot: {
+  badgeDot: {
+    position: 'absolute',
+    top: 5,
+    right: 5,
     width: 7,
     height: 7,
-    borderRadius: 4,
-  },
-  syncText: {
-    color: Colors.textPrimary,
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
+    borderRadius: 3.5,
+    backgroundColor: Colors.accentRed,
   },
   avatarBtn: {
     padding: 2,

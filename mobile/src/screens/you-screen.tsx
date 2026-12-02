@@ -32,9 +32,8 @@ export function YouScreen() {
     switchServerMode,
     updateInfo,
     isUpdateAvailable,
-    isCheckingUpdate,
+    setUpdateModalOpen,
     checkAppUpdate,
-    installAppUpdate,
     showToast,
   } = useApp();
 
@@ -149,14 +148,14 @@ export function YouScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Artist Identity Banner */}
+        {/* Top Native Account Header (YouTube Mobile Style) */}
         <View style={styles.profileHeader}>
           <Pressable
             accessibilityRole="button"
@@ -187,32 +186,37 @@ export function YouScreen() {
           </View>
         </View>
 
-        {/* Highlighted In-App Update Card (only surfaces when newer build exists on server) */}
-        {isUpdateAvailable && updateInfo ? (
-          <View style={styles.updateHighlightCard}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <ThemedText variant="cardTitle" style={{ color: Colors.accentWhite }}>
-                Raoprime v{updateInfo.latestVersion} available
-              </ThemedText>
-              <ThemedText variant="caption" numberOfLines={2}>
-                {updateInfo.releaseNotes}
+        {/* Prominent Native In-App Update Action Row RIGHT AT TOP */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Check for app updates"
+          onPress={() => {
+            triggerSelectionHaptic();
+            checkAppUpdate(false);
+            setUpdateModalOpen(true);
+          }}
+          style={({ pressed }) => [styles.nativeMenuRow, pressed && { opacity: 0.78 }]}
+        >
+          <View style={styles.accordionLeft}>
+            <Ionicons
+              name={isUpdateAvailable ? 'cloud-download' : 'arrow-down-circle-outline'}
+              size={22}
+              color={isUpdateAvailable ? Colors.accentBlue : Colors.accentGreen}
+            />
+            <View>
+              <ThemedText variant="cardTitle">In-App Updates · v{APP_VERSION}</ThemedText>
+              <ThemedText variant="caption">
+                {isUpdateAvailable && updateInfo
+                  ? `New version v${updateInfo.latestVersion} available · Tap to install`
+                  : 'Running latest build · Tap to check / reinstall APK'}
               </ThemedText>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Install app update"
-              onPress={installAppUpdate}
-              style={({ pressed }) => [styles.updateActionBtn, pressed && { opacity: 0.85 }]}
-            >
-              <ThemedText variant="caption" style={{ color: Colors.textInverse, fontFamily: Fonts.bodySemiBold }}>
-                Update
-              </ThemedText>
-            </Pressable>
           </View>
-        ) : null}
+          <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+        </Pressable>
 
-        {/* Artist Profile Card FIRST (Clean & Primary) */}
-        <View style={styles.groupBox}>
+        {/* Flat Native Artist Profile Section (No Heavy Website Boxes) */}
+        <View style={styles.flatSection}>
           <ThemedText variant="cardTitle">Artist Profile</ThemedText>
 
           {saveError ? (
@@ -275,7 +279,7 @@ export function YouScreen() {
               onChangeText={setBio}
               placeholder="Genre, instruments, or release goals..."
               placeholderTextColor={Colors.textMuted}
-              style={[styles.input, { minHeight: 58, textAlignVertical: 'top' }]}
+              style={[styles.input, { minHeight: 54, textAlignVertical: 'top' }]}
               multiline
               maxLength={260}
             />
@@ -331,15 +335,15 @@ export function YouScreen() {
           </Pressable>
         </View>
 
-        {/* Compact Collapsible Web Sync & Room Switcher */}
-        <View style={styles.groupBox}>
+        {/* Native Accordion List: Web Sync & Server Target */}
+        <View style={styles.flatSection}>
           <Pressable
             accessibilityRole="button"
             onPress={() => setShowSyncPanel((v) => !v)}
             style={styles.accordionRow}
           >
             <View style={styles.accordionLeft}>
-              <Ionicons name="sync-outline" size={18} color={Colors.accentBlue} />
+              <Ionicons name="sync-outline" size={20} color={Colors.accentBlue} />
               <View>
                 <ThemedText variant="cardTitle">Web &amp; Room Sync</ThemedText>
                 <ThemedText variant="caption">Continue @{chatId} on desktop Web</ThemedText>
@@ -401,60 +405,14 @@ export function YouScreen() {
           ) : null}
         </View>
 
-        {/* Clean In-App Update Status Row */}
-        <View style={styles.groupBox}>
-          <View style={styles.accordionRow}>
-            <View style={styles.accordionLeft}>
-              <Ionicons name="sparkles-outline" size={18} color={Colors.accentGreen} />
-              <View>
-                <ThemedText variant="cardTitle">App Version · v{APP_VERSION}</ThemedText>
-                <ThemedText variant="caption">
-                  {isUpdateAvailable && updateInfo
-                    ? `Update v${updateInfo.latestVersion} ready`
-                    : 'Up to date · Auto-checks on launch'}
-                </ThemedText>
-              </View>
-            </View>
-
-            {isUpdateAvailable ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Download latest APK update"
-                onPress={installAppUpdate}
-                style={styles.updateActionBtn}
-              >
-                <ThemedText variant="caption" style={{ color: Colors.textInverse, fontFamily: Fonts.bodySemiBold }}>
-                  Install
-                </ThemedText>
-              </Pressable>
-            ) : (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Check for app updates"
-                onPress={() => checkAppUpdate(true)}
-                style={styles.checkPillBtn}
-              >
-                {isCheckingUpdate ? (
-                  <ActivityIndicator size="small" color={Colors.textPrimary} />
-                ) : (
-                  <ThemedText variant="caption" style={{ color: Colors.textPrimary }}>
-                    Check
-                  </ThemedText>
-                )}
-              </Pressable>
-            )}
-          </View>
-        </View>
-
-        {/* Collapsible Developer Server Target */}
-        <View style={styles.groupBox}>
+        <View style={styles.flatSection}>
           <Pressable
             accessibilityRole="button"
             onPress={() => setShowServerPanel((v) => !v)}
             style={styles.accordionRow}
           >
             <View style={styles.accordionLeft}>
-              <Ionicons name="server-outline" size={18} color={Colors.textSecondary} />
+              <Ionicons name="server-outline" size={20} color={Colors.textSecondary} />
               <View>
                 <ThemedText variant="cardTitle">Studio Server</ThemedText>
                 <ThemedText variant="caption" numberOfLines={1}>
@@ -576,37 +534,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  updateHighlightCard: {
+  nativeMenuRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    backgroundColor: 'rgba(62, 166, 255, 0.14)',
-    borderRadius: Radii.lg,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(62, 166, 255, 0.32)',
-    padding: Spacing.md,
-  },
-  updateActionBtn: {
-    backgroundColor: Colors.accentWhite,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
-  },
-  checkPillBtn: {
-    backgroundColor: Colors.surfaceElevated,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: Radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    justifyContent: 'space-between',
+    paddingVertical: Spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: Colors.borderSubtle,
   },
-  groupBox: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.xl,
-    borderCurve: 'continuous',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderSubtle,
-    padding: Spacing.lg,
+  flatSection: {
+    paddingVertical: Spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.borderSubtle,
     gap: Spacing.md,
   },
   accordionRow: {

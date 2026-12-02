@@ -13,16 +13,15 @@ import * as WebBrowser from 'expo-web-browser';
 import { BrandAssets, RAOPRIME_TRACKS } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
-import { Colors, Fonts, Radii, Shadows, Spacing } from '../theme';
+import { Colors, Fonts, Radii, Spacing } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatCompactViews } from '../utils/message-helpers';
 import { ThemedText } from '../components/themed-text';
-import { VerifiedBadge } from '../components/verified-badge';
 
 type HomeFilter = 'all' | 'music' | 'videos' | 'charter';
 
 export function HomeScreen() {
-  const { youtubeFeed, youtubeLoading, youtubeError, refreshYoutube, setActiveTab } = useApp();
+  const { youtubeFeed, youtubeLoading, youtubeError, refreshYoutube } = useApp();
   const {
     currentTrackIndex,
     isPlaying,
@@ -35,9 +34,7 @@ export function HomeScreen() {
   const [ytTab, setYtTab] = useState<'featured' | 'latest'>('featured');
   const [refreshing, setRefreshing] = useState(false);
   const { width: winWidth } = useWindowDimensions();
-  const contentWidth = Math.max(280, winWidth - Spacing.lg * 2);
-  const heroHeight = Math.min(168, Math.round(contentWidth * 0.46));
-  const videoThumbHeight = Math.min(220, Math.round(contentWidth * (9 / 16)));
+  const videoThumbHeight = Math.round(winWidth * (9 / 16));
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -63,7 +60,7 @@ export function HomeScreen() {
 
   const showMusic = homeFilter === 'all' || homeFilter === 'music';
   const showVideos = homeFilter === 'all' || homeFilter === 'videos';
-  const showCharter = homeFilter === 'all' || homeFilter === 'charter';
+  const showCharter = homeFilter === 'charter';
 
   return (
     <ScrollView
@@ -78,7 +75,7 @@ export function HomeScreen() {
         />
       }
     >
-      {/* YouTube-Style Category Filter Chips */}
+      {/* Pure YouTube-Style Top Filter Chips (Zero Website Hero Clutter) */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -87,9 +84,9 @@ export function HomeScreen() {
         {(
           [
             { key: 'all', label: 'All' },
-            { key: 'music', label: 'Soundstage' },
+            { key: 'music', label: 'Music' },
             { key: 'videos', label: 'Videos' },
-            { key: 'charter', label: '100% Rights' },
+            { key: 'charter', label: 'Open Charter' },
           ] as const
         ).map((chip) => {
           const active = homeFilter === chip.key;
@@ -111,7 +108,7 @@ export function HomeScreen() {
                 style={{
                   color: active ? Colors.textInverse : Colors.textPrimary,
                   fontFamily: active ? Fonts.bodySemiBold : Fonts.bodyMedium,
-                  fontSize: 12.5,
+                  fontSize: 13,
                 }}
               >
                 {chip.label}
@@ -121,99 +118,40 @@ export function HomeScreen() {
         })}
       </ScrollView>
 
-      {/* Compact Editorial Studio Spotlight */}
-      {homeFilter === 'all' ? (
-        <View style={styles.heroSection}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open soundstage player"
-            onPress={() => setFullPlayerOpen(true)}
-            style={({ pressed }) => [styles.heroFrame, pressed && { opacity: 0.94 }]}
-          >
-            <Image
-              source={BrandAssets.studioHero}
-              resizeMode="cover"
-              style={[styles.heroImage, { height: heroHeight }]}
-            />
-            <View style={styles.heroOverlayBottom}>
-              <View style={styles.heroTagPill}>
-                <View
-                  style={[
-                    styles.heroDot,
-                    { backgroundColor: isPlaying ? Colors.accentRed : Colors.accentGreen },
-                  ]}
-                />
-                <ThemedText variant="caption" style={styles.studioTagText}>
-                  {isPlaying ? 'Playing 4-Stem Master' : 'Studio A · Free Non-Profit Collective'}
-                </ThemedText>
-              </View>
-            </View>
-          </Pressable>
-
-          <View style={styles.heroCopy}>
-            <ThemedText style={styles.compactHeadline}>
-              Music made with heart. Kept free.
-            </ThemedText>
-
-            <View style={styles.heroActions}>
+      {/* Native Soundstage Shelf (Immediately Front-and-Center) */}
+      {showMusic ? (
+        <View style={styles.musicSection}>
+          <View style={styles.sectionHeader}>
+            <ThemedText variant="sectionTitle">Soundstage</ThemedText>
+            <View style={styles.headerActionGroup}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={isPlaying ? 'Pause playback' : 'Listen to preview'}
                 onPress={togglePlayPause}
-                style={({ pressed }) => [styles.primaryPill, pressed && { opacity: 0.85 }]}
+                style={({ pressed }) => [styles.playChipBtn, pressed && { opacity: 0.85 }]}
               >
                 <Ionicons
                   name={isPlaying ? 'pause' : 'play'}
-                  size={15}
+                  size={13}
                   color={Colors.textInverse}
                 />
-                <ThemedText variant="cardTitle" style={styles.primaryPillText}>
-                  {isPlaying ? 'Pause' : 'Listen to preview'}
+                <ThemedText variant="caption" style={styles.playChipText}>
+                  {isPlaying ? 'Pause' : 'Play'}
                 </ThemedText>
               </Pressable>
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Open studio chat"
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setActiveTab('chat');
-                }}
-                style={({ pressed }) => [
-                  styles.secondaryPill,
-                  pressed && { backgroundColor: Colors.surfaceHighest },
-                ]}
+                accessibilityLabel="Open 4-Stem Mix Lab console"
+                onPress={() => setFullPlayerOpen(true)}
+                style={({ pressed }) => [styles.chipBtn, pressed && { opacity: 0.72 }]}
               >
-                <Ionicons
-                  name="chatbubble-ellipses-outline"
-                  size={15}
-                  color={Colors.textPrimary}
-                />
-                <ThemedText variant="cardTitle" style={styles.secondaryPillText}>
-                  Producer chat
+                <Ionicons name="options-outline" size={14} color={Colors.textPrimary} />
+                <ThemedText variant="caption" style={styles.chipBtnText}>
+                  Mix Lab
                 </ThemedText>
               </Pressable>
             </View>
-          </View>
-        </View>
-      ) : null}
-
-      {/* 4-Stem Soundstage Carousel (Immediately visible above the fold) */}
-      {showMusic ? (
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <ThemedText variant="sectionTitle">Releases &amp; Soundstage</ThemedText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open 4-Stem Mix Lab console"
-              onPress={() => setFullPlayerOpen(true)}
-              style={({ pressed }) => [styles.chipBtn, pressed && { opacity: 0.72 }]}
-            >
-              <Ionicons name="options-outline" size={14} color={Colors.textPrimary} />
-              <ThemedText variant="caption" style={styles.chipBtnText}>
-                Mix Lab
-              </ThemedText>
-            </Pressable>
           </View>
 
           <ScrollView
@@ -237,7 +175,7 @@ export function HomeScreen() {
                     <View style={styles.playOverlayBadge}>
                       <Ionicons
                         name={active && isPlaying ? 'pause' : 'play'}
-                        size={15}
+                        size={14}
                         color={Colors.textInverse}
                       />
                     </View>
@@ -255,78 +193,54 @@ export function HomeScreen() {
         </View>
       ) : null}
 
-      {/* @raoprime Broadcast Feed */}
+      {/* Pure YouTube Android Full-Bleed Video Feed */}
       {showVideos ? (
-        <View style={styles.section}>
-          <View style={styles.ytChannelHeader}>
-            <View style={styles.ytIdentity}>
-              <Image source={BrandAssets.logo} style={styles.ytAvatar} />
-              <View style={{ flex: 1 }}>
-                <View style={styles.ytTitleRow}>
-                  <ThemedText variant="sectionTitle">Raoprime</ThemedText>
-                  <VerifiedBadge size={15} />
-                </View>
-                <ThemedText variant="caption">
-                  {youtubeFeed?.channel?.subscribers ?? '5.95K+'} subscribers ·{' '}
-                  {youtubeFeed?.channel?.videoCount ?? '627+'} videos
-                </ThemedText>
-              </View>
+        <View style={styles.videosSection}>
+          <View style={styles.feedFilterStrip}>
+            <View style={styles.ytFilterRow}>
+              {(['featured', 'latest'] as const).map((tabKey) => {
+                const active = ytTab === tabKey;
+                return (
+                  <Pressable
+                    key={tabKey}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      triggerSelectionHaptic();
+                      setYtTab(tabKey);
+                    }}
+                    style={[
+                      styles.filterChip,
+                      active ? styles.filterChipActive : styles.filterChipIdle,
+                    ]}
+                  >
+                    <ThemedText
+                      variant="caption"
+                      style={{
+                        color: active ? Colors.textInverse : Colors.textPrimary,
+                        fontFamily: Fonts.bodyMedium,
+                      }}
+                    >
+                      {tabKey === 'featured' ? 'Featured Videos' : 'Latest Uploads'}
+                    </ThemedText>
+                  </Pressable>
+                );
+              })}
             </View>
 
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Subscribe on YouTube"
-              onPress={openChannel}
-              style={({ pressed }) => [styles.ytSubBtn, pressed && { opacity: 0.85 }]}
-            >
-              <Ionicons name="logo-youtube" size={14} color={Colors.accentWhite} />
-              <ThemedText variant="caption" style={styles.ytSubText}>
-                YouTube
+            <Pressable accessibilityRole="button" onPress={openChannel} style={{ paddingVertical: 4 }}>
+              <ThemedText variant="caption" style={{ color: Colors.accentBlue }}>
+                @raoprime · {youtubeFeed?.channel?.subscribers ?? '5.95K+'}
               </ThemedText>
             </Pressable>
           </View>
 
-          <View style={styles.ytFilterRow}>
-            {(['featured', 'latest'] as const).map((tabKey) => {
-              const active = ytTab === tabKey;
-              return (
-                <Pressable
-                  key={tabKey}
-                  accessibilityRole="button"
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setYtTab(tabKey);
-                  }}
-                  style={[
-                    styles.filterChip,
-                    active ? styles.filterChipActive : styles.filterChipIdle,
-                  ]}
-                >
-                  <ThemedText
-                    variant="caption"
-                    style={{
-                      color: active ? Colors.textInverse : Colors.textPrimary,
-                      fontFamily: Fonts.bodyMedium,
-                    }}
-                  >
-                    {tabKey === 'featured' ? 'Featured' : 'Latest'}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
-          </View>
-
           {youtubeError ? (
-            <View style={styles.errorBanner}>
+            <View style={[styles.errorBanner, { marginHorizontal: Spacing.lg }]}>
               <ThemedText variant="caption" selectable style={{ flex: 1, color: Colors.textPrimary }}>
                 {youtubeFeed ? 'Showing saved feed. ' : ''}
                 {youtubeError}
               </ThemedText>
-              <Pressable
-                accessibilityRole="button"
-                onPress={refreshYoutube}
-                style={styles.retryLink}
-              >
+              <Pressable accessibilityRole="button" onPress={refreshYoutube} style={styles.retryLink}>
                 <ThemedText variant="caption" style={{ color: Colors.accentBlue }}>
                   Retry
                 </ThemedText>
@@ -335,7 +249,7 @@ export function HomeScreen() {
           ) : null}
 
           {youtubeLoading && !youtubeFeed ? (
-            <View style={styles.skeletonList}>
+            <View style={[styles.skeletonList, { paddingHorizontal: Spacing.lg }]}>
               {[0, 1].map((idx) => (
                 <View key={idx} style={styles.skeletonCard}>
                   <View style={styles.skeletonThumb} />
@@ -345,11 +259,11 @@ export function HomeScreen() {
               ))}
             </View>
           ) : displayedVideos.length === 0 ? (
-            <View style={styles.emptyBox}>
-              <ThemedText variant="subhead">No releases loaded yet.</ThemedText>
+            <View style={[styles.emptyBox, { marginHorizontal: Spacing.lg }]}>
+              <ThemedText variant="subhead">No videos loaded yet.</ThemedText>
               <Pressable accessibilityRole="button" onPress={refreshYoutube} style={styles.chipBtn}>
                 <ThemedText variant="caption" style={styles.chipBtnText}>
-                  Load @raoprime feed
+                  Reload @raoprime
                 </ThemedText>
               </Pressable>
             </View>
@@ -361,9 +275,9 @@ export function HomeScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Watch ${vid.title}`}
                   onPress={() => openVideoUrl(vid.id)}
-                  style={({ pressed }) => [styles.videoItem, pressed && { opacity: 0.85 }]}
+                  style={({ pressed }) => [styles.videoItem, pressed && { opacity: 0.88 }]}
                 >
-                  <View style={styles.videoThumbWrap}>
+                  <View style={styles.videoThumbEdge}>
                     <Image
                       source={{ uri: vid.thumbnail }}
                       resizeMode="cover"
@@ -371,21 +285,22 @@ export function HomeScreen() {
                     />
                     <View style={styles.durationBadge}>
                       <ThemedText variant="caption" style={styles.durationText}>
-                        {vid.duration ?? (vid.views ? formatCompactViews(vid.views) : 'Studio Cut')}
+                        {vid.duration ?? (vid.views ? formatCompactViews(vid.views) : 'Studio')}
                       </ThemedText>
                     </View>
                   </View>
 
-                  <View style={styles.videoMetaRow}>
+                  <View style={styles.videoDetailsRow}>
+                    <Image source={BrandAssets.logo} style={styles.ytFeedAvatar} />
                     <View style={{ flex: 1, gap: 2 }}>
-                      <ThemedText variant="cardTitle" numberOfLines={2}>
+                      <ThemedText variant="cardTitle" numberOfLines={2} style={{ fontSize: 14.5 }}>
                         {vid.title}
                       </ThemedText>
                       <ThemedText variant="caption">
                         Raoprime · {vid.tag ?? formatCompactViews(vid.views)}
                       </ThemedText>
                     </View>
-                    <Ionicons name="open-outline" size={16} color={Colors.textSecondary} />
+                    <Ionicons name="open-outline" size={16} color={Colors.textMuted} />
                   </View>
                 </Pressable>
               ))}
@@ -394,32 +309,12 @@ export function HomeScreen() {
         </View>
       ) : null}
 
-      {/* Compact Non-Profit Charter & Metrics Footer */}
-      {showCharter ? (
-        <View style={styles.section}>
-          <View style={styles.charterBox}>
-            <ThemedText variant="sectionTitle">Baaki iska dil bada hai.</ThemedText>
-            <ThemedText variant="subhead">
-              Non-profit studio house · Artists keep 100% copyright &amp; ₹0 studio fees.
-            </ThemedText>
-
-            <View style={styles.metricsRow}>
-              <View style={styles.metricCell}>
-                <ThemedText variant="metric">100%</ThemedText>
-                <ThemedText variant="caption">Master rights</ThemedText>
-              </View>
-              <View style={styles.metricDivider} />
-              <View style={styles.metricCell}>
-                <ThemedText variant="metric">₹0</ThemedText>
-                <ThemedText variant="caption">Studio fee</ThemedText>
-              </View>
-              <View style={styles.metricDivider} />
-              <View style={styles.metricCell}>
-                <ThemedText variant="metric">4-Stem</ThemedText>
-                <ThemedText variant="caption">Lossless mix</ThemedText>
-              </View>
-            </View>
-          </View>
+      {/* Open Charter Sheet Section (Visible on Charter chip or scrolled to bottom) */}
+      {showCharter || homeFilter === 'all' ? (
+        <View style={styles.charterFooterStrip}>
+          <ThemedText variant="caption" style={{ color: Colors.textSecondary }}>
+            Raoprime Open Charter · 100% Artist Master Ownership · ₹0 Studio Fee
+          </ThemedText>
         </View>
       ) : null}
     </ScrollView>
@@ -433,11 +328,11 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingBottom: 148,
-    gap: Spacing.xl,
+    gap: Spacing.lg,
   },
   topFilterBar: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
+    paddingTop: Spacing.sm,
     gap: Spacing.sm,
   },
   topFilterChip: {
@@ -449,116 +344,65 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accentWhite,
   },
   topFilterChipIdle: {
-    backgroundColor: Colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderSubtle,
+    backgroundColor: Colors.surfaceElevated,
   },
-  heroSection: {
+  musicSection: {
+    gap: Spacing.sm,
     paddingHorizontal: Spacing.lg,
+  },
+  videosSection: {
     gap: Spacing.md,
   },
-  heroFrame: {
-    borderRadius: Radii.xl,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-    backgroundColor: Colors.surface,
-    boxShadow: Shadows.card,
-  },
-  heroImage: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-  },
-  heroOverlayBottom: {
-    position: 'absolute',
-    bottom: Spacing.sm,
-    left: Spacing.sm,
-    right: Spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  heroTagPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(15, 15, 17, 0.86)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-  },
-  heroDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
-  studioTagText: {
-    color: Colors.textPrimary,
-    fontSize: 11,
-  },
-  heroCopy: {
-    gap: Spacing.sm,
-  },
-  compactHeadline: {
-    fontFamily: Fonts.displaySemiBold,
-    fontSize: 21,
-    lineHeight: 27,
-    letterSpacing: -0.35,
-    color: Colors.textPrimary,
-  },
-  heroActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  primaryPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.accentWhite,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
-    borderRadius: Radii.pill,
-  },
-  primaryPillText: {
-    color: Colors.textInverse,
-    fontSize: 13.5,
-  },
-  secondaryPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.surface,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
-    borderRadius: Radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-  },
-  secondaryPillText: {
-    color: Colors.textPrimary,
-    fontSize: 13.5,
-  },
-  metricsRow: {
+  feedFilterStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: Radii.md,
-    borderCurve: 'continuous',
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.sm,
-    marginTop: Spacing.xs,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
   },
-  metricCell: {
-    flex: 1,
+  headerActionGroup: {
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: Spacing.sm,
   },
-  metricDivider: {
-    width: StyleSheet.hairlineWidth,
-    height: 26,
-    backgroundColor: Colors.borderLight,
+  playChipBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.accentWhite,
+  },
+  playChipText: {
+    color: Colors.textInverse,
+    fontFamily: Fonts.bodySemiBold,
+  },
+  videoThumbEdge: {
+    width: '100%',
+    backgroundColor: Colors.surface,
+    position: 'relative',
+  },
+  videoDetailsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.xs,
+    paddingBottom: Spacing.sm,
+  },
+  ytFeedAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    marginTop: 2,
+  },
+  charterFooterStrip: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.borderSubtle,
+    alignItems: 'center',
   },
   section: {
     paddingHorizontal: Spacing.lg,
@@ -575,7 +419,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 7,
+    paddingVertical: 6,
     borderRadius: Radii.pill,
     backgroundColor: Colors.surfaceElevated,
   },

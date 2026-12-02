@@ -356,65 +356,46 @@ export function ChatScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 0}
     >
-      {/* Single Unified Studio Bar (combines @room handle + compact Studio highlights) */}
-      <View style={styles.storyStripWrap}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.storyStrip}
+      {/* Compact Single Native Producer Header (Zero Website Story Ribbon Clutter) */}
+      <View style={styles.nativeRoomHeader}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Copy room handle @${chatId}`}
+          onPress={copyRoomId}
+          style={({ pressed }) => [styles.roomIdentityBtn, pressed && { opacity: 0.78 }]}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Copy room handle @${chatId}`}
-            onPress={copyRoomId}
-            style={({ pressed }) => [styles.roomChip, pressed && { opacity: 0.78 }]}
-          >
-            <View
-              style={[
-                styles.presenceDot,
-                { backgroundColor: wsStatus === 'connected' ? Colors.accentGreen : Colors.accentAmber },
-              ]}
-            />
-            <ThemedText variant="caption" selectable style={styles.roomPillText}>
-              @{chatId}
-            </ThemedText>
-            <Ionicons name="copy-outline" size={11} color={Colors.accentBlue} />
-          </Pressable>
+          <View
+            style={[
+              styles.presenceDot,
+              { backgroundColor: wsStatus === 'connected' ? Colors.accentGreen : Colors.accentAmber },
+            ]}
+          />
+          <ThemedText variant="cardTitle" style={{ fontSize: 13.5 }}>
+            Producer Desk
+          </ThemedText>
+          <ThemedText variant="caption" selectable style={styles.roomPillText}>
+            @{chatId}
+          </ThemedText>
+          <Ionicons name="copy-outline" size={11} color={Colors.accentBlue} />
+        </Pressable>
 
-          {STUDIO_HIGHLIGHTS.map((story) => {
-            const art =
-              story.thumbPath === '/assets/rp-logo.jpg'
-                ? BrandAssets.logo
-                : story.thumbPath === '/assets/cover-underground.jpg'
-                ? BrandAssets.covers['underground-frequency']
-                : story.thumbPath === '/assets/cover-acoustic.jpg'
-                ? BrandAssets.covers['midnight-ragas']
-                : BrandAssets.studioHero;
-            return (
-              <Pressable
-                key={story.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Open story ${story.label}`}
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setSelectedStory(story);
-                }}
-                style={({ pressed }) => [styles.storyChip, pressed && { opacity: 0.78 }]}
-              >
-                <View style={styles.storyChipThumbWrap}>
-                  <Image source={art} style={styles.storyThumb} />
-                  <View style={[styles.storyLiveDot, { backgroundColor: story.ringColor }]} />
-                </View>
-                <ThemedText variant="caption" numberOfLines={1} style={styles.storyLabel}>
-                  {story.label}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Open story ${STUDIO_HIGHLIGHTS[0].label}`}
+          onPress={() => {
+            triggerSelectionHaptic();
+            setSelectedStory(STUDIO_HIGHLIGHTS[0]);
+          }}
+          style={({ pressed }) => [styles.highlightsChip, pressed && { opacity: 0.78 }]}
+        >
+          <Ionicons name="sparkles-outline" size={13} color={Colors.textPrimary} />
+          <ThemedText variant="caption" style={{ color: Colors.textPrimary }}>
+            Studio Info
+          </ThemedText>
+        </Pressable>
       </View>
 
       {/* Non-blocking Network Error Strip while preserving cached chat */}
@@ -459,31 +440,32 @@ export function ChatScreen() {
               <View style={styles.welcomeContainer}>
                 <Image source={BrandAssets.logo} style={styles.welcomeAvatar} />
                 <ThemedText variant="sectionTitle" style={styles.welcomeTitle}>
-                  Hello from Raoprime
+                  Producer Desk
                 </ThemedText>
                 <ThemedText variant="subhead" style={styles.welcomeSub}>
-                  Direct producer room · Zero logins · Synced live with web studio
+                  Send raw vocals, 4-stem queries, or voice memos directly below.
                 </ThemedText>
-                <View style={styles.promptWrap}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.promptPillRow}
+                >
                   {QUICK_PROMPTS.map((p) => (
                     <Pressable
                       key={p.label}
                       accessibilityRole="button"
                       onPress={() => sendText(p.text)}
                       style={({ pressed }) => [
-                        styles.promptChip,
+                        styles.promptChipCompact,
                         pressed && { backgroundColor: Colors.surfaceHighest },
                       ]}
                     >
-                      <ThemedText variant="cardTitle" style={{ fontSize: 13 }}>
+                      <ThemedText variant="caption" style={{ color: Colors.textPrimary, fontFamily: Fonts.bodyMedium }}>
                         {p.label}
-                      </ThemedText>
-                      <ThemedText variant="caption" numberOfLines={1}>
-                        {p.text}
                       </ThemedText>
                     </Pressable>
                   ))}
-                </View>
+                </ScrollView>
               </View>
             }
           />
@@ -769,74 +751,41 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     overflow: 'hidden',
   },
+  nativeRoomHeader: {
+    height: 44,
+    paddingHorizontal: Spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: Colors.background,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.borderSubtle,
+  },
+  roomIdentityBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+  },
   presenceDot: {
     width: 7,
     height: 7,
     borderRadius: 3.5,
   },
-  roomChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: 'rgba(62, 166, 255, 0.12)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(62, 166, 255, 0.25)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-  },
   roomPillText: {
     color: Colors.accentBlue,
     fontFamily: Fonts.bodyMedium,
-    fontSize: 11.5,
+    fontSize: 12,
   },
-  storyStripWrap: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.borderSubtle,
-    backgroundColor: Colors.background,
-  },
-  storyStrip: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 8,
-    gap: 8,
-  },
-  storyChip: {
+  highlightsChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 5,
     backgroundColor: Colors.surface,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: Colors.borderSubtle,
     borderRadius: Radii.pill,
-    paddingLeft: 5,
-    paddingRight: 11,
+    paddingHorizontal: 10,
     paddingVertical: 5,
-  },
-  storyChipThumbWrap: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    position: 'relative',
-  },
-  storyThumb: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 10,
-  },
-  storyLiveDot: {
-    position: 'absolute',
-    right: -1,
-    bottom: -1,
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    borderWidth: 1.5,
-    borderColor: Colors.surface,
-  },
-  storyLabel: {
-    fontSize: 11.5,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.textPrimary,
   },
   inlineErrorBar: {
     flexDirection: 'row',
@@ -889,17 +838,18 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     maxWidth: 280,
   },
-  promptWrap: {
-    width: '100%',
+  promptPillRow: {
+    flexDirection: 'row',
     gap: Spacing.sm,
-    marginTop: Spacing.sm,
+    paddingTop: Spacing.xs,
   },
-  promptChip: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.md,
-    borderCurve: 'continuous',
-    padding: Spacing.md,
-    gap: 2,
+  promptChipCompact: {
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.borderLight,
+    borderRadius: Radii.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
   },
   systemPillWrap: {
     alignSelf: 'center',
@@ -1084,14 +1034,14 @@ const styles = StyleSheet.create({
   },
   inputPillWrap: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 42,
     maxHeight: 112,
-    backgroundColor: '#18191D',
-    borderRadius: 20,
+    backgroundColor: '#22242A',
+    borderRadius: 21,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: 'rgba(255,255,255,0.14)',
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: 8,
     justifyContent: 'center',
   },
   textInput: {

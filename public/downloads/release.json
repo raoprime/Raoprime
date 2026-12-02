@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "1.1.0",
-  "latestVersionCode": 2,
+  "latestVersion": "1.2.0",
+  "latestVersionCode": 3,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "De-cluttered Obsidian UI, sleek 4-Stem Mix Lab, crisp single-line chat composer & automatic in-app update checks."
+  "releaseNotes": "100% native YouTube-style Home feed, WhatsApp-style keyboard-safe Chat, and built-in Android APK auto-updater."
 }

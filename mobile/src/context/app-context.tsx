@@ -8,6 +8,8 @@ import React, {
   useState,
 } from 'react';
 import { AppState, type AppStateStatus, Linking, Platform } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import * as IntentLauncher from 'expo-intent-launcher';
 import * as WebBrowser from 'expo-web-browser';
 import { APP_VERSION_CODE } from '../constants/catalog';
 import {
@@ -88,6 +90,9 @@ interface AppContextValue {
   updateInfo: AppUpdateInfo | null;
   isUpdateAvailable: boolean;
   isCheckingUpdate: boolean;
+  updateDownloadPct: number | null;
+  isUpdateModalOpen: boolean;
+  setUpdateModalOpen: (open: boolean) => void;
   checkAppUpdate: (manual?: boolean) => Promise<void>;
   installAppUpdate: () => Promise<void>;
   toastMessage: string | null;
@@ -130,6 +135,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [youtubeError, setYoutubeError] = useState<string | null>(null);
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
+  const [updateDownloadPct, setUpdateDownloadPct] = useState<number | null>(null);
+  const [isUpdateModalOpen, setUpdateModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -613,12 +620,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         const info = await fetchAppUpdateInfo(serverState.resolvedUrl);
         setUpdateInfo(info);
-        if (manual) {
-          if (info.latestVersionCode > APP_VERSION_CODE) {
-            showToast(`Update v${info.latestVersion} available`);
-          } else {
-            showToast('You are on the latest Raoprime build');
-          }
+        if (info.latestVersionCode > APP_VERSION_CODE) {
+          setUpdateModalOpen(true);
+          if (manual) showToast(`Update v${info.latestVersion} available`);
+        } else if (manual) {
+          setUpdateModalOpen(true);
         }
       } catch (err) {
         if (manual) {
@@ -635,6 +641,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const base = serverState.resolvedUrl.replace(/\/+$/, '');
     const rel = updateInfo?.downloadUrl || '/download/android';
     const fullUrl = rel.startsWith('http') ? rel : `${base}${rel}`;
+
+    if (Platform.OS === 'android') {
+      try {
+        setUpdateDownloadPct(0.04);
+        const dest = new File(Paths.cache, 'raoprime-update.apk');
+        const downloaded = await File.downloadFileAsync(fullUrl, dest, {
+          idempotent: true,
+          onProgress: ({ bytesWritten, totalBytes }) => {
+            if (totalBytes > 0) {
+              setUpdateDownloadPct(Math.min(1, Math.max(0.05, bytesWritten / totalBytes)));
+            }
+          },
+        });
+        setUpdateDownloadPct(1);
+        const uri = downloaded.contentUri || downloaded.uri;
+        await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
+          data: uri,
+          flags: 1 | 268435456,
+          type: 'application/vnd.android.package-archive',
+        });
+        setUpdateDownloadPct(null);
+        return;
+      } catch {
+        setUpdateDownloadPct(null);
+        // Fallback smoothly to system browser download if inline installer blocked by OS policy
+      }
+    }
+
     try {
       await WebBrowser.openBrowserAsync(fullUrl);
     } catch {
@@ -684,6 +718,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateInfo,
       isUpdateAvailable,
       isCheckingUpdate,
+      updateDownloadPct,
+      isUpdateModalOpen,
+      setUpdateModalOpen,
       checkAppUpdate,
       installAppUpdate,
       toastMessage,
@@ -718,6 +755,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateInfo,
       isUpdateAvailable,
       isCheckingUpdate,
+      updateDownloadPct,
+      isUpdateModalOpen,
       checkAppUpdate,
       installAppUpdate,
       toastMessage,
