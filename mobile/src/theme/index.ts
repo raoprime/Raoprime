@@ -1,47 +1,53 @@
-import { Platform, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, type TextStyle } from 'react-native';
 
 /**
- * Single Obsidian Design System for Raoprime Mobile (2026 flagship dark craft).
- * Every visual token originates here so screens share exact elevation, rhythm, and contrast.
+ * Raoprime Studio Design System v3.0.0
+ * Architectural obsidian surfaces, crisp 0.5px hairlines, tonal hierarchy,
+ * refined symbol discipline, and hardware-native contrast.
  */
 export const Colors = {
-  background: '#09090B',
-  surface: '#141418',
-  surfaceElevated: '#1C1C22',
-  surfaceHighest: '#262630',
-  surfaceInteractive: '#23232B',
-  surfacePressed: 'rgba(255, 255, 255, 0.08)',
-  surfaceGlass: 'rgba(13, 13, 17, 0.96)',
-  tabBarGlass: 'rgba(12, 12, 16, 0.97)',
-  tabBarRim: 'rgba(255, 255, 255, 0.11)',
-  chipSurface: 'rgba(255, 255, 255, 0.09)',
-  tabBarBg: '#0C0C10',
+  background: '#08080A',
+  surface: '#111115',
+  surfaceElevated: '#18181E',
+  surfaceHighest: '#22222A',
+  surfaceInteractive: '#1C1C23',
+  surfacePressed: 'rgba(255, 255, 255, 0.06)',
+  surfaceTint: 'rgba(255, 255, 255, 0.045)',
+  surfaceGlass: 'rgba(10, 10, 13, 0.94)',
+  tabBarGlass: '#0A0A0D',
+  hairline: 'rgba(255, 255, 255, 0.08)',
+  hairlineStrong: 'rgba(255, 255, 255, 0.14)',
+  tabBarRim: 'rgba(255, 255, 255, 0.08)',
+  chipSurface: 'rgba(255, 255, 255, 0.06)',
+  tabBarBg: '#0A0A0D',
 
-  textPrimary: '#F4F4F5',
-  textSecondary: '#A1A1AA',
-  textMuted: '#71717A',
-  textInverse: '#09090B',
+  textPrimary: '#F4F4F6',
+  textSecondary: '#9A9AA6',
+  textMuted: '#646470',
+  textInverse: '#08080A',
 
   accentWhite: '#FFFFFF',
-  accentBlue: '#3EA6FF',
-  accentBlueMuted: 'rgba(62, 166, 255, 0.15)',
-  accentGreen: '#22C55E',
-  accentGreenSoft: 'rgba(34, 197, 94, 0.16)',
-  accentRed: '#EF4444',
-  accentRedSoft: 'rgba(239, 68, 68, 0.16)',
-  ytRed: '#FF0033',
-  ytRedSoft: 'rgba(255, 0, 51, 0.16)',
-  accentAmber: '#F59E0B',
+  accentBlue: '#60A5FA',
+  accentBlueMuted: 'rgba(96, 165, 250, 0.14)',
+  accentGreen: '#34D399',
+  accentGreenSoft: 'rgba(52, 211, 153, 0.13)',
+  accentRed: '#F87171',
+  accentRedSoft: 'rgba(248, 113, 113, 0.14)',
+  ytRed: '#E11D48',
+  ytRedSoft: 'rgba(225, 29, 72, 0.14)',
+  accentAmber: '#FBBF24',
 
-  borderSubtle: '#1E1E26',
-  borderLight: '#2E2E38',
-  borderFocus: '#3EA6FF',
+  borderSubtle: 'rgba(255, 255, 255, 0.07)',
+  borderLight: 'rgba(255, 255, 255, 0.13)',
+  borderFocus: 'rgba(255, 255, 255, 0.36)',
 
-  bubbleOutbound: '#1D4ED8',
-  bubbleInbound: '#1B1B22',
+  bubbleOutbound: '#2563EB',
+  bubbleInbound: '#15151B',
   bubbleOutboundText: '#FFFFFF',
-  bubbleInboundText: '#F4F4F5',
+  bubbleInboundText: '#F4F4F6',
 } as const;
+
+export const HairlineWidth = StyleSheet.hairlineWidth;
 
 export const Spacing = {
   xs: 4,
@@ -55,23 +61,22 @@ export const Spacing = {
 
 export const Radii = {
   sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
+  md: 10,
+  lg: 14,
+  xl: 18,
+  xxl: 22,
   pill: 9999,
 } as const;
 
-export const Shadows = {
-  card: '0 2px 10px rgba(0, 0, 0, 0.35)',
-  raised: '0 8px 24px rgba(0, 0, 0, 0.45)',
-  floating: '0 12px 32px rgba(0, 0, 0, 0.65)',
-} as const;
-
 export const Motion = {
-  fast: 120,
-  base: 220,
-  slow: 320,
+  fast: 110,
+  base: 200,
+  slow: 300,
+  spring: {
+    damping: 20,
+    stiffness: 240,
+    mass: 0.85,
+  },
 } as const;
 
 export const Fonts = {
@@ -86,22 +91,22 @@ export const Fonts = {
 export const Typography = {
   heroTitle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 28,
-    lineHeight: 34,
-    letterSpacing: -0.5,
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.45,
     color: Colors.textPrimary,
   },
   sectionTitle: {
     fontFamily: Fonts.displayMedium,
-    fontSize: 20,
-    lineHeight: 26,
-    letterSpacing: -0.35,
+    fontSize: 18,
+    lineHeight: 24,
+    letterSpacing: -0.25,
     color: Colors.textPrimary,
   },
   cardTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 14.5,
+    lineHeight: 19,
     color: Colors.textPrimary,
   },
   body: {
@@ -112,14 +117,14 @@ export const Typography = {
   },
   subhead: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 13,
+    fontSize: 12.5,
     lineHeight: 18,
     color: Colors.textSecondary,
   },
   caption: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
-    lineHeight: 15,
+    fontSize: 11.5,
+    lineHeight: 16,
     color: Colors.textSecondary,
   },
   metric: {

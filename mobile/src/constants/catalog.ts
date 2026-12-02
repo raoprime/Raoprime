@@ -156,7 +156,7 @@ export const CURATED_SHORTS_FALLBACK = [
   },
   {
     id: 'TYPrn2GZXto',
-    title: 'Raja Gujjar Fan Moment #Shorts',
+    title: 'Raja Gujjar Studio Clip',
     tag: 'SHORTS',
     duration: 'Short',
     views: 1100,
@@ -165,7 +165,7 @@ export const CURATED_SHORTS_FALLBACK = [
   },
   {
     id: 'YGtzhlbuAK0',
-    title: 'Africa Tak Pahuncha Haryanvi Song DON! #Shorts',
+    title: 'Africa Tak Pahuncha Haryanvi Song DON',
     tag: 'SHORTS',
     duration: 'Short',
     views: 686,
@@ -179,5 +179,5 @@ export function getStemAudioUrl(baseUrl: string, slug: string, stem: StemMeta['k
   return `${cleanBase}/assets/audio/${slug}_${stem}.wav`;
 }
 
-export const APP_VERSION = '2.0.0';
-export const APP_VERSION_CODE = 7;
+export const APP_VERSION = '3.0.0';
+export const APP_VERSION_CODE = 8;

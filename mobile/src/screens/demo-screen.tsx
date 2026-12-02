@@ -10,24 +10,25 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
-import { DEMO_GENRE_OPTIONS } from '../constants/catalog';
+import { DEMO_GENRES } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
 import { type PickedUploadFile, submitStudioDemo } from '../services/api';
-import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import type { DemoSubmissionRecord } from '../types/raoprime';
 import { triggerImpactHaptic, triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
 import { formatDemoStatusLabel, formatTimeShort } from '../utils/message-helpers';
+import { HairlineDivider, TactilePressable } from '../components/ui-primitives';
 
 type DemoTabMode = 'submit' | 'queue';
 type SourceMode = 'file' | 'link';
 
 /**
- * YouTube-Create streamlined 10-second Song Drop:
- * Clean segmented Upload/My Demos switch, unified Audio File / Link toggle,
- * auto-collapsed artist pill when saved, icon genres, and synced A&R queue.
+ * Architectural Song Drop & A&R Tracking Screen:
+ * Underline tab switch -> Single-layer dashed upload surface -> Clean hairline
+ * form fields -> Wrap-safe tonal genre selectors -> Crisp primary action.
  */
 export function DemoScreen() {
   const { chatId, profile, serverState, setActiveTab, showToast } = useApp();
@@ -37,7 +38,7 @@ export function DemoScreen() {
   const [sourceMode, setSourceMode] = useState<SourceMode>('file');
   const [artistName, setArtistName] = useState(profile.name ?? '');
   const [trackTitle, setTrackTitle] = useState('');
-  const [genre, setGenre] = useState<string>(DEMO_GENRE_OPTIONS[0].label);
+  const [genre, setGenre] = useState<string>(DEMO_GENRES[0]);
   const [trackUrl, setTrackUrl] = useState('');
   const [contactInfo, setContactInfo] = useState(profile.phoneNumber ?? profile.email ?? '');
   const [story, setStory] = useState('');
@@ -95,7 +96,7 @@ export function DemoScreen() {
       return;
     }
     if (!selectedFile && !trackUrl.trim()) {
-      showToast('Select an audio file or paste a Drive / YouTube link');
+      showToast('Pick an audio file or paste a Drive / YouTube link');
       return;
     }
 
@@ -149,6 +150,40 @@ export function DemoScreen() {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      {/* Editorial Top Underline Tab Strip */}
+      <View style={styles.tabBar}>
+        <Pressable
+          onPress={() => {
+            triggerSelectionHaptic();
+            setMode('submit');
+          }}
+          style={styles.tabItem}
+          accessibilityRole="button"
+          accessibilityState={{ selected: mode === 'submit' }}
+        >
+          <Text style={[styles.tabLabel, mode === 'submit' && styles.tabLabelActive]}>
+            Upload Track
+          </Text>
+          {mode === 'submit' ? <View style={styles.tabUnderline} /> : null}
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            triggerSelectionHaptic();
+            setMode('queue');
+            syncServerDemos(serverState.resolvedUrl);
+          }}
+          style={styles.tabItem}
+          accessibilityRole="button"
+          accessibilityState={{ selected: mode === 'queue' }}
+        >
+          <Text style={[styles.tabLabel, mode === 'queue' && styles.tabLabelActive]}>
+            My Demos ({submittedDemos.length})
+          </Text>
+          {mode === 'queue' ? <View style={styles.tabUnderline} /> : null}
+        </Pressable>
+      </View>
+
       <ScrollView
         ref={scrollRef}
         style={styles.flex}
@@ -156,51 +191,21 @@ export function DemoScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Clean Centered Mode Switcher */}
-        <View style={styles.segmentWrap}>
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setMode('submit');
-            }}
-            style={[styles.segmentBtn, mode === 'submit' && styles.segmentBtnActive]}
-          >
-            <Text style={[styles.segmentText, mode === 'submit' && styles.segmentTextActive]}>
-              Upload Track
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setMode('queue');
-              syncServerDemos(serverState.resolvedUrl);
-            }}
-            style={[styles.segmentBtn, mode === 'queue' && styles.segmentBtnActive]}
-          >
-            <Text style={[styles.segmentText, mode === 'queue' && styles.segmentTextActive]}>
-              My Demos ({submittedDemos.length})
-            </Text>
-          </Pressable>
-        </View>
-
         {receipt && mode === 'submit' ? (
-          <View style={styles.receiptCard}>
-            <Ionicons name="checkmark-circle" size={22} color={Colors.accentGreen} />
+          <View style={styles.receiptBanner}>
+            <Feather name="check-circle" size={18} color={Colors.accentGreen} />
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.receiptTitle}>Sent: {receipt.trackTitle}</Text>
-              <Text style={styles.receiptMeta}>
-                Producer Desk will reply directly in Chat
-              </Text>
+              <Text style={styles.receiptTitle}>Sent · {receipt.trackTitle}</Text>
+              <Text style={styles.receiptMeta}>Producer Desk replies directly inside Chat</Text>
             </View>
             <Pressable
               onPress={() => {
                 triggerSelectionHaptic();
                 setActiveTab('chat');
               }}
-              style={styles.receiptChatBtn}
+              hitSlop={8}
             >
-              <Text style={styles.receiptChatText}>Open Chat</Text>
+              <Text style={styles.receiptChatLink}>Open Chat</Text>
             </Pressable>
           </View>
         ) : null}
@@ -209,97 +214,72 @@ export function DemoScreen() {
           <View style={styles.queueWrap}>
             {submittedDemos.length === 0 ? (
               <View style={styles.emptyQueue}>
-                <View style={styles.emptyCircle}>
-                  <Ionicons name="cloud-upload-outline" size={26} color={Colors.textPrimary} />
-                </View>
+                <Feather name="upload-cloud" size={28} color={Colors.textMuted} />
                 <Text style={styles.emptyQueueTitle}>No tracks submitted yet</Text>
                 <Text style={styles.emptyQueueSub}>
-                  Share an unreleased song or vocal recording with Raoprime.
+                  Send an unreleased song or vocal memo to the Raoprime mixing desk.
                 </Text>
-                <Pressable onPress={() => setMode('submit')} style={styles.submitBtn}>
-                  <Text style={styles.submitText}>Upload First Track</Text>
+                <Pressable onPress={() => setMode('submit')} style={styles.emptyActionLink}>
+                  <Text style={styles.emptyActionText}>Upload First Track</Text>
                 </Pressable>
               </View>
             ) : (
-              submittedDemos.map((item) => (
-                <View key={item.id} style={styles.queueCard}>
-                  <View style={styles.queueIconBox}>
-                    <Ionicons name="musical-notes" size={18} color={Colors.accentBlue} />
+              submittedDemos.map((item, idx) => (
+                <View key={item.id}>
+                  <View style={styles.queueRow}>
+                    <View style={styles.queueMetaCol}>
+                      <Text style={styles.queueTitle} numberOfLines={1}>
+                        {item.trackTitle}
+                      </Text>
+                      <Text style={styles.queueSub} numberOfLines={1}>
+                        {item.genre} · {formatTimeShort(item.submittedAt)}
+                      </Text>
+                    </View>
+                    <View style={styles.queueStatusCluster}>
+                      <View style={styles.statusDot} />
+                      <Text style={styles.statusLabel}>{formatDemoStatusLabel(item.status)}</Text>
+                    </View>
                   </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.queueTitle} numberOfLines={1}>
-                      {item.trackTitle}
-                    </Text>
-                    <Text style={styles.queueSub} numberOfLines={1}>
-                      {item.genre} · {formatTimeShort(item.submittedAt)}
-                    </Text>
-                  </View>
-                  <View style={styles.statusPill}>
-                    <Text style={styles.statusPillText}>{formatDemoStatusLabel(item.status)}</Text>
-                  </View>
+                  {idx < submittedDemos.length - 1 ? <HairlineDivider /> : null}
                 </View>
               ))
             )}
           </View>
         ) : (
           <View style={styles.formBody}>
-            {/* Unified Dropzone / Link Toggle Hero */}
-            <View style={styles.dropZoneCard}>
-              <View style={styles.sourceSwitchRow}>
+            {/* Clean Single-Layer Source Header + Dropzone */}
+            <View style={styles.sourceSection}>
+              <View style={styles.sourceHeaderRow}>
+                <Text style={styles.fieldLabel}>
+                  {sourceMode === 'file' ? 'Audio Source' : 'Streaming or Drive URL'}
+                </Text>
                 <Pressable
-                  onPress={() => setSourceMode('file')}
-                  style={[styles.sourceChip, sourceMode === 'file' && styles.sourceChipActive]}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setSourceMode((m) => (m === 'file' ? 'link' : 'file'));
+                  }}
+                  hitSlop={8}
                 >
-                  <Ionicons
-                    name="musical-notes-outline"
-                    size={15}
-                    color={sourceMode === 'file' ? Colors.textInverse : Colors.textPrimary}
-                  />
-                  <Text
-                    style={[
-                      styles.sourceChipText,
-                      sourceMode === 'file' && { color: Colors.textInverse },
-                    ]}
-                  >
-                    Audio File
-                  </Text>
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setSourceMode('link')}
-                  style={[styles.sourceChip, sourceMode === 'link' && styles.sourceChipActive]}
-                >
-                  <Ionicons
-                    name="link-outline"
-                    size={15}
-                    color={sourceMode === 'link' ? Colors.textInverse : Colors.textPrimary}
-                  />
-                  <Text
-                    style={[
-                      styles.sourceChipText,
-                      sourceMode === 'link' && { color: Colors.textInverse },
-                    ]}
-                  >
-                    Paste Link
+                  <Text style={styles.sourceSwitchLink}>
+                    {sourceMode === 'file' ? 'Paste link instead' : 'Pick audio file'}
                   </Text>
                 </Pressable>
               </View>
 
               {sourceMode === 'file' ? (
-                <Pressable
+                <TactilePressable
+                  scaleTo={0.985}
                   onPress={handlePickAudio}
-                  style={({ pressed }) => [styles.fileDropBox, pressed && { opacity: 0.84 }]}
+                  style={styles.fileDropBox}
                   accessibilityRole="button"
                   accessibilityLabel="Select audio file for demo"
                 >
-                  <View style={styles.dropIconCircle}>
-                    <Ionicons
-                      name={selectedFile ? 'checkmark' : 'cloud-upload-outline'}
-                      size={22}
-                      color={selectedFile ? Colors.accentGreen : Colors.accentBlue}
-                    />
-                  </View>
-                  <View style={{ flex: 1 }}>
+                  <Feather
+                    name={selectedFile ? 'check-circle' : 'upload-cloud'}
+                    size={22}
+                    color={selectedFile ? Colors.accentGreen : Colors.textPrimary}
+                  />
+                  <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.dropTitle} numberOfLines={1}>
                       {selectedFile ? selectedFile.name : 'Choose audio or vocal file'}
                     </Text>
@@ -313,127 +293,144 @@ export function DemoScreen() {
                         e.stopPropagation();
                         setSelectedFile(null);
                       }}
-                      hitSlop={8}
+                      hitSlop={10}
                     >
-                      <Ionicons name="close-circle" size={20} color={Colors.textMuted} />
+                      <Feather name="x" size={18} color={Colors.textMuted} />
                     </Pressable>
                   ) : null}
-                </Pressable>
+                </TactilePressable>
               ) : (
-                <TextInput
-                  value={trackUrl}
-                  onChangeText={setTrackUrl}
-                  placeholder="https://drive.google.com/... or YouTube link"
-                  placeholderTextColor={Colors.textMuted}
-                  autoCapitalize="none"
-                  keyboardType="url"
-                  style={styles.input}
-                />
+                <View style={styles.lineInputWrap}>
+                  <TextInput
+                    value={trackUrl}
+                    onChangeText={setTrackUrl}
+                    placeholder="https://drive.google.com/... or YouTube link"
+                    placeholderTextColor={Colors.textMuted}
+                    autoCapitalize="none"
+                    keyboardType="url"
+                    style={styles.lineInput}
+                  />
+                </View>
               )}
             </View>
 
-            {/* Track Title */}
-            <TextInput
-              value={trackTitle}
-              onChangeText={setTrackTitle}
-              placeholder="Song title (e.g. Raat Ki Khamoshi)"
-              placeholderTextColor={Colors.textMuted}
-              style={styles.input}
-            />
+            {/* Hairline Track Title Field */}
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>Track Title</Text>
+              <View style={styles.lineInputWrap}>
+                <TextInput
+                  value={trackTitle}
+                  onChangeText={setTrackTitle}
+                  placeholder="e.g. Raat Ki Khamoshi"
+                  placeholderTextColor={Colors.textMuted}
+                  style={styles.lineInput}
+                />
+              </View>
+            </View>
 
-            {/* Single-Row Icon Genre Carousel */}
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.genreRow}
-            >
-              {DEMO_GENRE_OPTIONS.map((g) => {
-                const selected = genre === g.label;
-                return (
-                  <Pressable
-                    key={g.label}
-                    onPress={() => {
-                      triggerSelectionHaptic();
-                      setGenre(g.label);
-                    }}
-                    style={[styles.genreChip, selected && styles.genreChipActive]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                  >
-                    <Ionicons
-                      name={g.icon}
-                      size={14}
-                      color={selected ? Colors.textInverse : Colors.textSecondary}
-                    />
-                    <Text style={[styles.genreText, selected && { color: Colors.textInverse }]}>
-                      {g.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+            {/* Clean Wrapping Genre Selector (zero edge clipping) */}
+            <View style={styles.fieldBlock}>
+              <Text style={styles.fieldLabel}>Genre</Text>
+              <View style={styles.genreGrid}>
+                {DEMO_GENRES.map((g) => {
+                  const selected = genre === g;
+                  return (
+                    <Pressable
+                      key={g}
+                      onPress={() => {
+                        triggerSelectionHaptic();
+                        setGenre(g);
+                      }}
+                      style={[styles.genreOption, selected && styles.genreOptionActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                    >
+                      <Text
+                        style={[
+                          styles.genreText,
+                          selected && styles.genreTextActive,
+                        ]}
+                      >
+                        {g}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
 
-            {/* Compact Artist Identity Pill OR Input */}
+            {/* Artist Identity Line */}
             {!showArtistField && artistName.trim() ? (
-              <Pressable onPress={() => setShowArtistField(true)} style={styles.identityPillRow}>
-                <Ionicons name="person-circle-outline" size={18} color={Colors.accentBlue} />
-                <Text style={styles.identityPillText}>Submitting as {artistName}</Text>
-                <Text style={styles.identityEditLink}>Edit</Text>
-              </Pressable>
+              <View style={styles.identityLineRow}>
+                <Feather name="user" size={15} color={Colors.textSecondary} />
+                <Text style={styles.identityLineText}>Submitting as {artistName}</Text>
+                <Pressable onPress={() => setShowArtistField(true)} hitSlop={8}>
+                  <Text style={styles.identityEditLink}>Edit</Text>
+                </Pressable>
+              </View>
             ) : (
-              <TextInput
-                value={artistName}
-                onChangeText={setArtistName}
-                placeholder="Artist name"
-                placeholderTextColor={Colors.textMuted}
-                style={styles.input}
-              />
+              <View style={styles.fieldBlock}>
+                <Text style={styles.fieldLabel}>Artist Name</Text>
+                <View style={styles.lineInputWrap}>
+                  <TextInput
+                    value={artistName}
+                    onChangeText={setArtistName}
+                    placeholder="Your stage or artist name"
+                    placeholderTextColor={Colors.textMuted}
+                    style={styles.lineInput}
+                  />
+                </View>
+              </View>
             )}
 
-            {/* Collapsible Optional Contact & Studio Note */}
+            {/* Collapsible Optional Contact & Mix Note */}
             <Pressable
-              onPress={() => setShowOptional((v) => !v)}
+              onPress={() => {
+                triggerSelectionHaptic();
+                setShowOptional((v) => !v);
+              }}
               style={styles.optionalToggle}
             >
-              <Ionicons
-                name={showOptional ? 'chevron-up' : 'add-circle-outline'}
-                size={16}
-                color={Colors.accentBlue}
+              <Feather
+                name={showOptional ? 'chevron-up' : 'plus'}
+                size={15}
+                color={Colors.textSecondary}
               />
               <Text style={styles.optionalText}>
-                {showOptional ? 'Hide optional note & WhatsApp' : 'Add WhatsApp or mix note'}
+                {showOptional ? 'Hide WhatsApp & mix notes' : 'Add WhatsApp or mix note'}
               </Text>
             </Pressable>
 
             {showOptional ? (
               <View style={styles.optionalBox}>
-                <TextInput
-                  value={contactInfo}
-                  onChangeText={setContactInfo}
-                  placeholder="WhatsApp or Email (optional)"
-                  placeholderTextColor={Colors.textMuted}
-                  autoCapitalize="none"
-                  style={styles.input}
-                />
-                <TextInput
-                  value={story}
-                  onChangeText={setStory}
-                  placeholder="Vocal cleanup or mix request..."
-                  placeholderTextColor={Colors.textMuted}
-                  multiline
-                  style={[styles.input, styles.textArea]}
-                />
+                <View style={styles.lineInputWrap}>
+                  <TextInput
+                    value={contactInfo}
+                    onChangeText={setContactInfo}
+                    placeholder="WhatsApp or Email (optional)"
+                    placeholderTextColor={Colors.textMuted}
+                    autoCapitalize="none"
+                    style={styles.lineInput}
+                  />
+                </View>
+                <View style={styles.lineInputWrap}>
+                  <TextInput
+                    value={story}
+                    onChangeText={setStory}
+                    placeholder="Vocal cleanup or mix instructions..."
+                    placeholderTextColor={Colors.textMuted}
+                    multiline
+                    style={[styles.lineInput, styles.textArea]}
+                  />
+                </View>
               </View>
             ) : null}
 
-            <Pressable
+            <TactilePressable
+              scaleTo={0.98}
               onPress={handleSubmit}
               disabled={isSubmitting}
-              style={({ pressed }) => [
-                styles.submitBtn,
-                isSubmitting && { opacity: 0.6 },
-                pressed && { opacity: 0.88 },
-              ]}
+              style={[styles.submitBtn, isSubmitting && { opacity: 0.6 }]}
               accessibilityRole="button"
               accessibilityLabel="Send demo to studio"
               accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
@@ -441,9 +438,9 @@ export function DemoScreen() {
               {isSubmitting ? (
                 <ActivityIndicator size="small" color={Colors.textInverse} />
               ) : (
-                <Text style={styles.submitText}>Submit to Studio</Text>
+                <Text style={styles.submitText}>Send to Studio Desk</Text>
               )}
-            </Pressable>
+            </TactilePressable>
           </View>
         )}
       </ScrollView>
@@ -456,48 +453,55 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
+  tabBar: {
+    flexDirection: 'row',
+    borderBottomWidth: HairlineWidth,
+    borderBottomColor: Colors.hairline,
+    paddingHorizontal: Spacing.lg,
+    gap: 24,
+  },
+  tabItem: {
+    paddingVertical: 12,
+    position: 'relative',
+  },
+  tabLabel: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 13.5,
+    color: Colors.textMuted,
+  },
+  tabLabelActive: {
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textPrimary,
+  },
+  tabUnderline: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: Colors.accentWhite,
+  },
   container: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
+    paddingTop: Spacing.lg,
     paddingBottom: Spacing.xxxl,
     gap: Spacing.lg,
   },
-  segmentWrap: {
-    flexDirection: 'row',
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.pill,
-    padding: 4,
-    gap: 4,
-  },
-  segmentBtn: {
-    flex: 1,
-    height: 36,
-    borderRadius: Radii.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentBtnActive: {
-    backgroundColor: Colors.surfaceHighest,
-  },
-  segmentText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
-    color: Colors.textSecondary,
-  },
-  segmentTextActive: {
-    color: Colors.textPrimary,
-  },
-  receiptCard: {
+  receiptBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: Radii.md,
+    borderWidth: HairlineWidth,
+    borderColor: 'rgba(52, 211, 153, 0.35)',
     backgroundColor: Colors.accentGreenSoft,
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
   },
   receiptTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
+    fontSize: 13.5,
     color: Colors.textPrimary,
   },
   receiptMeta: {
@@ -505,33 +509,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
   },
-  receiptChatBtn: {
-    backgroundColor: Colors.accentWhite,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radii.pill,
-  },
-  receiptChatText: {
+  receiptChatLink: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 12,
-    color: Colors.textInverse,
+    fontSize: 12.5,
+    color: Colors.accentGreen,
   },
   queueWrap: {
-    gap: Spacing.sm,
+    gap: 4,
   },
   emptyQueue: {
     alignItems: 'center',
-    paddingVertical: 40,
-    gap: Spacing.sm,
-  },
-  emptyCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: Colors.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
+    paddingVertical: 56,
+    gap: 10,
   },
   emptyQueueTitle: {
     fontFamily: Fonts.displaySemiBold,
@@ -545,21 +534,29 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     maxWidth: 260,
   },
-  queueCard: {
+  emptyActionLink: {
+    marginTop: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: Radii.md,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+  },
+  emptyActionText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 13,
+    color: Colors.textPrimary,
+  },
+  queueRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
     gap: 12,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
   },
-  queueIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.accentBlueMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
+  queueMetaCol: {
+    flex: 1,
+    gap: 2,
   },
   queueTitle: {
     fontFamily: Fonts.bodySemiBold,
@@ -571,68 +568,49 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
   },
-  statusPill: {
-    backgroundColor: Colors.accentGreenSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
-  },
-  statusPillText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11,
-    color: Colors.accentGreen,
-  },
-  formBody: {
-    gap: Spacing.md,
-  },
-  dropZoneCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.xl,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    padding: Spacing.md,
-    gap: Spacing.md,
-  },
-  sourceSwitchRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  sourceChip: {
-    flex: 1,
-    height: 36,
+  queueStatusCluster: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 6,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surfaceElevated,
   },
-  sourceChipActive: {
-    backgroundColor: Colors.accentWhite,
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.accentGreen,
   },
-  sourceChipText: {
-    fontFamily: Fonts.bodySemiBold,
+  statusLabel: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  formBody: {
+    gap: Spacing.xl,
+  },
+  sourceSection: {
+    gap: 8,
+  },
+  sourceHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sourceSwitchLink: {
+    fontFamily: Fonts.bodyMedium,
     fontSize: 12.5,
-    color: Colors.textPrimary,
+    color: Colors.accentBlue,
   },
   fileDropBox: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    borderRadius: Radii.lg,
+    gap: 14,
+    borderRadius: Radii.md,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: Colors.borderLight,
-    backgroundColor: Colors.background,
-    padding: Spacing.md,
-  },
-  dropIconCircle: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: Colors.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
+    borderColor: Colors.hairlineStrong,
+    backgroundColor: Colors.surface,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 16,
   },
   dropTitle: {
     fontFamily: Fonts.bodySemiBold,
@@ -643,62 +621,76 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyRegular,
     fontSize: 12,
     color: Colors.textSecondary,
-    marginTop: 1,
   },
-  input: {
-    minHeight: 48,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 11,
+  fieldBlock: {
+    gap: 6,
+  },
+  fieldLabel: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  lineInputWrap: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.hairlineStrong,
+    paddingVertical: 2,
+  },
+  lineInput: {
+    minHeight: 42,
+    paddingHorizontal: 0,
+    paddingVertical: 8,
     color: Colors.textPrimary,
     fontFamily: Fonts.bodyRegular,
-    fontSize: 14.5,
+    fontSize: 15,
     ...WebInputReset,
   },
   textArea: {
-    minHeight: 72,
+    minHeight: 64,
     textAlignVertical: 'top',
   },
-  genreRow: {
-    gap: 8,
-  },
-  genreChip: {
+  genreGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.chipSurface,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingTop: 2,
   },
-  genreChipActive: {
+  genreOption: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radii.sm,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+  },
+  genreOptionActive: {
     backgroundColor: Colors.accentWhite,
+    borderColor: Colors.accentWhite,
   },
   genreText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12.5,
-    color: Colors.textPrimary,
+    color: Colors.textSecondary,
   },
-  identityPillRow: {
+  genreTextActive: {
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textInverse,
+  },
+  identityLineRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 12,
+    paddingVertical: 10,
+    borderBottomWidth: HairlineWidth,
+    borderBottomColor: Colors.hairline,
   },
-  identityPillText: {
+  identityLineText: {
     flex: 1,
     fontFamily: Fonts.bodyMedium,
     fontSize: 13.5,
     color: Colors.textPrimary,
   },
   identityEditLink: {
-    fontFamily: Fonts.bodySemiBold,
+    fontFamily: Fonts.bodyMedium,
     fontSize: 12.5,
     color: Colors.accentBlue,
   },
@@ -711,19 +703,18 @@ const styles = StyleSheet.create({
   optionalText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 13,
-    color: Colors.accentBlue,
+    color: Colors.textSecondary,
   },
   optionalBox: {
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
   submitBtn: {
-    height: 48,
+    height: 46,
     backgroundColor: Colors.accentWhite,
-    borderRadius: Radii.pill,
+    borderRadius: Radii.md,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 4,
-    paddingHorizontal: Spacing.xl,
+    marginTop: 2,
   },
   submitText: {
     fontFamily: Fonts.bodySemiBold,

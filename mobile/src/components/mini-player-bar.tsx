@@ -1,17 +1,17 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
+import { Feather } from '@expo/vector-icons';
 import { BrandAssets, STEMS_META } from '../constants/catalog';
 import { useAudioStudio } from '../context/audio-context';
-import { Colors, Fonts, Radii, Spacing } from '../theme';
+import { Colors, Fonts, HairlineWidth, Spacing } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatDurationSeconds } from '../utils/message-helpers';
 import { StudioImage } from './studio-image';
+import { AnimatedWaveform, TactilePressable } from './ui-primitives';
 
 /**
- * YouTube Music style floating MiniPlayer pill tinted subtly with the playing track's
- * ambientHex color and anchored cleanly above BottomTabBar.
+ * Flush matte studio MiniPlayer anchored seamlessly above BottomTabBar.
+ * Top hairline progress indicator + clean bare transport glyphs (no floating card clutter).
  */
 export function MiniPlayerBar() {
   const {
@@ -36,181 +36,149 @@ export function MiniPlayerBar() {
   const soloLabel = soloStem ? STEMS_META.find((s) => s.key === soloStem)?.label : null;
 
   return (
-    <View style={styles.outer}>
-      <View style={styles.card}>
-        <LinearGradient
-          colors={[currentTrack.ambientHex || Colors.surfaceHighest, Colors.surfaceElevated]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0.4 }}
-          style={styles.grad}
-        >
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setFullPlayerOpen(true);
-            }}
-            style={styles.row}
-            accessibilityRole="button"
-            accessibilityLabel={`Now playing ${currentTrack.title}. Expand soundstage player`}
-          >
-            <View style={styles.coverWrap}>
-              <StudioImage source={coverSource} style={styles.cover} />
-            </View>
-
-            <View style={styles.meta}>
-              <Text style={styles.title} numberOfLines={1}>
-                {currentTrack.title}
-              </Text>
-              <View style={styles.subRow}>
-                <Text style={styles.subtitle} numberOfLines={1}>
-                  {soloLabel ? `Solo: ${soloLabel}` : currentTrack.artist}
-                </Text>
-                <Text style={styles.timeText} numberOfLines={1}>
-                  {formatDurationSeconds(currentTimeSec)} / {formatDurationSeconds(durationSec)}
-                </Text>
-              </View>
-            </View>
-
-            <View style={styles.controls}>
-              <Pressable
-                onPress={(e) => {
-                  e.stopPropagation();
-                  togglePlayPause();
-                }}
-                style={({ pressed }) => [styles.playBtn, pressed && { opacity: 0.85 }]}
-                accessibilityRole="button"
-                accessibilityLabel={isPlaying ? 'Pause playback' : 'Resume playback'}
-              >
-                <Ionicons
-                  name={isPlaying ? 'pause' : 'play'}
-                  size={16}
-                  color={Colors.textInverse}
-                  style={!isPlaying ? { marginLeft: 2 } : undefined}
-                />
-              </Pressable>
-
-              <Pressable
-                onPress={(e) => {
-                  e.stopPropagation();
-                  playNextTrack();
-                }}
-                style={({ pressed }) => [styles.ctrlBtn, pressed && { opacity: 0.7 }]}
-                accessibilityRole="button"
-                accessibilityLabel="Next release"
-              >
-                <Ionicons name="play-skip-forward" size={17} color={Colors.textPrimary} />
-              </Pressable>
-
-              <Pressable
-                onPress={(e) => {
-                  e.stopPropagation();
-                  dismissMiniPlayer();
-                }}
-                style={({ pressed }) => [styles.ctrlBtn, pressed && { opacity: 0.7 }]}
-                accessibilityRole="button"
-                accessibilityLabel="Dismiss player"
-              >
-                <Ionicons name="close" size={17} color={Colors.textSecondary} />
-              </Pressable>
-            </View>
-          </Pressable>
-
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${pct}%` }]} />
-          </View>
-        </LinearGradient>
+    <View style={styles.root}>
+      {/* Top 1.5px playback progress hairline */}
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${pct}%` }]} />
       </View>
+
+      <Pressable
+        onPress={() => {
+          triggerSelectionHaptic();
+          setFullPlayerOpen(true);
+        }}
+        style={styles.row}
+        accessibilityRole="button"
+        accessibilityLabel={`Now playing ${currentTrack.title}. Expand soundstage player`}
+      >
+        <View style={styles.coverWrap}>
+          <StudioImage source={coverSource} style={styles.cover} />
+        </View>
+
+        <View style={styles.meta}>
+          <View style={styles.titleLine}>
+            <Text style={styles.title} numberOfLines={1}>
+              {currentTrack.title}
+            </Text>
+            {isPlaying ? <AnimatedWaveform playing color={Colors.accentBlue} maxHeight={10} /> : null}
+          </View>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {soloLabel ? `${soloLabel} stem` : currentTrack.artist} · {formatDurationSeconds(currentTimeSec)}
+          </Text>
+        </View>
+
+        <View style={styles.controls}>
+          <TactilePressable
+            onPress={(e) => {
+              e.stopPropagation();
+              togglePlayPause();
+            }}
+            style={styles.ctrlBtn}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={isPlaying ? 'Pause playback' : 'Resume playback'}
+          >
+            <Feather
+              name={isPlaying ? 'pause' : 'play'}
+              size={18}
+              color={Colors.accentWhite}
+            />
+          </TactilePressable>
+
+          <TactilePressable
+            onPress={(e) => {
+              e.stopPropagation();
+              playNextTrack();
+            }}
+            style={styles.ctrlBtn}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Next release"
+          >
+            <Feather name="skip-forward" size={17} color={Colors.textPrimary} />
+          </TactilePressable>
+
+          <TactilePressable
+            onPress={(e) => {
+              e.stopPropagation();
+              dismissMiniPlayer();
+            }}
+            style={styles.ctrlBtn}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss player"
+          >
+            <Feather name="x" size={16} color={Colors.textMuted} />
+          </TactilePressable>
+        </View>
+      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  outer: {
-    paddingHorizontal: Spacing.sm,
-    paddingTop: 4,
-    paddingBottom: 6,
-    backgroundColor: 'transparent',
+  root: {
+    backgroundColor: Colors.surface,
+    borderTopWidth: HairlineWidth,
+    borderTopColor: Colors.hairline,
   },
-  card: {
-    borderRadius: Radii.md + 2,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.tabBarRim,
-    overflow: 'hidden',
+  progressTrack: {
+    height: 1.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
-  grad: {
-    width: '100%',
+  progressFill: {
+    height: '100%',
+    backgroundColor: Colors.accentWhite,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: Spacing.lg,
     paddingVertical: 8,
-    gap: 10,
+    gap: 11,
   },
   coverWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 8,
+    width: 38,
+    height: 38,
+    borderRadius: 6,
     overflow: 'hidden',
+    backgroundColor: Colors.surfaceElevated,
   },
   cover: {
-    width: 42,
-    height: 42,
+    width: 38,
+    height: 38,
   },
   meta: {
     flex: 1,
     minWidth: 0,
     gap: 2,
   },
+  titleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   title: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 13.5,
     color: Colors.textPrimary,
-  },
-  subRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    flexShrink: 1,
   },
   subtitle: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 11.5,
-    color: 'rgba(244, 244, 245, 0.75)',
-    flex: 1,
-  },
-  timeText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
-    color: 'rgba(244, 244, 245, 0.65)',
+    color: Colors.textSecondary,
     fontVariant: ['tabular-nums'],
-    flexShrink: 0,
   },
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
-  },
-  playBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: Colors.accentWhite,
-    alignItems: 'center',
-    justifyContent: 'center',
+    gap: 4,
   },
   ctrlBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  progressTrack: {
-    height: 2.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.14)',
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: Colors.accentWhite,
   },
 });

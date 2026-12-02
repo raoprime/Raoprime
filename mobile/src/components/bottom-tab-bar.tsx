@@ -1,90 +1,77 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { useApp } from '../context/app-context';
-import { Colors, Fonts, Spacing } from '../theme';
+import { Colors, Fonts, HairlineWidth } from '../theme';
 import type { AppTabKey } from '../types/raoprime';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { AvatarBadge } from './avatar-badge';
+import { useDeviceInsets } from './ui-primitives';
 
 interface TabItemConfig {
   key: AppTabKey;
   label: string;
-  activeIcon: keyof typeof Ionicons.glyphMap;
-  idleIcon: keyof typeof Ionicons.glyphMap;
-  isCenterCreate?: boolean;
+  icon: keyof typeof Feather.glyphMap;
   isAvatar?: boolean;
 }
 
 const TABS: TabItemConfig[] = [
-  { key: 'home', label: 'Home', activeIcon: 'home', idleIcon: 'home-outline' },
-  {
-    key: 'music',
-    label: 'Music',
-    activeIcon: 'musical-notes',
-    idleIcon: 'musical-notes-outline',
-  },
-  {
-    key: 'demo',
-    label: 'Submit',
-    activeIcon: 'add',
-    idleIcon: 'add',
-    isCenterCreate: true,
-  },
-  {
-    key: 'chat',
-    label: 'Chat',
-    activeIcon: 'chatbubble-ellipses',
-    idleIcon: 'chatbubble-ellipses-outline',
-  },
-  {
-    key: 'you',
-    label: 'You',
-    activeIcon: 'person-circle',
-    idleIcon: 'person-circle-outline',
-    isAvatar: true,
-  },
+  { key: 'home', label: 'Home', icon: 'home' },
+  { key: 'music', label: 'Music', icon: 'disc' },
+  { key: 'demo', label: 'Submit', icon: 'plus-circle' },
+  { key: 'chat', label: 'Chat', icon: 'message-circle' },
+  { key: 'you', label: 'You', icon: 'user', isAvatar: true },
 ];
 
 /**
- * YouTube × Instagram balanced 5-tab navigation dock with elevated center '+' button,
- * live circular avatar ring on You, active indicator pill, and frosted rim depth.
+ * Architectural level 5-tab obsidian dock with a single sliding 2px hairline
+ * active indicator, uniform stroke glyphs (no toy '+' block), and explicit Android
+ * gesture-bar clearance.
  */
 export function BottomTabBar() {
   const { activeTab, setActiveTab, messages, profile, isUpdateAvailable } = useApp();
+  const insets = useDeviceInsets();
+  const [barWidth, setBarWidth] = useState(0);
+
+  const activeIdx = Math.max(0, TABS.findIndex((t) => t.key === activeTab));
+  const indicatorX = useRef(new Animated.Value(0)).current;
+  const tabSlotWidth = barWidth > 0 ? barWidth / TABS.length : 0;
+
+  useEffect(() => {
+    if (tabSlotWidth <= 0) return;
+    const targetX = activeIdx * tabSlotWidth + (tabSlotWidth - 22) / 2;
+    Animated.spring(indicatorX, {
+      toValue: targetX,
+      damping: 22,
+      stiffness: 260,
+      mass: 0.8,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIdx, indicatorX, tabSlotWidth]);
+
   const hasUnreadChat = messages.some((m) => m.sender !== 'Client' && m.status !== 'seen');
+  const bottomInset = Math.max(insets.bottom, 12);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.row}>
+    <View style={[styles.container, { paddingBottom: bottomInset }]}>
+      {tabSlotWidth > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.activeLine,
+            { transform: [{ translateX: indicatorX }] },
+          ]}
+        />
+      ) : null}
+
+      <View
+        style={styles.row}
+        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+      >
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
           const showChatDot = tab.key === 'chat' && hasUnreadChat && !isActive;
           const showUpdateDot = tab.key === 'you' && isUpdateAvailable && !isActive;
-
-          if (tab.isCenterCreate) {
-            return (
-              <Pressable
-                key={tab.key}
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setActiveTab(tab.key);
-                }}
-                style={({ pressed }) => [styles.tabBtn, pressed && { transform: [{ scale: 0.94 }] }]}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isActive }}
-                accessibilityLabel={tab.label}
-              >
-                <View style={[styles.createPill, isActive && styles.createPillActive]}>
-                  <Ionicons
-                    name="add"
-                    size={24}
-                    color={isActive ? Colors.textInverse : Colors.textPrimary}
-                  />
-                </View>
-              </Pressable>
-            );
-          }
 
           return (
             <Pressable
@@ -93,21 +80,21 @@ export function BottomTabBar() {
                 triggerSelectionHaptic();
                 setActiveTab(tab.key);
               }}
-              style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.72 }]}
+              style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.68 }]}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
               accessibilityLabel={tab.label}
             >
-              <View style={[styles.iconWrap, isActive && !tab.isAvatar && styles.iconPillActive]}>
+              <View style={styles.iconSlot}>
                 {tab.isAvatar ? (
-                  <View style={[styles.avatarRing, isActive && styles.avatarRingActive]}>
-                    <AvatarBadge profile={profile} size={22} />
+                  <View style={[styles.avatarWrap, isActive && styles.avatarWrapActive]}>
+                    <AvatarBadge profile={profile} size={20} />
                   </View>
                 ) : (
-                  <Ionicons
-                    name={isActive ? tab.activeIcon : tab.idleIcon}
-                    size={21}
-                    color={isActive ? Colors.accentWhite : Colors.textSecondary}
+                  <Feather
+                    name={tab.icon}
+                    size={20}
+                    color={isActive ? Colors.accentWhite : Colors.textMuted}
                   />
                 )}
 
@@ -118,6 +105,7 @@ export function BottomTabBar() {
                   <View style={[styles.badgeDot, { backgroundColor: Colors.accentBlue }]} />
                 ) : null}
               </View>
+
               <Text style={[styles.label, isActive && styles.labelActive]} numberOfLines={1}>
                 {tab.label}
               </Text>
@@ -131,70 +119,59 @@ export function BottomTabBar() {
 
 const styles = StyleSheet.create({
   container: {
+    position: 'relative',
     backgroundColor: Colors.tabBarGlass,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.tabBarRim,
-    paddingTop: 6,
-    paddingBottom: 7,
+    borderTopWidth: HairlineWidth,
+    borderTopColor: Colors.hairline,
+    paddingTop: 9,
+  },
+  activeLine: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 22,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: Colors.accentWhite,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-around',
-    paddingHorizontal: Spacing.xs,
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 1,
-    gap: 2,
+    paddingVertical: 2,
+    gap: 4,
   },
-  iconWrap: {
+  iconSlot: {
     position: 'relative',
-    width: 44,
-    height: 28,
-    borderRadius: 14,
+    width: 32,
+    height: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconPillActive: {
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-  },
-  createPill: {
-    width: 46,
-    height: 34,
+  avatarWrap: {
+    width: 24,
+    height: 24,
     borderRadius: 12,
-    backgroundColor: Colors.surfaceHighest,
-    borderWidth: 1,
-    borderColor: Colors.tabBarRim,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  createPillActive: {
-    backgroundColor: Colors.accentWhite,
-    borderColor: Colors.accentWhite,
-  },
-  avatarRing: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
-  avatarRingActive: {
+  avatarWrapActive: {
     borderColor: Colors.accentWhite,
   },
   badgeDot: {
     position: 'absolute',
-    top: 2,
-    right: 8,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    borderWidth: 1.5,
+    top: 0,
+    right: 2,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    borderWidth: 1,
     borderColor: Colors.tabBarGlass,
   },
   label: {

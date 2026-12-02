@@ -13,7 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import {
   RecordingPresets,
   requestRecordingPermissionsAsync,
@@ -27,16 +27,17 @@ import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { BrandAssets, STUDIO_HIGHLIGHTS } from '../constants/catalog';
 import { useApp } from '../context/app-context';
-import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import type { ChatMessage, ReplyQuote } from '../types/raoprime';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../utils/haptics';
 import { formatDurationSeconds, formatTimeShort } from '../utils/message-helpers';
+import { HairlineDivider, LiveStatusDot, ModalSafeContainer } from '../components/ui-primitives';
 import { VerifiedBadge } from '../components/verified-badge';
 
 const QUICK_PROMPTS = [
-  { label: 'Mix feedback', icon: 'options-outline' as const, text: 'Sharing a vocal take for studio mix feedback.' },
-  { label: 'Release charter', icon: 'shield-checkmark-outline' as const, text: 'Tell me about your 100% artist ownership release charter.' },
-  { label: '@raoprime live', icon: 'radio-outline' as const, text: 'Interested in pitching a live studio session for @raoprime.' },
+  { label: 'Mix feedback', text: 'Sharing a vocal take for studio mix feedback.' },
+  { label: 'Release charter', text: 'Tell me about your 100% artist ownership release charter.' },
+  { label: 'Pitch @raoprime', text: 'Interested in pitching a live studio session for @raoprime.' },
 ];
 
 const QUICK_REACTIONS = ['❤️', '🔥', '👍', '🎧'];
@@ -63,8 +64,9 @@ function formatDateLabel(iso: string): string {
 }
 
 /**
- * Ultra-clean direct producer room with untruncated header, crisp message
- * bubbles, inline attachment picker, and zero unnecessary card clutter.
+ * Direct Producer Desk room:
+ * Crisp hairline navigation header, unobstructed Studio Charter strip, smooth
+ * voice/audio bubbles, and Android keyboard-aware composer bar.
  */
 export function ChatScreen() {
   const {
@@ -299,11 +301,12 @@ export function ChatScreen() {
     await WebBrowser.openBrowserAsync(fullUrl);
   };
 
+  const liveOnline = isServerOnline || wsStatus === 'connected';
   const statusText = isRoomEnded
     ? 'Session ended'
     : isProducerTyping
       ? 'Typing...'
-      : isServerOnline || wsStatus === 'connected'
+      : liveOnline
         ? 'Online'
         : 'Waking studio server...';
 
@@ -401,9 +404,9 @@ export function ChatScreen() {
                 {isAttachment ? (
                   <View style={styles.fileCard}>
                     <View style={styles.filePlayDot}>
-                      <Ionicons
-                        name={isAudioFile ? 'play' : 'document-attach'}
-                        size={15}
+                      <Feather
+                        name={isAudioFile ? 'play' : 'paperclip'}
+                        size={14}
                         color={Colors.textInverse}
                       />
                     </View>
@@ -413,7 +416,7 @@ export function ChatScreen() {
                       </Text>
                       {isAudioFile ? (
                         <View style={styles.waveRow}>
-                          {[8, 14, 10, 18, 12, 16, 9, 15, 11, 13, 8, 14].map((h, i) => (
+                          {[7, 13, 9, 16, 11, 14, 8, 14, 10, 12, 8, 13].map((h, i) => (
                             <View key={i} style={[styles.waveBar, { height: h }]} />
                           ))}
                         </View>
@@ -434,14 +437,14 @@ export function ChatScreen() {
                     item.status === 'sending' ? (
                       <ActivityIndicator size={10} color={Colors.accentWhite} />
                     ) : item.status === 'failed' ? (
-                      <Ionicons name="alert-circle" size={13} color={Colors.accentRed} />
+                      <Feather name="alert-circle" size={12} color={Colors.accentRed} />
                     ) : item.status === 'seen' ? (
-                      <Ionicons name="checkmark-done" size={14} color="#BAE6FD" />
+                      <Ionicons name="checkmark-done" size={13} color="#BAE6FD" />
                     ) : (
                       <Ionicons
                         name={item.status === 'delivered' ? 'checkmark-done' : 'checkmark'}
-                        size={14}
-                        color="rgba(255,255,255,0.75)"
+                        size={13}
+                        color="rgba(255,255,255,0.72)"
                       />
                     )
                   ) : null}
@@ -470,37 +473,34 @@ export function ChatScreen() {
       <Image source={BrandAssets.logo} style={styles.bannerLogo} />
       <View style={styles.bannerTitleRow}>
         <Text style={styles.bannerTitle}>Raoprime Producer Desk</Text>
-        <VerifiedBadge size={15} color={Colors.accentBlue} />
+        <VerifiedBadge size={14} color={Colors.accentBlue} />
       </View>
       <Text style={styles.bannerDesc}>
         @{chatId} · Direct studio line for vocals &amp; mixes
       </Text>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.bannerStoriesRow}
-      >
-        {STUDIO_HIGHLIGHTS.map((h, idx) => (
-          <Pressable
-            key={h.id}
-            onPress={() => {
-              triggerSelectionHaptic();
-              setActiveStoryIndex(idx);
-            }}
-            style={styles.bannerStoryChip}
-          >
-            <View style={[styles.bannerStoryDot, { backgroundColor: h.ringColor }]} />
-            <Text style={styles.bannerStoryLabel}>{h.label}</Text>
-          </Pressable>
+      <View style={styles.bannerLinksRow}>
+        {STUDIO_HIGHLIGHTS.slice(0, 3).map((h, idx) => (
+          <React.Fragment key={h.id}>
+            {idx > 0 ? <Text style={styles.bannerSep}>·</Text> : null}
+            <Pressable
+              onPress={() => {
+                triggerSelectionHaptic();
+                setActiveStoryIndex(idx);
+              }}
+              hitSlop={6}
+            >
+              <Text style={styles.bannerLinkText}>{h.label}</Text>
+            </Pressable>
+          </React.Fragment>
         ))}
-      </ScrollView>
+      </View>
     </View>
   );
 
   return (
     <View style={styles.root}>
-      {/* Crisp Untruncated Direct Header */}
+      {/* Minimalist Direct Header */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <Pressable
@@ -508,11 +508,12 @@ export function ChatScreen() {
               triggerSelectionHaptic();
               popTabHistory();
             }}
-            style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
+            style={styles.backBtn}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Back to Home feed"
           >
-            <Ionicons name="chevron-back" size={22} color={Colors.textPrimary} />
+            <Feather name="chevron-left" size={22} color={Colors.textPrimary} />
           </Pressable>
 
           <Pressable
@@ -525,50 +526,54 @@ export function ChatScreen() {
             accessibilityLabel={`Open story ${STUDIO_HIGHLIGHTS[0].label}`}
           >
             <Image source={BrandAssets.logo} style={styles.headerAvatar} />
-            <View
-              style={[
-                styles.onlineDotBadge,
-                {
-                  backgroundColor:
-                    isServerOnline || wsStatus === 'connected'
-                      ? Colors.accentGreen
-                      : Colors.accentAmber,
-                },
-              ]}
-            />
           </Pressable>
 
           <View style={styles.headerMeta}>
             <View style={styles.headerTitleRow}>
               <Text style={styles.headerName}>Raoprime</Text>
-              <VerifiedBadge size={14} color={Colors.accentBlue} />
+              <VerifiedBadge size={13} color={Colors.accentBlue} />
             </View>
-            <Text
-              style={[styles.headerStatus, isProducerTyping && { color: Colors.accentBlue }]}
-              numberOfLines={1}
-            >
-              {statusText}
-            </Text>
+            <View style={styles.statusInlineRow}>
+              <LiveStatusDot
+                active={liveOnline || isProducerTyping}
+                color={
+                  isProducerTyping
+                    ? Colors.accentBlue
+                    : liveOnline
+                      ? Colors.accentGreen
+                      : Colors.accentAmber
+                }
+                size={5}
+              />
+              <Text
+                style={[styles.headerStatus, isProducerTyping && { color: Colors.accentBlue }]}
+                numberOfLines={1}
+              >
+                {statusText}
+              </Text>
+            </View>
           </View>
         </View>
 
         <View style={styles.headerRight}>
           <Pressable
             onPress={handleCopyRoomId}
-            style={({ pressed }) => [styles.headerIconBtn, pressed && { opacity: 0.7 }]}
+            style={styles.headerIconBtn}
+            hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel={`Copy room handle @${chatId}`}
           >
-            <Ionicons name="link-outline" size={20} color={Colors.textPrimary} />
+            <Feather name="link-2" size={18} color={Colors.textSecondary} />
           </Pressable>
 
           <Pressable
             onPress={openWebRoom}
-            style={({ pressed }) => [styles.headerIconBtn, pressed && { opacity: 0.7 }]}
+            style={styles.headerIconBtn}
+            hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel="Open room in browser"
           >
-            <Ionicons name="open-outline" size={19} color={Colors.textPrimary} />
+            <Feather name="external-link" size={18} color={Colors.textSecondary} />
           </Pressable>
         </View>
       </View>
@@ -640,10 +645,11 @@ export function ChatScreen() {
                 setEditingMsg(null);
                 if (editingMsg) setDraft('');
               }}
+              hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Cancel reply or edit"
             >
-              <Ionicons name="close-circle" size={20} color={Colors.textSecondary} />
+              <Feather name="x" size={18} color={Colors.textSecondary} />
             </Pressable>
           </View>
         ) : null}
@@ -662,10 +668,9 @@ export function ChatScreen() {
                     triggerSelectionHaptic();
                     sendText(p.text);
                   }}
-                  style={({ pressed }) => [styles.starterCard, pressed && { opacity: 0.82 }]}
+                  style={({ pressed }) => [styles.starterCard, pressed && { opacity: 0.72 }]}
                   accessibilityRole="button"
                 >
-                  <Ionicons name={p.icon} size={15} color={Colors.accentBlue} />
                   <Text style={styles.starterChipText}>{p.label}</Text>
                 </Pressable>
               ))}
@@ -675,7 +680,7 @@ export function ChatScreen() {
 
         {isRoomEnded ? (
           <View style={styles.endedNotice}>
-            <Text style={styles.endedText}>Session archived. Switch handles in You tab.</Text>
+            <Text style={styles.endedText}>Session archived · Switch handle in You tab</Text>
           </View>
         ) : isRecordingVoice ? (
           <View style={styles.voiceBar}>
@@ -685,11 +690,11 @@ export function ChatScreen() {
               onPress={() => stopAndSendVoice(true)}
               style={styles.voiceCancelBtn}
             >
-              <Ionicons name="trash-outline" size={20} color={Colors.accentRed} />
+              <Feather name="trash-2" size={18} color={Colors.accentRed} />
             </Pressable>
 
             <View style={styles.voiceTimerCluster}>
-              <View style={styles.recDot} />
+              <LiveStatusDot active color={Colors.accentRed} size={7} />
               <Text style={styles.voiceTimerText}>
                 Recording · {formatDurationSeconds((recorderState.durationMillis ?? 0) / 1000)}
               </Text>
@@ -701,7 +706,7 @@ export function ChatScreen() {
               onPress={() => stopAndSendVoice(false)}
               style={styles.voiceSendBtn}
             >
-              <Ionicons name="arrow-up" size={18} color={Colors.textInverse} />
+              <Feather name="arrow-up" size={18} color={Colors.textInverse} />
             </Pressable>
           </View>
         ) : (
@@ -711,11 +716,12 @@ export function ChatScreen() {
                 triggerSelectionHaptic();
                 setAttachModalOpen(true);
               }}
-              style={({ pressed }) => [styles.attachBtn, pressed && { opacity: 0.75 }]}
+              style={({ pressed }) => [styles.composerIconBtn, pressed && { opacity: 0.7 }]}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel="Attach audio stem or document"
             >
-              <Ionicons name="add" size={22} color={Colors.textPrimary} />
+              <Feather name="plus" size={20} color={Colors.textPrimary} />
             </Pressable>
 
             <View style={styles.inputShell}>
@@ -726,7 +732,7 @@ export function ChatScreen() {
                   const nextH = Math.min(108, Math.max(24, Math.ceil(e.nativeEvent.contentSize.height)));
                   setInputHeight(nextH);
                 }}
-                placeholder="Message Raoprime..."
+                placeholder="Message Raoprime"
                 placeholderTextColor={Colors.textMuted}
                 multiline
                 style={[styles.textInput, { height: inputHeight }]}
@@ -743,16 +749,17 @@ export function ChatScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Send message"
               >
-                <Ionicons name="arrow-up" size={18} color={Colors.textInverse} />
+                <Feather name="arrow-up" size={18} color={Colors.textInverse} />
               </Pressable>
             ) : (
               <Pressable
                 onPress={startVoiceRecording}
                 style={({ pressed }) => [styles.composerIconBtn, pressed && { opacity: 0.7 }]}
+                hitSlop={6}
                 accessibilityRole="button"
                 accessibilityLabel="Record voice memo"
               >
-                <Ionicons name="mic-outline" size={21} color={Colors.textPrimary} />
+                <Feather name="mic" size={19} color={Colors.textPrimary} />
               </Pressable>
             )}
           </View>
@@ -763,122 +770,131 @@ export function ChatScreen() {
       <Modal
         visible={attachModalOpen}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setAttachModalOpen(false)}
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setAttachModalOpen(false)}>
-          <Pressable style={styles.attachSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.sheetGrabber} />
-            <Text style={styles.sheetHeading}>Attach Studio File</Text>
+        <ModalSafeContainer style={styles.sheetBackdrop} ignoreTop>
+          <Pressable style={styles.sheetBackdropHit} onPress={() => setAttachModalOpen(false)}>
+            <Pressable style={styles.attachSheet} onPress={(e) => e.stopPropagation()}>
+              <View style={styles.sheetGrabber} />
+              <Text style={styles.sheetHeading}>Attach Studio File</Text>
 
-            <View style={styles.attachGrid}>
-              <Pressable
-                onPress={() => handlePickDocument(['audio/*', 'application/zip'])}
-                style={styles.attachTile}
-              >
-                <Ionicons name="musical-notes" size={22} color={Colors.accentBlue} />
-                <Text style={styles.attachTileTitle}>Audio / ZIP</Text>
-              </Pressable>
+              <View style={styles.attachGrid}>
+                <Pressable
+                  onPress={() => handlePickDocument(['audio/*', 'application/zip'])}
+                  style={styles.attachTile}
+                >
+                  <Feather name="music" size={20} color={Colors.textPrimary} />
+                  <Text style={styles.attachTileTitle}>Audio / ZIP</Text>
+                </Pressable>
 
-              <Pressable onPress={handlePickPhoto} style={styles.attachTile}>
-                <Ionicons name="image" size={22} color={Colors.accentGreen} />
-                <Text style={styles.attachTileTitle}>Photo</Text>
-              </Pressable>
+                <Pressable onPress={handlePickPhoto} style={styles.attachTile}>
+                  <Feather name="image" size={20} color={Colors.textPrimary} />
+                  <Text style={styles.attachTileTitle}>Photo</Text>
+                </Pressable>
 
-              <Pressable onPress={() => handlePickDocument(['*/*'])} style={styles.attachTile}>
-                <Ionicons name="document-text" size={22} color={Colors.accentAmber} />
-                <Text style={styles.attachTileTitle}>Document</Text>
-              </Pressable>
-            </View>
+                <Pressable onPress={() => handlePickDocument(['*/*'])} style={styles.attachTile}>
+                  <Feather name="file-text" size={20} color={Colors.textPrimary} />
+                  <Text style={styles.attachTileTitle}>Document</Text>
+                </Pressable>
+              </View>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </ModalSafeContainer>
       </Modal>
 
       {/* Message Actions Modal */}
       <Modal
         visible={Boolean(actionMsg)}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setActionMsg(null)}
       >
-        <Pressable style={styles.sheetBackdrop} onPress={() => setActionMsg(null)}>
-          <Pressable style={styles.attachSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.reactionRow}>
-              {QUICK_REACTIONS.map((emoji) => (
-                <Pressable
-                  key={emoji}
-                  onPress={() => {
-                    if (actionMsg) toggleReaction(actionMsg.id, emoji);
-                    setActionMsg(null);
-                  }}
-                  style={styles.reactionChip}
-                >
-                  <Text style={{ fontSize: 20 }}>{emoji}</Text>
-                </Pressable>
-              ))}
-            </View>
+        <ModalSafeContainer style={styles.sheetBackdrop} ignoreTop>
+          <Pressable style={styles.sheetBackdropHit} onPress={() => setActionMsg(null)}>
+            <Pressable style={styles.attachSheet} onPress={(e) => e.stopPropagation()}>
+              <View style={styles.sheetGrabber} />
+              <View style={styles.reactionRow}>
+                {QUICK_REACTIONS.map((emoji) => (
+                  <Pressable
+                    key={emoji}
+                    onPress={() => {
+                      if (actionMsg) toggleReaction(actionMsg.id, emoji);
+                      setActionMsg(null);
+                    }}
+                    style={styles.reactionChip}
+                  >
+                    <Text style={{ fontSize: 19 }}>{emoji}</Text>
+                  </Pressable>
+                ))}
+              </View>
 
-            <Pressable
-              style={styles.menuRow}
-              onPress={() => {
-                if (actionMsg) {
-                  setReplyTo({
-                    id: actionMsg.id,
-                    sender: actionMsg.sender,
-                    text: actionMsg.text || actionMsg.fileName || 'Attachment',
-                  });
-                }
-                setActionMsg(null);
-              }}
-            >
-              <Ionicons name="arrow-undo-outline" size={19} color={Colors.textPrimary} />
-              <Text style={styles.menuLabel}>Reply</Text>
-            </Pressable>
-
-            {actionMsg?.text ? (
               <Pressable
                 style={styles.menuRow}
-                onPress={async () => {
-                  if (actionMsg?.text) {
-                    await Clipboard.setStringAsync(actionMsg.text);
-                    showToast('Copied text');
+                onPress={() => {
+                  if (actionMsg) {
+                    setReplyTo({
+                      id: actionMsg.id,
+                      sender: actionMsg.sender,
+                      text: actionMsg.text || actionMsg.fileName || 'Attachment',
+                    });
                   }
                   setActionMsg(null);
                 }}
               >
-                <Ionicons name="copy-outline" size={19} color={Colors.textPrimary} />
-                <Text style={styles.menuLabel}>Copy</Text>
+                <Feather name="corner-up-left" size={18} color={Colors.textPrimary} />
+                <Text style={styles.menuLabel}>Reply</Text>
               </Pressable>
-            ) : null}
 
-            {actionMsg && actionMsg.sender === 'Client' && actionMsg.type === 'text' ? (
-              <Pressable
-                style={styles.menuRow}
-                onPress={() => {
-                  setEditingMsg(actionMsg);
-                  setDraft(actionMsg.text || '');
-                  setActionMsg(null);
-                }}
-              >
-                <Ionicons name="pencil-outline" size={19} color={Colors.textPrimary} />
-                <Text style={styles.menuLabel}>Edit message</Text>
-              </Pressable>
-            ) : null}
+              {actionMsg?.text ? (
+                <Pressable
+                  style={styles.menuRow}
+                  onPress={async () => {
+                    if (actionMsg?.text) {
+                      await Clipboard.setStringAsync(actionMsg.text);
+                      showToast('Copied text');
+                    }
+                    setActionMsg(null);
+                  }}
+                >
+                  <Feather name="copy" size={18} color={Colors.textPrimary} />
+                  <Text style={styles.menuLabel}>Copy</Text>
+                </Pressable>
+              ) : null}
 
-            {actionMsg && actionMsg.sender === 'Client' ? (
-              <Pressable
-                style={styles.menuRow}
-                onPress={() => {
-                  deleteMessage(actionMsg.id);
-                  setActionMsg(null);
-                }}
-              >
-                <Ionicons name="trash-outline" size={19} color={Colors.accentRed} />
-                <Text style={[styles.menuLabel, { color: Colors.accentRed }]}>Delete message</Text>
-              </Pressable>
-            ) : null}
+              {actionMsg && actionMsg.sender === 'Client' && actionMsg.type === 'text' ? (
+                <Pressable
+                  style={styles.menuRow}
+                  onPress={() => {
+                    setEditingMsg(actionMsg);
+                    setDraft(actionMsg.text || '');
+                    setActionMsg(null);
+                  }}
+                >
+                  <Feather name="edit-2" size={18} color={Colors.textPrimary} />
+                  <Text style={styles.menuLabel}>Edit message</Text>
+                </Pressable>
+              ) : null}
+
+              {actionMsg && actionMsg.sender === 'Client' ? (
+                <Pressable
+                  style={styles.menuRow}
+                  onPress={() => {
+                    deleteMessage(actionMsg.id);
+                    setActionMsg(null);
+                  }}
+                >
+                  <Feather name="trash-2" size={18} color={Colors.accentRed} />
+                  <Text style={[styles.menuLabel, { color: Colors.accentRed }]}>Delete message</Text>
+                </Pressable>
+              ) : null}
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </ModalSafeContainer>
       </Modal>
     </View>
   );
@@ -893,10 +909,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   headerRow: {
-    height: 54,
+    height: 52,
     paddingHorizontal: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderSubtle,
+    borderBottomWidth: HairlineWidth,
+    borderBottomColor: Colors.hairline,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -915,22 +931,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarWrap: {
-    position: 'relative',
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    overflow: 'hidden',
   },
   headerAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-  },
-  onlineDotBadge: {
-    position: 'absolute',
-    right: -1,
-    bottom: -1,
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 2,
-    borderColor: Colors.background,
+    width: 32,
+    height: 32,
   },
   headerMeta: {
     flex: 1,
@@ -942,12 +950,17 @@ const styles = StyleSheet.create({
   },
   headerName: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 16,
+    fontSize: 15.5,
     color: Colors.textPrimary,
+  },
+  statusInlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
   },
   headerStatus: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12,
+    fontSize: 11.5,
     color: Colors.textSecondary,
   },
   headerRight: {
@@ -956,9 +969,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   headerIconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -993,12 +1005,12 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xl,
     paddingHorizontal: Spacing.lg,
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   bannerLogo: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     marginBottom: 4,
   },
   bannerTitleRow: {
@@ -1008,43 +1020,34 @@ const styles = StyleSheet.create({
   },
   bannerTitle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 16,
+    fontSize: 15.5,
     color: Colors.textPrimary,
   },
   bannerDesc: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12.5,
+    fontSize: 12,
     color: Colors.textSecondary,
     textAlign: 'center',
   },
-  bannerStoriesRow: {
-    gap: 8,
-    marginTop: 10,
-    paddingHorizontal: 4,
-  },
-  bannerStoryChip: {
+  bannerLinksRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.chipSurface,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: Radii.pill,
+    gap: 8,
+    marginTop: 6,
   },
-  bannerStoryDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+  bannerSep: {
+    color: Colors.textMuted,
+    fontSize: 12,
   },
-  bannerStoryLabel: {
+  bannerLinkText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12,
-    color: Colors.textPrimary,
+    color: Colors.accentBlue,
   },
   bottomStarterDock: {
     paddingVertical: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.borderSubtle,
+    borderTopWidth: HairlineWidth,
+    borderTopColor: Colors.hairline,
     backgroundColor: Colors.background,
   },
   bottomStarterScroll: {
@@ -1052,15 +1055,12 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   starterCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
     paddingHorizontal: 13,
-    paddingVertical: 9,
-    borderRadius: Radii.pill,
+    paddingVertical: 8,
+    borderRadius: Radii.md,
   },
   starterChipText: {
     fontFamily: Fonts.bodyMedium,
@@ -1072,7 +1072,7 @@ const styles = StyleSheet.create({
     marginVertical: Spacing.md,
   },
   datePillText: {
-    fontFamily: Fonts.bodySemiBold,
+    fontFamily: Fonts.bodyMedium,
     fontSize: 10.5,
     color: Colors.textMuted,
   },
@@ -1100,14 +1100,14 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   inboundAvatarCol: {
-    width: 26,
+    width: 24,
     alignItems: 'center',
     justifyContent: 'flex-end',
   },
   msgProducerAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
   },
   bubbleColumn: {
     maxWidth: '80%',
@@ -1119,9 +1119,9 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   bubble: {
-    borderRadius: 18,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: 16,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
     gap: 4,
   },
   bubbleClient: {
@@ -1130,8 +1130,8 @@ const styles = StyleSheet.create({
   },
   bubbleProducer: {
     backgroundColor: Colors.bubbleInbound,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
     borderBottomLeftRadius: 4,
   },
   replyQuote: {
@@ -1140,7 +1140,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.22)',
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 4,
   },
   replyQuoteSender: {
     fontFamily: Fonts.bodySemiBold,
@@ -1157,14 +1157,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     backgroundColor: 'rgba(0,0,0,0.28)',
-    borderRadius: 12,
-    padding: 10,
-    minWidth: 190,
+    borderRadius: 10,
+    padding: 9,
+    minWidth: 184,
   },
   filePlayDot: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1172,12 +1172,12 @@ const styles = StyleSheet.create({
   waveRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    height: 18,
+    gap: 2.5,
+    height: 16,
   },
   waveBar: {
-    width: 3,
-    borderRadius: 1.5,
+    width: 2,
+    borderRadius: 1,
     backgroundColor: 'rgba(255,255,255,0.75)',
   },
   fileTitle: {
@@ -1217,8 +1217,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 3,
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
     borderRadius: Radii.pill,
     paddingHorizontal: 7,
     paddingVertical: 2,
@@ -1231,17 +1231,17 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   typingMiniAvatar: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
   },
   typingBubble: {
     backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
     paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 16,
+    paddingVertical: 6,
+    borderRadius: 14,
   },
   typingText: {
     fontFamily: Fonts.bodyMedium,
@@ -1260,8 +1260,8 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   uploadTrack: {
-    height: 4,
-    borderRadius: 2,
+    height: 3,
+    borderRadius: 1.5,
     backgroundColor: Colors.surfaceHighest,
     overflow: 'hidden',
   },
@@ -1274,15 +1274,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     backgroundColor: Colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderSubtle,
+    borderTopWidth: HairlineWidth,
+    borderTopColor: Colors.hairline,
     paddingHorizontal: Spacing.lg,
     paddingVertical: 8,
   },
   replyStripe: {
-    width: 3,
-    height: 28,
-    borderRadius: 2,
+    width: 2.5,
+    height: 26,
+    borderRadius: 1.5,
     backgroundColor: Colors.accentBlue,
   },
   replyBarTitle: {
@@ -1297,8 +1297,8 @@ const styles = StyleSheet.create({
   },
   endedNotice: {
     padding: Spacing.md,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderSubtle,
+    borderTopWidth: HairlineWidth,
+    borderTopColor: Colors.hairline,
     alignItems: 'center',
   },
   endedText: {
@@ -1311,16 +1311,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: Colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderSubtle,
+    borderTopWidth: HairlineWidth,
+    borderTopColor: Colors.hairline,
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
   },
   voiceCancelBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.accentRedSoft,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1329,12 +1327,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
   },
-  recDot: {
-    width: 9,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: Colors.accentRed,
-  },
   voiceTimerText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 14,
@@ -1342,9 +1334,9 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   voiceSendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1354,30 +1346,26 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 8,
     backgroundColor: Colors.background,
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderSubtle,
+    borderTopWidth: HairlineWidth,
+    borderTopColor: Colors.hairline,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 8,
+    paddingVertical: 9,
   },
-  attachBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+  composerIconBtn: {
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
   },
   inputShell: {
     flex: 1,
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: 21,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    backgroundColor: Colors.surface,
+    borderRadius: 19,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
     paddingHorizontal: 14,
-    paddingVertical: 8,
-    minHeight: 40,
+    paddingVertical: 7,
+    minHeight: 38,
     justifyContent: 'center',
   },
   textInput: {
@@ -1388,49 +1376,41 @@ const styles = StyleSheet.create({
     ...WebInputReset,
   },
   sendBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  composerIconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   sheetBackdrop: {
-    flex: 1,
     backgroundColor: 'rgba(0,0,0,0.72)',
+  },
+  sheetBackdropHit: {
+    flex: 1,
     justifyContent: 'flex-end',
   },
   attachSheet: {
     backgroundColor: Colors.surface,
     borderTopLeftRadius: Radii.xxl,
     borderTopRightRadius: Radii.xxl,
-    borderTopWidth: 1,
-    borderColor: Colors.borderLight,
+    borderTopWidth: HairlineWidth,
+    borderTopColor: Colors.hairlineStrong,
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.xxl,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.xl,
     gap: Spacing.md,
   },
   sheetGrabber: {
     alignSelf: 'center',
-    width: 38,
-    height: 4,
+    width: 34,
+    height: 3.5,
     borderRadius: 2,
-    backgroundColor: Colors.borderLight,
+    backgroundColor: Colors.hairlineStrong,
   },
   sheetHeading: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 16,
+    fontSize: 15.5,
     color: Colors.textPrimary,
     textAlign: 'center',
   },
@@ -1442,14 +1422,14 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.surfaceElevated,
     borderRadius: Radii.md,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
     paddingVertical: Spacing.md,
     alignItems: 'center',
     gap: 6,
   },
   attachTileTitle: {
-    fontFamily: Fonts.bodySemiBold,
+    fontFamily: Fonts.bodyMedium,
     fontSize: 12.5,
     color: Colors.textPrimary,
   },
@@ -1457,13 +1437,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-around',
     paddingBottom: Spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderSubtle,
+    borderBottomWidth: HairlineWidth,
+    borderBottomColor: Colors.hairline,
   },
   reactionChip: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: Colors.surfaceElevated,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1476,7 +1456,7 @@ const styles = StyleSheet.create({
   },
   menuLabel: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 15,
+    fontSize: 14.5,
     color: Colors.textPrimary,
   },
 });

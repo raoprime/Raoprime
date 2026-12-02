@@ -1,17 +1,17 @@
 import React, { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
 import { APP_VERSION } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
-import { Colors, Fonts, Radii, Spacing } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import { formatCompactViews, formatTimeShort, splitYoutubeFeed } from '../utils/message-helpers';
 import { StudioImage } from './studio-image';
+import { HairlineDivider, ModalSafeContainer, TactilePressable } from './ui-primitives';
 
 /**
- * YouTube Bell / Instagram Activity Inbox Sheet uniting App Updates, synced Demo A&R
- * review statuses, and recent channel drops cleanly under Top Bar Bell.
+ * Clean Activity & Release Inbox:
+ * Hairline update row, quiet Demo status list, and latest @raoprime feed items.
  */
 export function NotificationsSheet() {
   const {
@@ -30,93 +30,93 @@ export function NotificationsSheet() {
   const { submittedDemos } = useArtistLibrary(chatId);
 
   const { videos, shorts } = useMemo(() => splitYoutubeFeed(youtubeFeed), [youtubeFeed]);
+  const latestDrops = [...videos.slice(0, 3), ...shorts.slice(0, 2)];
 
   return (
     <Modal
       visible={isNotificationsOpen}
       animationType="slide"
       transparent={false}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => setNotificationsOpen(false)}
     >
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <ModalSafeContainer style={styles.root}>
         <View style={styles.header}>
-          <Text style={styles.title}>Notifications</Text>
+          <Text style={styles.title}>Activity</Text>
           <Pressable
             onPress={() => setNotificationsOpen(false)}
             style={styles.closeBtn}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Close notifications"
           >
-            <Ionicons name="close" size={22} color={Colors.textPrimary} />
+            <Feather name="x" size={20} color={Colors.textPrimary} />
           </Pressable>
         </View>
 
-        <ScrollView
-          contentContainerStyle={styles.body}
-          showsVerticalScrollIndicator={false}
-        >
-          {/* App Update Card */}
-          <Pressable
+        <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+          <TactilePressable
+            scaleTo={0.985}
             onPress={() => {
               setNotificationsOpen(false);
               if (isUpdateAvailable) setUpdateModalOpen(true);
               else checkAppUpdate(true);
             }}
-            style={[styles.updateCard, isUpdateAvailable && styles.updateCardHighlight]}
+            style={styles.updateRow}
           >
-            <View style={styles.iconCircle}>
-              <Ionicons
-                name={isUpdateAvailable ? 'cloud-download' : 'checkmark-circle'}
-                size={20}
-                color={isUpdateAvailable ? Colors.accentBlue : Colors.accentGreen}
-              />
-            </View>
+            <Feather
+              name={isUpdateAvailable ? 'download-cloud' : 'check-circle'}
+              size={19}
+              color={isUpdateAvailable ? Colors.accentBlue : Colors.accentGreen}
+            />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.itemTitle}>
                 {isUpdateAvailable && updateInfo
-                  ? `Update v${updateInfo.latestVersion} Available`
-                  : `Raoprime App v${APP_VERSION}`}
+                  ? `Update v${updateInfo.latestVersion} Ready`
+                  : `Raoprime v${APP_VERSION}`}
               </Text>
               <Text style={styles.itemSub}>
                 {isUpdateAvailable
-                  ? 'Tap to install latest Android build'
-                  : 'Up to date · Tap to check releases'}
+                  ? 'Tap to install latest release'
+                  : 'Running latest release · Tap to check'}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-          </Pressable>
+            <Feather name="chevron-right" size={17} color={Colors.textMuted} />
+          </TactilePressable>
 
-          {/* Submitted Demos Activity */}
+          <HairlineDivider />
+
           <View style={styles.section}>
             <Text style={styles.sectionHeading}>Your Demo Activity</Text>
             {submittedDemos.length === 0 ? (
-              <Pressable
+              <TactilePressable
+                scaleTo={0.985}
                 onPress={() => {
                   setNotificationsOpen(false);
                   setActiveTab('demo');
                 }}
-                style={styles.emptyCard}
+                style={styles.notifRow}
               >
-                <Ionicons name="add-circle-outline" size={22} color={Colors.textPrimary} />
-                <View style={{ flex: 1 }}>
+                <Feather name="plus-circle" size={19} color={Colors.textSecondary} />
+                <View style={{ flex: 1, gap: 2 }}>
                   <Text style={styles.itemTitle}>Send your first track</Text>
-                  <Text style={styles.itemSub}>A&amp;R team replies within 48 hours</Text>
+                  <Text style={styles.itemSub}>A&amp;R desk responds within 48 hours</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
-              </Pressable>
+                <Feather name="chevron-right" size={17} color={Colors.textMuted} />
+              </TactilePressable>
             ) : (
               submittedDemos.map((demo) => (
-                <Pressable
+                <TactilePressable
                   key={demo.id}
+                  scaleTo={0.985}
                   onPress={() => {
                     setNotificationsOpen(false);
                     setActiveTab('demo');
                   }}
                   style={styles.notifRow}
                 >
-                  <View style={styles.iconCircle}>
-                    <Ionicons name="musical-note" size={18} color={Colors.accentBlue} />
-                  </View>
+                  <Feather name="music" size={18} color={Colors.accentBlue} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.itemTitle} numberOfLines={1}>
                       {demo.trackTitle}
@@ -125,118 +125,99 @@ export function NotificationsSheet() {
                       {demo.genre} · {formatTimeShort(demo.submittedAt)}
                     </Text>
                   </View>
-                  <View style={styles.statusPill}>
+                  <View style={styles.statusInline}>
+                    <View style={styles.statusDot} />
                     <Text style={styles.statusText}>{demo.status}</Text>
                   </View>
-                </Pressable>
+                </TactilePressable>
               ))
             )}
           </View>
 
-          {/* Latest @raoprime Drops */}
+          <HairlineDivider />
+
           <View style={styles.section}>
             <Text style={styles.sectionHeading}>Latest from @raoprime</Text>
-            {[...videos.slice(0, 3), ...shorts.slice(0, 2)].map((item) => (
-              <Pressable
-                key={item.id}
-                onPress={() => {
-                  setNotificationsOpen(false);
-                  if (item.isShort) {
-                    const idx = shorts.findIndex((s) => s.id === item.id);
-                    setActiveShortIndex(Math.max(0, idx));
-                  } else {
-                    setActiveWatchVideo(item);
-                  }
-                }}
-                style={styles.notifRow}
-              >
-                <View style={styles.thumbWrap}>
-                  <StudioImage source={{ uri: item.thumbnail }} style={styles.thumb} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={styles.itemTitle} numberOfLines={2}>
-                    {item.title}
-                  </Text>
-                  <Text style={styles.itemSub}>
-                    {item.isShort ? 'Short' : 'Video'} · {formatCompactViews(item.views)}
-                  </Text>
-                </View>
-              </Pressable>
+            {latestDrops.map((item, idx) => (
+              <View key={item.id}>
+                <TactilePressable
+                  scaleTo={0.985}
+                  onPress={() => {
+                    setNotificationsOpen(false);
+                    if (item.isShort) {
+                      const i = shorts.findIndex((s) => s.id === item.id);
+                      setActiveShortIndex(Math.max(0, i));
+                    } else {
+                      setActiveWatchVideo(item);
+                    }
+                  }}
+                  style={styles.notifRow}
+                >
+                  <View style={styles.thumbWrap}>
+                    <StudioImage source={{ uri: item.thumbnail }} style={styles.thumb} contentFit="cover" />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.itemTitle} numberOfLines={2}>
+                      {item.title}
+                    </Text>
+                    <Text style={styles.itemSub}>
+                      {item.isShort ? 'Clip' : 'Video'} · {formatCompactViews(item.views)}
+                    </Text>
+                  </View>
+                </TactilePressable>
+                {idx < latestDrops.length - 1 ? <HairlineDivider style={{ marginTop: 10 }} /> : null}
+              </View>
             ))}
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </ModalSafeContainer>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    flex: 1,
     backgroundColor: Colors.background,
   },
   header: {
-    height: 54,
+    height: 52,
     paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.tabBarRim,
+    borderBottomWidth: HairlineWidth,
+    borderBottomColor: Colors.hairline,
   },
   title: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 20,
+    fontSize: 18,
     color: Colors.textPrimary,
   },
   closeBtn: {
     width: 36,
     height: 36,
-    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
+    ...WebInputReset,
   },
   body: {
     padding: Spacing.lg,
-    gap: Spacing.xl,
+    gap: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
-  updateCard: {
+  updateRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-  },
-  updateCardHighlight: {
-    backgroundColor: Colors.accentBlueMuted,
-    borderColor: Colors.accentBlue,
-  },
-  iconCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceElevated,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: 4,
   },
   section: {
     gap: Spacing.md,
   },
   sectionHeading: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 16,
+    fontSize: 15.5,
     color: Colors.textPrimary,
-  },
-  emptyCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
   },
   notifRow: {
     flexDirection: 'row',
@@ -246,7 +227,7 @@ const styles = StyleSheet.create({
   },
   itemTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
+    fontSize: 13.5,
     color: Colors.textPrimary,
   },
   itemSub: {
@@ -254,23 +235,30 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textSecondary,
   },
-  statusPill: {
-    backgroundColor: Colors.accentGreenSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
+  statusInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.accentGreen,
   },
   statusText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11,
-    color: Colors.accentGreen,
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 11.5,
+    color: Colors.textSecondary,
   },
   thumbWrap: {
-    width: 84,
-    height: 48,
-    borderRadius: 8,
+    width: 82,
+    height: 46,
+    borderRadius: Radii.sm,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
   },
   thumb: {
     width: '100%',

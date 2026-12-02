@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Platform, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Colors } from '../theme';
 import { StudioImage } from './studio-image';
@@ -14,8 +14,8 @@ interface EmbedVideoFrameProps {
 }
 
 /**
- * Displays crisp poster thumbnail immediately at 0ms while loading hardware-accelerated
- * HTTPS /embed/:videoId wrapper inside Android WebView (or standard iframe on web).
+ * Hardware-layered HTTPS player frame: renders crisp cached poster instantly, fades in
+ * the active stream without persistent spinner overlays blocking artwork.
  */
 export function EmbedVideoFrame({
   videoId,
@@ -26,45 +26,86 @@ export function EmbedVideoFrame({
   contentFit = 'cover',
 }: EmbedVideoFrameProps) {
   const [loaded, setLoaded] = useState(false);
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  const barAnim = useRef(new Animated.Value(0.25)).current;
+
   const cleanBase = serverBaseUrl.replace(/\/+$/, '');
   const embedUri = `${cleanBase}/embed/${encodeURIComponent(videoId)}?mute=${muted ? '1' : '0'}&loop=${loop ? '1' : '0'}`;
+
+  useEffect(() => {
+    setLoaded(false);
+    fadeAnim.setValue(0);
+
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(barAnim, { toValue: 1, duration: 750, useNativeDriver: true }),
+        Animated.timing(barAnim, { toValue: 0.25, duration: 750, useNativeDriver: true }),
+      ]),
+    );
+    pulse.start();
+
+    // Failsafe clear so slow networks never trap the poster behind a frozen loader
+    const timer = setTimeout(() => {
+      setLoaded(true);
+    }, 2200);
+
+    return () => {
+      pulse.stop();
+      clearTimeout(timer);
+    };
+  }, [barAnim, fadeAnim, videoId]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 240,
+      useNativeDriver: true,
+    }).start();
+  }, [fadeAnim, loaded]);
 
   return (
     <View style={styles.root}>
       <StudioImage source={{ uri: posterUri }} style={styles.poster} contentFit={contentFit} />
 
-      {Platform.OS === 'web' ? (
-        React.createElement('iframe', {
-          src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&playsinline=1&rel=0&modestbranding=1&mute=${muted ? '1' : '0'}${loop ? `&loop=1&playlist=${encodeURIComponent(videoId)}` : ''}`,
-          style: {
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            border: 'none',
-            opacity: loaded ? 1 : 0,
-          },
-          allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
-          onLoad: () => setLoaded(true),
-        })
-      ) : (
-        <WebView
-          source={{ uri: embedUri, headers: { Referer: cleanBase } }}
-          style={[styles.webview, !loaded && styles.hidden]}
-          allowsFullscreenVideo
-          allowsInlineMediaPlayback
-          mediaPlaybackRequiresUserAction={false}
-          javaScriptEnabled
-          domStorageEnabled
-          onLoadEnd={() => setLoaded(true)}
-          setSupportMultipleWindows={false}
-        />
-      )}
+      <Animated.View style={[styles.playerLayer, { opacity: fadeAnim }]}>
+        {Platform.OS === 'web' ? (
+          React.createElement('iframe', {
+            src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?autoplay=1&playsinline=1&rel=0&modestbranding=1&mute=${muted ? '1' : '0'}${loop ? `&loop=1&playlist=${encodeURIComponent(videoId)}` : ''}`,
+            style: {
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              border: 'none',
+            },
+            allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+            onLoad: () => setLoaded(true),
+          })
+        ) : (
+          <WebView
+            source={{ uri: embedUri, headers: { Referer: cleanBase } }}
+            style={styles.webview}
+            allowsFullscreenVideo
+            allowsInlineMediaPlayback
+            mediaPlaybackRequiresUserAction={false}
+            javaScriptEnabled
+            domStorageEnabled
+            androidLayerType="hardware"
+            setSupportMultipleWindows={false}
+            onMessage={(e) => {
+              if (e.nativeEvent.data === 'yt-ready') setLoaded(true);
+            }}
+            onLoadEnd={() => setLoaded(true)}
+          />
+        )}
+      </Animated.View>
 
       {!loaded ? (
-        <View style={styles.loaderOverlay} pointerEvents="none">
-          <ActivityIndicator size="small" color={Colors.accentWhite} />
-        </View>
+        <Animated.View
+          style={[styles.loadingHairline, { opacity: barAnim }]}
+          pointerEvents="none"
+        />
       ) : null}
     </View>
   );
@@ -84,26 +125,23 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
   },
-  webview: {
+  playerLayer: {
     position: 'absolute',
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
+  },
+  webview: {
+    flex: 1,
     backgroundColor: 'transparent',
   },
-  hidden: {
-    opacity: 0,
-  },
-  loaderOverlay: {
+  loadingHairline: {
     position: 'absolute',
-    right: 12,
-    top: 12,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: 'rgba(9, 9, 11, 0.72)',
-    alignItems: 'center',
-    justifyContent: 'center',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 2,
+    backgroundColor: Colors.accentWhite,
   },
 });

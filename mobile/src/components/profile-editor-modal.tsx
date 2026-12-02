@@ -10,18 +10,18 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { ARTIST_ROLES } from '../constants/catalog';
 import { useApp } from '../context/app-context';
-import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../utils/haptics';
 import { AvatarBadge } from './avatar-badge';
+import { ModalSafeContainer } from './ui-primitives';
 
 /**
- * Clean modal bottom sheet for editing Artist identity without polluting
- * the main You tab canvas.
+ * Clean Artist Profile Sheet using hairline inputs, bare Feather close control,
+ * and Android edge-to-edge safe inset bounds.
  */
 export function ProfileEditorModal() {
   const {
@@ -103,30 +103,34 @@ export function ProfileEditorModal() {
       visible={isProfileEditorOpen}
       animationType="slide"
       transparent={false}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => setProfileEditorOpen(false)}
     >
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <ModalSafeContainer style={styles.root}>
         <View style={styles.header}>
           <Pressable
             onPress={() => setProfileEditorOpen(false)}
             style={styles.closeBtn}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Close profile editor"
           >
-            <Ionicons name="close" size={22} color={Colors.textPrimary} />
+            <Feather name="x" size={20} color={Colors.textPrimary} />
           </Pressable>
           <Text style={styles.headerTitle}>Edit Profile</Text>
           <Pressable
             onPress={handleSave}
             disabled={isSaving}
-            style={styles.savePill}
+            style={styles.saveTextBtn}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Save artist profile"
           >
             {isSaving ? (
-              <ActivityIndicator size="small" color={Colors.textInverse} />
+              <ActivityIndicator size="small" color={Colors.accentBlue} />
             ) : (
-              <Text style={styles.savePillText}>Save</Text>
+              <Text style={styles.saveText}>Save</Text>
             )}
           </Pressable>
         </View>
@@ -138,25 +142,27 @@ export function ProfileEditorModal() {
         >
           <View style={styles.avatarRow}>
             <Pressable onPress={handlePickAvatar} style={styles.avatarTap}>
-              <AvatarBadge profile={{ ...profile, name, photoUrl }} size={76} />
+              <AvatarBadge profile={{ ...profile, name, photoUrl }} size={72} />
               <View style={styles.camBadge}>
-                <Ionicons name="camera" size={14} color={Colors.textInverse} />
+                <Feather name="camera" size={12} color={Colors.textInverse} />
               </View>
             </Pressable>
-            <Pressable onPress={handlePickAvatar}>
-              <Text style={styles.changePhotoText}>Change profile photo</Text>
+            <Pressable onPress={handlePickAvatar} hitSlop={8}>
+              <Text style={styles.changePhotoText}>Change photo</Text>
             </Pressable>
           </View>
 
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Display Name</Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="e.g. Kabir Verma"
-              placeholderTextColor={Colors.textMuted}
-              style={styles.input}
-            />
+            <View style={styles.lineInputWrap}>
+              <TextInput
+                value={name}
+                onChangeText={setName}
+                placeholder="e.g. Kabir Verma"
+                placeholderTextColor={Colors.textMuted}
+                style={styles.input}
+              />
+            </View>
           </View>
 
           <View style={styles.fieldGroup}>
@@ -173,7 +179,7 @@ export function ProfileEditorModal() {
                     }}
                     style={[styles.roleChip, selected && styles.roleChipActive]}
                   >
-                    <Text style={[styles.roleText, selected && { color: Colors.textInverse }]}>
+                    <Text style={[styles.roleText, selected && styles.roleTextActive]}>
                       {r}
                     </Text>
                   </Pressable>
@@ -184,87 +190,92 @@ export function ProfileEditorModal() {
 
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>WhatsApp / Phone</Text>
-            <TextInput
-              value={phoneNumber}
-              onChangeText={setPhoneNumber}
-              placeholder="+91 98XXXX"
-              placeholderTextColor={Colors.textMuted}
-              keyboardType="phone-pad"
-              style={styles.input}
-            />
+            <View style={styles.lineInputWrap}>
+              <TextInput
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                placeholder="+91 98XXXX"
+                placeholderTextColor={Colors.textMuted}
+                keyboardType="phone-pad"
+                style={styles.input}
+              />
+            </View>
           </View>
 
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Email</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="artist@email.com"
-              placeholderTextColor={Colors.textMuted}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              style={styles.input}
-            />
+            <View style={styles.lineInputWrap}>
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                placeholder="artist@email.com"
+                placeholderTextColor={Colors.textMuted}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                style={styles.input}
+              />
+            </View>
           </View>
 
           <View style={styles.fieldGroup}>
             <Text style={styles.label}>Bio / Instruments</Text>
-            <TextInput
-              value={bio}
-              onChangeText={setBio}
-              placeholder="Vocals, guitar, Haryanvi folk, mix goals..."
-              placeholderTextColor={Colors.textMuted}
-              multiline
-              style={[styles.input, { minHeight: 76, textAlignVertical: 'top' }]}
-            />
+            <View style={styles.lineInputWrap}>
+              <TextInput
+                value={bio}
+                onChangeText={setBio}
+                placeholder="Vocals, guitar, Haryanvi folk, mix goals..."
+                placeholderTextColor={Colors.textMuted}
+                multiline
+                style={[styles.input, { minHeight: 68, textAlignVertical: 'top' }]}
+              />
+            </View>
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </ModalSafeContainer>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    flex: 1,
     backgroundColor: Colors.background,
   },
   header: {
-    height: 54,
+    height: 52,
     paddingHorizontal: Spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.tabBarRim,
+    borderBottomWidth: HairlineWidth,
+    borderBottomColor: Colors.hairline,
   },
   closeBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
+    ...WebInputReset,
   },
   headerTitle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 17,
+    fontSize: 16.5,
     color: Colors.textPrimary,
   },
-  savePill: {
-    backgroundColor: Colors.accentWhite,
-    paddingHorizontal: 16,
-    paddingVertical: 7,
-    borderRadius: Radii.pill,
-    minWidth: 66,
-    alignItems: 'center',
+  saveTextBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    minWidth: 52,
+    alignItems: 'flex-end',
   },
-  savePillText: {
+  saveText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
-    color: Colors.textInverse,
+    fontSize: 14.5,
+    color: Colors.accentBlue,
   },
   body: {
     padding: Spacing.lg,
     gap: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
   },
   avatarRow: {
     alignItems: 'center',
@@ -285,7 +296,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   changePhotoText: {
-    fontFamily: Fonts.bodySemiBold,
+    fontFamily: Fonts.bodyMedium,
     fontSize: 13,
     color: Colors.accentBlue,
   },
@@ -293,18 +304,19 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   label: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
-    color: Colors.textPrimary,
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  lineInputWrap: {
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.hairlineStrong,
+    paddingVertical: 2,
   },
   input: {
-    minHeight: 46,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.md,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
+    minHeight: 40,
+    paddingHorizontal: 0,
+    paddingVertical: 8,
     color: Colors.textPrimary,
     fontFamily: Fonts.bodyRegular,
     fontSize: 14.5,
@@ -314,19 +326,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+    paddingTop: 2,
   },
   roleChip: {
-    backgroundColor: Colors.chipSurface,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: Radii.sm,
   },
   roleChipActive: {
     backgroundColor: Colors.accentWhite,
+    borderColor: Colors.accentWhite,
   },
   roleText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12.5,
-    color: Colors.textPrimary,
+    color: Colors.textSecondary,
+  },
+  roleTextActive: {
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textInverse,
   },
 });

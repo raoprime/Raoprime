@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "2.0.0",
-  "latestVersionCode": 7,
+  "latestVersion": "3.0.0",
+  "latestVersionCode": 8,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Full YouTube x Instagram native Android redesign: balanced Top Bar (Search, Activity Bell, Mix Console), frosted Bottom Bar with centered + Create pill, 9:16 Portrait Shorts carousel & vertical swipe player, in-app Watch Sheet, Music gradient stems with touch scrubber, 10-second Submit dropzone, and clean You shelves."
+  "releaseNotes": "Raoprime Studio v3.0.0: calm architectural obsidian UI with 0.5px hairlines, refined symbols, fluid spring transitions & draggable scrubber, unobstructed portrait Shorts & videos, and rock-solid Android gesture-bar layout."
 }

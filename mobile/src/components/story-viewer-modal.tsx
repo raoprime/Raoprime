@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BrandAssets, STUDIO_HIGHLIGHTS } from '../constants/catalog';
 import { useApp } from '../context/app-context';
-import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { StudioImage } from './studio-image';
+import { ModalSafeContainer } from './ui-primitives';
 
 /**
- * Instagram-style segmented Studio Highlights Story Viewer with left/right tap
- * navigation and direct reply to Producer Desk Chat.
+ * Editorial Studio Highlights Viewer opened cleanly from the top header live
+ * indicator or Producer Desk banner without shouting across the Home feed.
  */
 export function StoryViewerModal() {
   const {
@@ -55,7 +56,7 @@ export function StoryViewerModal() {
     setReplyDraft('');
     setActiveStoryIndex(null);
     setActiveTab('chat');
-    await sendText(`[Story: ${story.title}] ${clean}`);
+    await sendText(`[${story.title}] ${clean}`);
     showToast('Sent message to Producer Desk');
   };
 
@@ -63,14 +64,19 @@ export function StoryViewerModal() {
     <Modal
       visible={activeStoryIndex !== null}
       transparent={false}
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType="fade"
       onRequestClose={() => setActiveStoryIndex(null)}
     >
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <ModalSafeContainer style={styles.root}>
         <StudioImage source={bgSource} style={styles.bgImg} contentFit="cover" />
-        <View style={styles.darkOverlay} />
+        <LinearGradient
+          colors={['rgba(8,8,10,0.65)', 'rgba(8,8,10,0.28)', 'rgba(8,8,10,0.94)']}
+          style={styles.darkOverlay}
+        />
 
-        {/* Progress Bars */}
+        {/* Hairline Progress Segments */}
         <View style={styles.progressRow}>
           {STUDIO_HIGHLIGHTS.map((item, idx) => (
             <View key={item.id} style={styles.progressTrack}>
@@ -84,7 +90,6 @@ export function StoryViewerModal() {
           ))}
         </View>
 
-        {/* Story Header */}
         <View style={styles.headerRow}>
           <View style={styles.brandCluster}>
             <View style={styles.avatarWrap}>
@@ -98,37 +103,32 @@ export function StoryViewerModal() {
           <Pressable
             onPress={() => setActiveStoryIndex(null)}
             style={styles.closeBtn}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Close story"
           >
-            <Ionicons name="close" size={24} color={Colors.accentWhite} />
+            <Feather name="x" size={20} color={Colors.accentWhite} />
           </Pressable>
         </View>
 
-        {/* Left / Right Tap Areas */}
         <View style={styles.contentStage}>
           <Pressable style={styles.tapZoneLeft} onPress={goPrev} />
           <Pressable style={styles.tapZoneRight} onPress={goNext} />
 
           <View style={styles.copyCard} pointerEvents="none">
-            <View style={[styles.storyPill, { borderColor: story.ringColor }]}>
-              <Text style={[styles.storyPillText, { color: story.ringColor }]}>
-                {story.badgeText}
-              </Text>
-            </View>
+            <Text style={styles.eyebrowText}>{story.badgeText}</Text>
             <Text style={styles.storyTitle}>{story.title}</Text>
             <Text style={styles.storySub}>{story.subtitle}</Text>
           </View>
         </View>
 
-        {/* Direct Bottom Reply */}
         <View style={styles.replyBar}>
           <View style={styles.replyInputWrap}>
             <TextInput
               value={replyDraft}
               onChangeText={setReplyDraft}
-              placeholder="Send quick message to @raoprime..."
-              placeholderTextColor="rgba(255,255,255,0.65)"
+              placeholder="Reply to @raoprime..."
+              placeholderTextColor="rgba(255,255,255,0.6)"
               style={styles.replyInput}
               returnKeyType="send"
               onSubmitEditing={sendStoryReply}
@@ -146,10 +146,10 @@ export function StoryViewerModal() {
             accessibilityRole="button"
             accessibilityLabel="Send reply in Studio Chat"
           >
-            <Ionicons name="paper-plane" size={18} color={Colors.accentWhite} />
+            <Feather name="arrow-up" size={18} color={Colors.textInverse} />
           </Pressable>
         </View>
-      </SafeAreaView>
+      </ModalSafeContainer>
     </Modal>
   );
 }
@@ -173,18 +173,17 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(9, 9, 11, 0.72)',
   },
   progressRow: {
     flexDirection: 'row',
     gap: 5,
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.sm,
+    paddingTop: Spacing.xs,
   },
   progressTrack: {
     flex: 1,
-    height: 3,
-    borderRadius: 1.5,
+    height: 2,
+    borderRadius: 1,
     backgroundColor: 'rgba(255,255,255,0.28)',
     overflow: 'hidden',
   },
@@ -205,30 +204,28 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   avatarWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     overflow: 'hidden',
   },
   avatar: {
-    width: 34,
-    height: 34,
+    width: 32,
+    height: 32,
   },
   brandName: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 14.5,
+    fontSize: 14,
     color: Colors.accentWhite,
   },
   badgeLabel: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 11.5,
-    color: 'rgba(255,255,255,0.75)',
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.72)',
   },
   closeBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: 'rgba(0,0,0,0.48)',
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
     ...WebInputReset,
@@ -237,7 +234,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'flex-end',
     paddingHorizontal: Spacing.xl,
-    paddingBottom: 32,
+    paddingBottom: 28,
     position: 'relative',
   },
   tapZoneLeft: {
@@ -255,30 +252,24 @@ const styles = StyleSheet.create({
     width: '64%',
   },
   copyCard: {
-    gap: 10,
+    gap: 8,
   },
-  storyPill: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: Radii.pill,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-  },
-  storyPillText: {
+  eyebrowText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 11.5,
+    color: Colors.accentBlue,
+    letterSpacing: 0.4,
   },
   storyTitle: {
-    fontFamily: Fonts.displayBold,
-    fontSize: 28,
-    lineHeight: 33,
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 26,
+    lineHeight: 32,
     color: Colors.accentWhite,
   },
   storySub: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 15,
-    lineHeight: 22,
+    fontSize: 14.5,
+    lineHeight: 21,
     color: 'rgba(255,255,255,0.85)',
   },
   replyBar: {
@@ -286,16 +277,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.md,
+    paddingBottom: Spacing.sm,
   },
   replyInputWrap: {
     flex: 1,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    paddingHorizontal: 16,
+    height: 42,
+    borderRadius: 21,
+    borderWidth: HairlineWidth,
+    borderColor: 'rgba(255,255,255,0.32)',
+    backgroundColor: 'rgba(8,8,10,0.52)',
+    paddingHorizontal: 15,
     justifyContent: 'center',
   },
   replyInput: {
@@ -305,10 +296,10 @@ const styles = StyleSheet.create({
     ...WebInputReset,
   },
   sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: Colors.surfaceHighest,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
   },

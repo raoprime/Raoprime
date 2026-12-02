@@ -190,6 +190,14 @@ export const AppStorage = {
     return next;
   },
 
+  async replaceSubmittedDemos(chatId: string, entries: StoredDemoEntry[]): Promise<StoredDemoEntry[]> {
+    const next = entries.slice(0, 20);
+    try {
+      await AsyncStorage.setItem(KEYS.demosPrefix + chatId, JSON.stringify(next));
+    } catch {}
+    return next;
+  },
+
   async loadSavedTrackIds(): Promise<string[]> {
     try {
       const raw = await AsyncStorage.getItem(KEYS.savedTracks);

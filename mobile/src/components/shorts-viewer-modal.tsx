@@ -8,23 +8,23 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandAssets, CURATED_SHORTS_FALLBACK } from '../constants/catalog';
 import { useApp } from '../context/app-context';
-import { Colors, Fonts, Radii, Spacing } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatCompactViews, splitYoutubeFeed } from '../utils/message-helpers';
 import { EmbedVideoFrame } from './embed-video-frame';
 import { StudioImage } from './studio-image';
+import { HairlineDivider, ModalSafeContainer } from './ui-primitives';
 import { VerifiedBadge } from './verified-badge';
 
 /**
- * Full-screen vertical swipeable 9:16 Shorts viewer matching YouTube Shorts
- * & Instagram Reels ergonomics with right-hand action rail.
+ * Unobstructed Portrait Clips Viewer:
+ * Dedicated matte top bar + clean 9:16 video stage + structured studio footer below
+ * so native player controls NEVER overlap app titles, symbols, or Android's gesture bar.
  */
 export function ShortsViewerModal() {
   const {
@@ -37,6 +37,7 @@ export function ShortsViewerModal() {
   } = useApp();
 
   const { height: winHeight } = useWindowDimensions();
+  const [measuredHeight, setMeasuredHeight] = useState(0);
   const [muted, setMuted] = useState(false);
 
   const shorts = useMemo(() => {
@@ -49,155 +50,164 @@ export function ShortsViewerModal() {
   }
 
   const currentIdx = Math.max(0, Math.min(shorts.length - 1, activeShortIndex));
-  const slideHeight = Math.max(540, winHeight - 40);
+  const slideHeight = measuredHeight > 280 ? measuredHeight : Math.max(460, winHeight - 180);
 
   return (
     <Modal
       visible={activeShortIndex !== null}
       animationType="slide"
       transparent={false}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => setActiveShortIndex(null)}
     >
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        <View style={styles.topOverlay}>
-          <View style={styles.shortsBadgeRow}>
-            <Ionicons name="flash" size={18} color={Colors.ytRed} />
-            <Text style={styles.shortsHeader}>Shorts</Text>
-          </View>
+      <ModalSafeContainer style={styles.root}>
+        {/* Clean Unobstructed Header Above Video */}
+        <View style={styles.headerBar}>
+          <Text style={styles.clipsLabel}>Clips</Text>
+          <Text style={styles.indexCount}>
+            {currentIdx + 1} / {shorts.length}
+          </Text>
           <Pressable
             onPress={() => setActiveShortIndex(null)}
             style={styles.closeBtn}
+            hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Close Shorts viewer"
           >
-            <Ionicons name="close" size={24} color={Colors.accentWhite} />
+            <Feather name="x" size={20} color={Colors.accentWhite} />
           </Pressable>
         </View>
 
-        <FlatList
-          data={shorts}
-          keyExtractor={(item) => item.id}
-          initialScrollIndex={currentIdx}
-          getItemLayout={(_, index) => ({
-            length: slideHeight,
-            offset: slideHeight * index,
-            index,
-          })}
-          pagingEnabled
-          showsVerticalScrollIndicator={false}
-          decelerationRate="fast"
-          onMomentumScrollEnd={(e) => {
-            const idx = Math.round(e.nativeEvent.contentOffset.y / slideHeight);
-            if (idx >= 0 && idx < shorts.length) {
-              setActiveShortIndex(idx);
+        <HairlineDivider />
+
+        {/* Dynamic Measured Vertical Pager */}
+        <View
+          style={styles.pagerStage}
+          onLayout={(e) => {
+            const h = e.nativeEvent.layout.height;
+            if (h > 200 && Math.abs(h - measuredHeight) > 2) {
+              setMeasuredHeight(h);
             }
           }}
-          renderItem={({ item, index }) => {
-            const isCurrent = index === currentIdx;
-            return (
-              <View style={[styles.slide, { height: slideHeight }]}>
-                {isCurrent ? (
-                  <EmbedVideoFrame
-                    videoId={item.id}
-                    serverBaseUrl={serverState.resolvedUrl}
-                    posterUri={item.thumbnail}
-                    muted={muted}
-                    loop
-                    contentFit="cover"
-                  />
-                ) : (
-                  <StudioImage
-                    source={{ uri: item.thumbnail }}
-                    style={styles.posterImg}
-                    contentFit="cover"
-                  />
-                )}
-
-                {/* Right Action Rail */}
-                <View style={styles.rightRail}>
-                  <Pressable
-                    onPress={() => setMuted((m) => !m)}
-                    style={styles.railBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={muted ? 'Unmute Short' : 'Mute Short'}
-                  >
-                    <View style={styles.railCircle}>
-                      <Ionicons
-                        name={muted ? 'volume-mute' : 'volume-high'}
-                        size={20}
-                        color={Colors.accentWhite}
+        >
+          <FlatList
+            data={shorts}
+            keyExtractor={(item) => item.id}
+            initialScrollIndex={currentIdx}
+            getItemLayout={(_, index) => ({
+              length: slideHeight,
+              offset: slideHeight * index,
+              index,
+            })}
+            pagingEnabled
+            showsVerticalScrollIndicator={false}
+            decelerationRate="fast"
+            onMomentumScrollEnd={(e) => {
+              const idx = Math.round(e.nativeEvent.contentOffset.y / slideHeight);
+              if (idx >= 0 && idx < shorts.length) {
+                setActiveShortIndex(idx);
+              }
+            }}
+            renderItem={({ item, index }) => {
+              const isCurrent = index === currentIdx;
+              return (
+                <View style={[styles.slide, { height: slideHeight }]}>
+                  {/* Clean Portrait Frame with ZERO UI Overlays */}
+                  <View style={styles.videoStage}>
+                    {isCurrent ? (
+                      <EmbedVideoFrame
+                        videoId={item.id}
+                        serverBaseUrl={serverState.resolvedUrl}
+                        posterUri={item.thumbnail}
+                        muted={muted}
+                        loop
+                        contentFit="contain"
                       />
-                    </View>
-                    <Text style={styles.railLabel}>{muted ? 'Muted' : 'Sound'}</Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => {
-                      setActiveShortIndex(null);
-                      setActiveTab('chat');
-                    }}
-                    style={styles.railBtn}
-                  >
-                    <View style={styles.railCircle}>
-                      <Ionicons name="chatbubble-ellipses" size={20} color={Colors.accentWhite} />
-                    </View>
-                    <Text style={styles.railLabel}>Chat</Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={async () => {
-                      triggerSelectionHaptic();
-                      await Clipboard.setStringAsync(`https://www.youtube.com/shorts/${item.id}`);
-                      showToast('Copied Short link');
-                    }}
-                    style={styles.railBtn}
-                  >
-                    <View style={styles.railCircle}>
-                      <Ionicons name="share-social" size={20} color={Colors.accentWhite} />
-                    </View>
-                    <Text style={styles.railLabel}>Share</Text>
-                  </Pressable>
-
-                  <Pressable
-                    onPress={() => {
-                      WebBrowser.openBrowserAsync(`https://www.youtube.com/shorts/${item.id}`).catch(
-                        () => {},
-                      );
-                    }}
-                    style={styles.railBtn}
-                  >
-                    <View style={styles.railCircle}>
-                      <Ionicons name="open-outline" size={20} color={Colors.accentWhite} />
-                    </View>
-                    <Text style={styles.railLabel}>YouTube</Text>
-                  </Pressable>
-                </View>
-
-                {/* Full-width bottom gradient scrim for clean contrast */}
-                <LinearGradient
-                  colors={['transparent', 'rgba(0,0,0,0.88)']}
-                  style={styles.bottomGradient}
-                  pointerEvents="none"
-                >
-                  <View style={styles.bottomCaption}>
-                    <View style={styles.channelCluster}>
-                      <View style={styles.chanLogoWrap}>
-                        <StudioImage source={BrandAssets.logo} style={styles.chanLogo} />
-                      </View>
-                      <Text style={styles.chanHandle}>@raoprime</Text>
-                      <VerifiedBadge size={14} color={Colors.accentBlue} />
-                      <Text style={styles.viewTag}>· {formatCompactViews(item.views)}</Text>
-                    </View>
-                    <Text style={styles.shortTitle} numberOfLines={2}>
-                      {item.title}
-                    </Text>
+                    ) : (
+                      <StudioImage
+                        source={{ uri: item.thumbnail }}
+                        style={styles.posterImg}
+                        contentFit="contain"
+                      />
+                    )}
                   </View>
-                </LinearGradient>
-              </View>
-            );
-          }}
-        />
-      </SafeAreaView>
+
+                  <HairlineDivider />
+
+                  {/* Structured Caption & Tools Footer Safely Above Gesture Bar */}
+                  <View style={styles.footerDock}>
+                    <View style={styles.captionCol}>
+                      <View style={styles.channelCluster}>
+                        <View style={styles.chanLogoWrap}>
+                          <StudioImage source={BrandAssets.logo} style={styles.chanLogo} />
+                        </View>
+                        <Text style={styles.chanHandle}>@raoprime</Text>
+                        <VerifiedBadge size={12} color={Colors.accentBlue} />
+                        <Text style={styles.viewTag}>· {formatCompactViews(item.views)}</Text>
+                      </View>
+                      <Text style={styles.shortTitle} numberOfLines={2}>
+                        {item.title}
+                      </Text>
+                    </View>
+
+                    <View style={styles.toolsRow}>
+                      <Pressable
+                        onPress={() => setMuted((m) => !m)}
+                        style={styles.toolBtn}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel={muted ? 'Unmute Clip' : 'Mute Clip'}
+                      >
+                        <Feather
+                          name={muted ? 'volume-x' : 'volume-2'}
+                          size={18}
+                          color={Colors.textPrimary}
+                        />
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => {
+                          setActiveShortIndex(null);
+                          setActiveTab('chat');
+                        }}
+                        style={styles.toolBtn}
+                        hitSlop={8}
+                      >
+                        <Feather name="message-circle" size={18} color={Colors.textPrimary} />
+                      </Pressable>
+
+                      <Pressable
+                        onPress={async () => {
+                          triggerSelectionHaptic();
+                          await Clipboard.setStringAsync(`https://www.youtube.com/shorts/${item.id}`);
+                          showToast('Copied clip link');
+                        }}
+                        style={styles.toolBtn}
+                        hitSlop={8}
+                      >
+                        <Feather name="share-2" size={18} color={Colors.textPrimary} />
+                      </Pressable>
+
+                      <Pressable
+                        onPress={() => {
+                          WebBrowser.openBrowserAsync(`https://www.youtube.com/shorts/${item.id}`).catch(
+                            () => {},
+                          );
+                        }}
+                        style={styles.toolBtn}
+                        hitSlop={8}
+                      >
+                        <Feather name="external-link" size={17} color={Colors.textSecondary} />
+                      </Pressable>
+                    </View>
+                  </View>
+                </View>
+              );
+            }}
+          />
+        </View>
+      </ModalSafeContainer>
     </Modal>
   );
 }
@@ -205,88 +215,64 @@ export function ShortsViewerModal() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#000',
+    backgroundColor: Colors.background,
   },
-  topOverlay: {
-    position: 'absolute',
-    top: 8,
-    left: Spacing.lg,
-    right: Spacing.lg,
-    zIndex: 20,
+  headerBar: {
+    height: 48,
+    paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    backgroundColor: Colors.background,
   },
-  shortsBadgeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(9, 9, 11, 0.65)',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radii.pill,
+  clipsLabel: {
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 16.5,
+    color: Colors.textPrimary,
   },
-  shortsHeader: {
-    fontFamily: Fonts.displayBold,
-    fontSize: 16,
-    color: Colors.accentWhite,
+  indexCount: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.textMuted,
+    fontVariant: ['tabular-nums'],
   },
   closeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(9, 9, 11, 0.65)',
+    width: 34,
+    height: 34,
     alignItems: 'center',
     justifyContent: 'center',
+    ...WebInputReset,
+  },
+  pagerStage: {
+    flex: 1,
   },
   slide: {
     width: '100%',
+    backgroundColor: Colors.background,
+  },
+  videoStage: {
+    flex: 1,
     backgroundColor: '#000',
-    position: 'relative',
+    marginHorizontal: Spacing.md,
+    marginVertical: Spacing.sm,
+    borderRadius: Radii.lg,
+    overflow: 'hidden',
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
   },
   posterImg: {
     width: '100%',
     height: '100%',
   },
-  rightRail: {
-    position: 'absolute',
-    right: 12,
-    bottom: 92,
-    gap: 16,
-    alignItems: 'center',
-  },
-  railBtn: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  railCircle: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'rgba(9, 9, 11, 0.64)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  railLabel: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
-    color: Colors.accentWhite,
-    textShadowColor: 'rgba(0,0,0,0.9)',
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 4,
-  },
-  bottomGradient: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: 64,
-  },
-  bottomCaption: {
-    paddingRight: 76,
+  footerDock: {
     paddingHorizontal: Spacing.lg,
-    paddingBottom: 24,
-    gap: 6,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.sm,
+    gap: 10,
+    backgroundColor: Colors.background,
+  },
+  captionCol: {
+    gap: 4,
   },
   channelCluster: {
     flexDirection: 'row',
@@ -294,29 +280,43 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   chanLogoWrap: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     overflow: 'hidden',
   },
   chanLogo: {
-    width: 26,
-    height: 26,
+    width: 22,
+    height: 22,
   },
   chanHandle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
-    color: Colors.accentWhite,
+    fontSize: 12.5,
+    color: Colors.textPrimary,
   },
   viewTag: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.75)',
+    fontSize: 11.5,
+    color: Colors.textSecondary,
   },
   shortTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 14.5,
-    lineHeight: 20,
-    color: Colors.accentWhite,
+    fontSize: 14,
+    lineHeight: 19,
+    color: Colors.textPrimary,
+  },
+  toolsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 4,
+    paddingHorizontal: Spacing.xs,
+  },
+  toolBtn: {
+    width: 40,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...WebInputReset,
   },
 });

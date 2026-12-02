@@ -1,86 +1,35 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  Animated,
-  Image,
   Modal,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandAssets, STEMS_META } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
-import { Colors, Fonts, Radii, Spacing } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatDurationSeconds } from '../utils/message-helpers';
-import { ThemedText } from '../components/themed-text';
-
-function LiveEqualizerBars({ playing, accent }: { playing: boolean; accent: string }) {
-  const anims = useRef([
-    new Animated.Value(0.35),
-    new Animated.Value(0.75),
-    new Animated.Value(0.5),
-    new Animated.Value(0.9),
-    new Animated.Value(0.45),
-  ]).current;
-
-  useEffect(() => {
-    if (!playing) {
-      anims.forEach((a, i) => a.setValue([0.28, 0.48, 0.36, 0.52, 0.3][i]));
-      return;
-    }
-
-    const loops = anims.map((val, idx) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(val, {
-            toValue: 0.94,
-            duration: 240 + idx * 75,
-            useNativeDriver: false,
-          }),
-          Animated.timing(val, {
-            toValue: 0.22 + (idx % 2) * 0.14,
-            duration: 280 + idx * 65,
-            useNativeDriver: false,
-          }),
-        ]),
-      ),
-    );
-    loops.forEach((l) => l.start());
-    return () => {
-      loops.forEach((l) => l.stop());
-    };
-  }, [anims, playing]);
-
-  return (
-    <View style={styles.eqRow}>
-      {anims.map((val, idx) => (
-        <Animated.View
-          key={idx}
-          style={[
-            styles.eqBar,
-            {
-              backgroundColor: playing ? accent : Colors.textMuted,
-              height: val.interpolate({
-                inputRange: [0, 1],
-                outputRange: [4, 18],
-              }),
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
+import { StudioImage } from './studio-image';
+import { ThemedText } from './themed-text';
+import {
+  AnimatedWaveform,
+  HairlineDivider,
+  ModalSafeContainer,
+  TactilePressable,
+} from './ui-primitives';
 
 /**
- * Sharp, ultra-readable OLED Soundstage Player & 4-Stem Mixer console.
+ * Soundstage Player & Precision 4-Stem Mix Lab:
+ * Hairline faders, 1:1 draggable timeline scrubber, bare Feather controls,
+ * and safe Android modal bounds.
  */
 export function FullPlayerSheet() {
   const { chatId, showToast } = useApp();
@@ -110,36 +59,71 @@ export function FullPlayerSheet() {
   const { savedTrackIds, toggleSavedTrack } = useArtistLibrary(chatId);
   const [scrubberWidth, setScrubberWidth] = useState(1);
   const [stemTrackWidth, setStemTrackWidth] = useState(1);
+  const [dragPct, setDragPct] = useState<number | null>(null);
+
+  const scrubRef = useRef(1);
+  scrubRef.current = scrubberWidth;
+  const durRef = useRef(durationSec);
+  durRef.current = durationSec;
+  const seekRef = useRef(seekTo);
+  seekRef.current = seekTo;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (e) => {
+          const w = Math.max(1, scrubRef.current);
+          setDragPct(Math.min(1, Math.max(0, e.nativeEvent.locationX / w)) * 100);
+        },
+        onPanResponderMove: (e) => {
+          const w = Math.max(1, scrubRef.current);
+          setDragPct(Math.min(1, Math.max(0, e.nativeEvent.locationX / w)) * 100);
+        },
+        onPanResponderRelease: (e) => {
+          const w = Math.max(1, scrubRef.current);
+          const ratio = Math.min(1, Math.max(0, e.nativeEvent.locationX / w));
+          setDragPct(null);
+          triggerSelectionHaptic();
+          if (durRef.current > 0) seekRef.current(ratio * durRef.current);
+        },
+        onPanResponderTerminate: () => setDragPct(null),
+      }),
+    [],
+  );
 
   const isSaved = savedTrackIds.includes(currentTrack.slug);
   const coverSource = BrandAssets.covers[currentTrack.slug] || BrandAssets.logo;
-  const pct = durationSec > 0 ? Math.min(100, Math.max(0, (currentTimeSec / durationSec) * 100)) : 0;
-  const accent = Colors.accentBlue;
+  const livePct = durationSec > 0 ? Math.min(100, Math.max(0, (currentTimeSec / durationSec) * 100)) : 0;
+  const pct = dragPct !== null ? dragPct : livePct;
+  const displaySec = dragPct !== null ? (dragPct / 100) * (durationSec || 20) : currentTimeSec;
 
   return (
     <Modal
       visible={isFullPlayerOpen}
       animationType="slide"
       transparent={false}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => setFullPlayerOpen(false)}
     >
-      <SafeAreaView style={styles.modalRoot} edges={['top', 'bottom']}>
+      <ModalSafeContainer style={styles.modalRoot}>
         <View style={styles.sheetHeader}>
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
               setFullPlayerOpen(false);
             }}
-            style={({ pressed }) => [styles.headerBtn, pressed && { opacity: 0.7 }]}
+            style={styles.headerBtn}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Minimize player"
           >
-            <Ionicons name="chevron-down" size={24} color={Colors.textPrimary} />
+            <Feather name="chevron-down" size={22} color={Colors.textPrimary} />
           </Pressable>
 
-          <View style={styles.sheetTitleWrap}>
-            <Text style={styles.eyebrow}>RAOPRIME SOUNDSTAGE</Text>
-          </View>
+          <Text style={styles.eyebrow}>Soundstage</Text>
 
           <View style={styles.headerRightGroup}>
             <Pressable
@@ -149,14 +133,15 @@ export function FullPlayerSheet() {
                   nowSaved ? `Saved ${currentTrack.title}` : `Removed ${currentTrack.title}`,
                 );
               }}
-              style={({ pressed }) => [styles.headerBtn, pressed && { opacity: 0.7 }]}
+              style={styles.headerBtn}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={isSaved ? 'Remove track from saved' : 'Save track to library'}
             >
-              <Ionicons
-                name={isSaved ? 'heart' : 'heart-outline'}
-                size={20}
-                color={isSaved ? Colors.accentRed : Colors.textPrimary}
+              <Feather
+                name="heart"
+                size={18}
+                color={isSaved ? Colors.ytRed : Colors.textSecondary}
               />
             </Pressable>
 
@@ -165,7 +150,8 @@ export function FullPlayerSheet() {
                 triggerSelectionHaptic();
                 cycleSpeed();
               }}
-              style={({ pressed }) => [styles.speedPill, pressed && { opacity: 0.75 }]}
+              style={styles.speedBtn}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel={`Playback speed ${playbackRate}x`}
             >
@@ -181,7 +167,7 @@ export function FullPlayerSheet() {
         >
           <View style={styles.artworkStage}>
             <View style={styles.artworkFrame}>
-              <Image source={coverSource} style={styles.artwork} />
+              <StudioImage source={coverSource} style={styles.artwork} contentFit="cover" />
             </View>
           </View>
 
@@ -194,82 +180,83 @@ export function FullPlayerSheet() {
                 {currentTrack.artist}
               </Text>
             </View>
-            <View style={styles.eqBadge}>
-              <LiveEqualizerBars playing={isPlaying} accent={accent} />
-            </View>
+            <AnimatedWaveform
+              playing={isPlaying}
+              color={isPlaying ? Colors.accentBlue : Colors.textMuted}
+              maxHeight={18}
+            />
           </View>
 
           <View style={styles.scrubberBlock}>
-            <Pressable
+            <View
               accessibilityRole="adjustable"
               accessibilityLabel="Audio timeline scrubber"
               onLayout={(e) => setScrubberWidth(e.nativeEvent.layout.width)}
-              onPress={(e) => {
-                if (scrubberWidth <= 0 || durationSec <= 0) return;
-                const ratio = Math.min(1, Math.max(0, e.nativeEvent.locationX / scrubberWidth));
-                seekTo(ratio * durationSec);
-              }}
               style={styles.scrubberHitbox}
+              {...panResponder.panHandlers}
             >
               <View style={styles.scrubberTrack}>
                 <View style={[styles.scrubberFill, { width: `${pct}%` }]} />
                 <View style={[styles.scrubberThumb, { left: `${pct}%` }]} />
               </View>
-            </Pressable>
+            </View>
             <View style={styles.timeRow}>
-              <Text style={styles.timeLabel}>{formatDurationSeconds(currentTimeSec)}</Text>
+              <Text style={styles.timeLabel}>{formatDurationSeconds(displaySec)}</Text>
               <Text style={styles.timeLabel}>{formatDurationSeconds(durationSec)}</Text>
             </View>
           </View>
 
           <View style={styles.transportRow}>
-            <Pressable
+            <TactilePressable
               onPress={playPrevTrack}
-              style={({ pressed }) => [styles.secTransport, pressed && { opacity: 0.7 }]}
+              style={styles.secTransport}
               accessibilityRole="button"
               accessibilityLabel="Previous track"
             >
-              <Ionicons name="play-skip-back" size={24} color={Colors.textPrimary} />
-            </Pressable>
+              <Feather name="skip-back" size={22} color={Colors.textPrimary} />
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
+              scaleTo={0.93}
               onPress={togglePlayPause}
-              style={({ pressed }) => [styles.primaryPlay, pressed && { opacity: 0.88 }]}
+              style={styles.primaryPlay}
               accessibilityRole="button"
               accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
             >
-              <Ionicons
-                name={isBuffering ? 'hourglass' : isPlaying ? 'pause' : 'play'}
-                size={28}
+              <Feather
+                name={isBuffering ? 'loader' : isPlaying ? 'pause' : 'play'}
+                size={24}
                 color={Colors.textInverse}
-                style={!isPlaying && !isBuffering ? { marginLeft: 3 } : undefined}
+                style={!isPlaying && !isBuffering ? { marginLeft: 2.5 } : undefined}
               />
-            </Pressable>
+            </TactilePressable>
 
-            <Pressable
+            <TactilePressable
               onPress={playNextTrack}
-              style={({ pressed }) => [styles.secTransport, pressed && { opacity: 0.7 }]}
+              style={styles.secTransport}
               accessibilityRole="button"
               accessibilityLabel="Next track"
             >
-              <Ionicons name="play-skip-forward" size={24} color={Colors.textPrimary} />
-            </Pressable>
+              <Feather name="skip-forward" size={22} color={Colors.textPrimary} />
+            </TactilePressable>
           </View>
 
-          {/* Clean High-Contrast 4-Stem Mix Lab */}
-          <View style={styles.mixerCard}>
+          <HairlineDivider />
+
+          {/* Clean Hairline 4-Stem Console */}
+          <View style={styles.mixerSection}>
             <View style={styles.mixerHeader}>
-              <Text style={styles.mixerTitle}>4-STEM MIX LAB</Text>
+              <Text style={styles.mixerTitle}>4-Stem Console</Text>
               <Pressable
                 onPress={() => {
                   triggerSelectionHaptic();
                   resetMixer();
                 }}
-                style={({ pressed }) => [styles.resetBtn, pressed && { opacity: 0.7 }]}
+                hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel="Reset mix channels"
               >
-                <Text style={styles.resetText}>Reset Mix</Text>
+                <Text style={styles.resetText}>Reset mix</Text>
               </Pressable>
             </View>
 
@@ -329,7 +316,7 @@ export function FullPlayerSheet() {
                       onPress={() => toggleStemMute(stem.key)}
                       style={[
                         styles.stemBadgeBtn,
-                        isMuted && { backgroundColor: Colors.accentRedSoft, borderColor: Colors.accentRed },
+                        isMuted && { borderColor: Colors.accentRed, backgroundColor: Colors.accentRedSoft },
                       ]}
                     >
                       <Text style={[styles.stemBadgeText, isMuted && { color: Colors.accentRed }]}>
@@ -344,7 +331,7 @@ export function FullPlayerSheet() {
                       onPress={() => toggleStemSolo(stem.key)}
                       style={[
                         styles.stemBadgeBtn,
-                        isSolo && { backgroundColor: Colors.accentBlueMuted, borderColor: Colors.accentBlue },
+                        isSolo && { borderColor: Colors.accentBlue, backgroundColor: Colors.accentBlueMuted },
                       ]}
                     >
                       <Text style={[styles.stemBadgeText, isSolo && { color: Colors.accentBlue }]}>
@@ -357,70 +344,62 @@ export function FullPlayerSheet() {
             })}
           </View>
 
+          <HairlineDivider />
+
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
               WebBrowser.openBrowserAsync(currentTrack.ytUrl).catch(() => {});
             }}
-            style={({ pressed }) => [styles.ytBtn, pressed && { opacity: 0.85 }]}
+            style={styles.ytRowLink}
             accessibilityRole="link"
             accessibilityLabel="Watch session on YouTube"
           >
-            <Ionicons name="play-circle-outline" size={18} color={Colors.textPrimary} />
-            <Text style={styles.ytBtnText}>Watch Full Studio Session</Text>
+            <Feather name="external-link" size={16} color={Colors.textSecondary} />
+            <Text style={styles.ytBtnText}>Watch studio session on YouTube</Text>
           </Pressable>
         </ScrollView>
-      </SafeAreaView>
+      </ModalSafeContainer>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   modalRoot: {
-    flex: 1,
     backgroundColor: Colors.background,
   },
   sheetHeader: {
-    height: 52,
+    height: 50,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
   },
   headerBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  sheetTitleWrap: {
-    flex: 1,
-    alignItems: 'center',
+    ...WebInputReset,
   },
   eyebrow: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 10.5,
-    letterSpacing: 1.4,
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 13,
     color: Colors.textSecondary,
   },
   headerRightGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
-  speedPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+  speedBtn: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
   },
   speedText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 11.5,
-    color: Colors.textPrimary,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
     fontVariant: ['tabular-nums'],
   },
   scrollBody: {
@@ -434,12 +413,12 @@ const styles = StyleSheet.create({
   },
   artworkFrame: {
     width: '100%',
-    maxWidth: 290,
+    maxWidth: 268,
     aspectRatio: 1,
-    borderRadius: Radii.xl,
+    borderRadius: Radii.lg,
     overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
   },
   artwork: {
     width: '100%',
@@ -452,57 +431,39 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   trackTitle: {
-    fontSize: 22,
-    lineHeight: 28,
+    fontSize: 21,
+    lineHeight: 26,
   },
   artistText: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 13.5,
+    fontSize: 13,
     color: Colors.textSecondary,
     marginTop: 2,
   },
-  eqBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-  },
-  eqRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 3,
-    height: 18,
-  },
-  eqBar: {
-    width: 3,
-    borderRadius: 1.5,
-  },
   scrubberBlock: {
-    gap: 6,
+    gap: 4,
   },
   scrubberHitbox: {
-    paddingVertical: Spacing.sm,
+    paddingVertical: 12,
   },
   scrubberTrack: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: Colors.borderLight,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: 'rgba(255,255,255,0.16)',
     position: 'relative',
     justifyContent: 'center',
   },
   scrubberFill: {
     height: '100%',
-    borderRadius: 2,
+    borderRadius: 1.5,
     backgroundColor: Colors.accentWhite,
   },
   scrubberThumb: {
     position: 'absolute',
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginLeft: -6,
+    width: 11,
+    height: 11,
+    borderRadius: 5.5,
+    marginLeft: -5.5,
     backgroundColor: Colors.accentWhite,
   },
   timeRow: {
@@ -512,39 +473,30 @@ const styles = StyleSheet.create({
   timeLabel: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 11,
-    color: Colors.textSecondary,
+    color: Colors.textMuted,
     fontVariant: ['tabular-nums'],
   },
   transportRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 28,
+    gap: 32,
   },
   secTransport: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
   },
   primaryPlay: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 58,
+    height: 58,
+    borderRadius: 29,
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  mixerCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    padding: Spacing.lg,
+  mixerSection: {
     gap: Spacing.md,
   },
   mixerHeader: {
@@ -553,23 +505,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   mixerTitle: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11,
-    letterSpacing: 1.1,
-    color: Colors.textSecondary,
-  },
-  resetBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 15,
+    color: Colors.textPrimary,
   },
   resetText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11,
-    color: Colors.textPrimary,
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.accentBlue,
   },
   stemRow: {
     flexDirection: 'row',
@@ -580,8 +523,8 @@ const styles = StyleSheet.create({
     width: 84,
   },
   stemName: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 12,
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12.5,
     color: Colors.textPrimary,
   },
   stemDimmed: {
@@ -590,7 +533,7 @@ const styles = StyleSheet.create({
   stemVolNum: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 10.5,
-    color: Colors.textSecondary,
+    color: Colors.textMuted,
     fontVariant: ['tabular-nums'],
   },
   stemSliderTouch: {
@@ -598,26 +541,26 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
   },
   stemTrack: {
-    height: 6,
-    borderRadius: 3,
+    height: 4,
+    borderRadius: 2,
     backgroundColor: Colors.surfaceHighest,
     overflow: 'hidden',
   },
   stemFill: {
     height: '100%',
-    borderRadius: 3,
+    borderRadius: 2,
   },
   stemActions: {
     flexDirection: 'row',
     gap: 6,
   },
   stemBadgeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 8,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    width: 28,
+    height: 28,
+    borderRadius: 6,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -626,20 +569,16 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.textSecondary,
   },
-  ytBtn: {
-    height: 46,
+  ytRowLink: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    paddingVertical: 8,
   },
   ytBtnText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 13.5,
-    color: Colors.textPrimary,
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 13,
+    color: Colors.textSecondary,
   },
 });

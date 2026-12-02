@@ -89,6 +89,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const currentTrackIndexRef = useRef(currentTrackIndex);
   currentTrackIndexRef.current = currentTrackIndex;
   const selectTrackRef = useRef<(index: number, autoPlay?: boolean) => void>(() => {});
+  const finishingGuardRef = useRef<string>('');
 
   // Configure background playback audio mode once
   useEffect(() => {
@@ -171,11 +172,13 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
             if (typeof status.duration === 'number' && status.duration > 0) {
               setDurationSec(status.duration);
             }
-            if (status.didJustFinish) {
+            if (status.didJustFinish && finishingGuardRef.current !== targetKey) {
+              finishingGuardRef.current = targetKey;
               const nextIdx = (currentTrackIndexRef.current + 1) % RAOPRIME_TRACKS.length;
               setTimeout(() => {
+                finishingGuardRef.current = '';
                 selectTrackRef.current(nextIdx, true);
-              }, 120);
+              }, 140);
             }
           });
 

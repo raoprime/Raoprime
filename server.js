@@ -155,13 +155,13 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Official Android APK Direct Download (must run before static middleware for strict MIME headers)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v2.0.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v3.0.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   if (!fs.existsSync(ANDROID_APK_PATH)) {
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v2.0.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v3.0.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -185,11 +185,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '2.0.0',
-    latestVersionCode: 7,
+    latestVersion: '3.0.0',
+    latestVersionCode: 8,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Full YouTube x Instagram native Android redesign: balanced Top Bar, frosted Bottom Bar, 9:16 Portrait Shorts, in-app Watch Sheet, Music ambient stems, and 10-second Submit.'
+    releaseNotes: 'Raoprime Studio v3.0.0: architectural obsidian minimalism with 0.5px hairlines, refined symbols, fluid springs & draggable audio scrubbers, clean portrait media without text clutter, and Android gesture-bar stability.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -2767,9 +2767,10 @@ app.get('/embed/:videoId', (req, res) => {
   }
   const muted = req.query.mute === '1' ? '1' : '0';
   const loop = req.query.loop === '1' ? `&loop=1&playlist=${videoId}` : '';
-  const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&mute=${muted}${loop}`;
+  const origin = `${req.protocol}://${req.get('host') || 'raoprime.onrender.com'}`;
+  const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(origin)}&mute=${muted}${loop}`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  return res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:#09090B;overflow:hidden}iframe{width:100%;height:100%;border:0}</style></head><body><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>`);
+  return res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:#08080A;overflow:hidden}iframe{width:100%;height:100%;border:0}</style></head><body><iframe id="p" src="${src}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><script>var p=document.getElementById('p');p.addEventListener('load',function(){try{window.ReactNativeWebView&&window.ReactNativeWebView.postMessage('yt-ready')}catch(e){}});</script></body></html>`);
 });
 
 // Dedicated Studio Collaboration Lounge Routes

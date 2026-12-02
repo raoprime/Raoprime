@@ -8,26 +8,32 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
-import { BrandAssets, CURATED_SHORTS_FALLBACK, STUDIO_HIGHLIGHTS } from '../constants/catalog';
+import { BrandAssets, CURATED_SHORTS_FALLBACK } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
-import { Colors, Fonts, Radii, Spacing } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
 import type { YouTubeVideoItem } from '../types/raoprime';
 import { triggerSelectionHaptic } from '../utils/haptics';
-import { formatCompactViews, splitYoutubeFeed } from '../utils/message-helpers';
+import { formatCompactViews, formatDurationSeconds, splitYoutubeFeed } from '../utils/message-helpers';
 import { StudioImage } from '../components/studio-image';
+import {
+  AnimatedWaveform,
+  HairlineDivider,
+  ModalSafeContainer,
+  TactilePressable,
+} from '../components/ui-primitives';
 
-const VIDEO_FILTERS = ['All', 'Videos', 'Shorts', 'Stems', 'Live'] as const;
+const VIDEO_FILTERS = ['All', 'Clips', 'Shorts', 'Stems', 'Live'] as const;
 type HomeFilter = (typeof VIDEO_FILTERS)[number];
 
 /**
- * YouTube × Instagram mobile Home feed:
- * Story Highlight Rings -> Topic Filter Chips -> Studio Quick Mixes ->
- * 9:16 Portrait Shorts Carousel -> Edge-to-Edge 16:9 Studio Videos.
+ * Editorial Home discovery stream:
+ * Clean underline category tabs -> Unobstructed Studio Stems artwork ->
+ * Clean portrait Shorts (titles strictly below posters, zero text-over-text) ->
+ * Hairline-divided Studio Video feed.
  */
 export function HomeScreen() {
   const {
@@ -38,7 +44,6 @@ export function HomeScreen() {
     setActiveTab,
     setActiveWatchVideo,
     setActiveShortIndex,
-    setActiveStoryIndex,
     showToast,
   } = useApp();
   const {
@@ -82,62 +87,12 @@ export function HomeScreen() {
 
   const showQuickMixes = filter === 'All' || filter === 'Stems';
   const showShortsShelf = filter === 'All' || filter === 'Shorts';
-  const showVideosFeed = filter === 'All' || filter === 'Videos' || filter === 'Live';
-
-  const storyThumbs: Record<string, (typeof BrandAssets)['logo']> = {
-    'raoprime-charter': BrandAssets.logo,
-    'stems-vault': BrandAssets.covers['underground-frequency'],
-    'voice-notes': BrandAssets.covers['midnight-ragas'],
-    'studio-a': BrandAssets.studioHero,
-  };
+  const showVideosFeed = filter === 'All' || filter === 'Clips' || filter === 'Live';
 
   return (
     <View style={styles.root}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={Colors.accentWhite}
-          />
-        }
-      >
-        {/* Instagram-Style Studio Story Rings */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.storiesRow}
-        >
-          {STUDIO_HIGHLIGHTS.map((story, idx) => (
-            <Pressable
-              key={story.id}
-              onPress={() => {
-                triggerSelectionHaptic();
-                setActiveStoryIndex(idx);
-              }}
-              style={({ pressed }) => [styles.storyItem, pressed && { opacity: 0.78 }]}
-              accessibilityRole="button"
-              accessibilityLabel={`Open story ${story.label}`}
-            >
-              <View style={[styles.storyRing, { borderColor: story.ringColor }]}>
-                <View style={styles.storyAvatarClip}>
-                  <StudioImage
-                    source={storyThumbs[story.id] || BrandAssets.logo}
-                    style={styles.storyAvatar}
-                  />
-                </View>
-              </View>
-              <Text style={styles.storyLabel} numberOfLines={1}>
-                {story.label}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-
-        {/* YouTube Topic Filter Chips */}
+      {/* Editorial Underline Category Strip (zero pill box clutter) */}
+      <View style={styles.filterBarWrap}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -152,41 +107,49 @@ export function HomeScreen() {
                   triggerSelectionHaptic();
                   setFilter(f);
                 }}
-                style={[styles.filterChip, selected && styles.filterChipActive]}
+                style={styles.filterTab}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
               >
-                <Text
-                  style={[styles.filterText, selected && { color: Colors.textInverse }]}
-                  numberOfLines={1}
-                >
+                <Text style={[styles.filterText, selected && styles.filterTextActive]} numberOfLines={1}>
                   {f}
                 </Text>
+                {selected ? <View style={styles.filterUnderline} /> : null}
               </Pressable>
             );
           })}
         </ScrollView>
+      </View>
 
-        {/* Quick Mixes / 4-Stem Soundstage Horizontal Shelf */}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={Colors.accentWhite}
+          />
+        }
+      >
+        {/* Unobstructed Studio Stems Horizontal Rail */}
         {showQuickMixes ? (
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleCluster}>
-                <Ionicons name="musical-notes" size={18} color={Colors.accentBlue} />
-                <Text style={styles.sectionHeading}>Studio Stems</Text>
-              </View>
-              <Pressable
+              <Text style={styles.sectionHeading}>Studio Stems</Text>
+              <TactilePressable
                 onPress={() => {
                   triggerSelectionHaptic();
                   setActiveTab('music');
                 }}
-                style={styles.seeAllPill}
+                style={styles.sectionAction}
                 accessibilityRole="button"
-                accessibilityLabel="Listen to preview"
+                accessibilityLabel="Open soundstage mixer"
               >
-                <Text style={styles.seeAllText}>Play &amp; Mix</Text>
-                <Ionicons name="chevron-forward" size={14} color={Colors.accentBlue} />
-              </Pressable>
+                <Text style={styles.sectionActionText}>Soundstage</Text>
+                <Feather name="chevron-right" size={14} color={Colors.textSecondary} />
+              </TactilePressable>
             </View>
 
             <ScrollView
@@ -199,64 +162,57 @@ export function HomeScreen() {
                 const playingThis = isCurrent && isPlaying;
                 const cover = BrandAssets.covers[track.slug] || BrandAssets.logo;
                 return (
-                  <Pressable
+                  <TactilePressable
                     key={track.slug}
                     onPress={() => {
                       if (isCurrent) togglePlayPause();
                       else selectTrack(idx, true);
                     }}
                     onLongPress={() => setFullPlayerOpen(true)}
-                    style={({ pressed }) => [styles.mixTile, pressed && { opacity: 0.85 }]}
+                    style={styles.mixTile}
                     accessibilityRole="button"
                     accessibilityLabel={`Play ${track.title}`}
                   >
                     <View style={styles.mixArtWrap}>
-                      <StudioImage source={cover} style={styles.mixArt} />
-                      <LinearGradient
-                        colors={['transparent', 'rgba(9,9,11,0.82)']}
-                        style={styles.mixGrad}
-                      />
-                      <View
-                        style={[
-                          styles.mixPlayBadge,
-                          playingThis && { backgroundColor: Colors.accentBlue },
-                        ]}
-                      >
-                        <Ionicons
-                          name={playingThis ? 'pause' : 'play'}
-                          size={14}
-                          color={Colors.textInverse}
-                          style={!playingThis ? { marginLeft: 1.5 } : undefined}
-                        />
-                      </View>
+                      <StudioImage source={cover} style={styles.mixArt} contentFit="cover" />
+                      {playingThis ? (
+                        <View style={styles.liveArtPill}>
+                          <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={11} />
+                        </View>
+                      ) : null}
                     </View>
-                    <Text style={styles.mixTitle} numberOfLines={1}>
+                    <Text
+                      style={[styles.mixTitle, isCurrent && { color: Colors.accentBlue }]}
+                      numberOfLines={1}
+                    >
                       {track.title}
                     </Text>
                     <Text style={styles.mixSub} numberOfLines={1}>
-                      {track.genre}
+                      {track.genre} · {formatDurationSeconds(track.durationSec)}
                     </Text>
-                  </Pressable>
+                  </TactilePressable>
                 );
               })}
             </ScrollView>
           </View>
         ) : null}
 
-        {/* Authentic 9:16 Portrait YouTube Shorts Shelf (zero blurry sidebars) */}
+        {showQuickMixes && showShortsShelf ? <HairlineDivider insetHorizontal={Spacing.lg} /> : null}
+
+        {/* Clean Portrait Shorts Rail (title cleanly BELOW poster, ZERO text over artwork) */}
         {showShortsShelf && shorts.length > 0 ? (
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleCluster}>
-                <Ionicons name="flash" size={18} color={Colors.ytRed} />
-                <Text style={styles.sectionHeading}>Shorts</Text>
-              </View>
-              <Pressable
+              <Text style={styles.sectionHeading}>Portrait Clips</Text>
+              <TactilePressable
                 onPress={() => setActiveShortIndex(0)}
-                style={styles.seeAllPill}
+                style={styles.sectionAction}
+                accessibilityRole="button"
+                accessibilityLabel="Watch all portrait clips"
               >
-                <Text style={styles.seeAllText}>Watch all</Text>
-              </Pressable>
+                <Text style={styles.sectionActionText}>Watch reel</Text>
+                <Feather name="chevron-right" size={14} color={Colors.textSecondary} />
+              </TactilePressable>
             </View>
 
             <ScrollView
@@ -265,59 +221,61 @@ export function HomeScreen() {
               contentContainerStyle={styles.shortsRow}
             >
               {shorts.map((shortItem, idx) => (
-                <Pressable
+                <TactilePressable
                   key={shortItem.id}
                   onPress={() => {
                     triggerSelectionHaptic();
                     setActiveShortIndex(idx);
                   }}
-                  style={({ pressed }) => [styles.shortCard, pressed && { opacity: 0.9 }]}
+                  style={styles.shortCardOuter}
                   accessibilityRole="button"
                   accessibilityLabel={`Watch short ${shortItem.title}`}
                 >
-                  <StudioImage
-                    source={{ uri: shortItem.thumbnail }}
-                    style={styles.shortThumb}
-                    contentFit="cover"
-                  />
-                  <LinearGradient
-                    colors={['transparent', 'rgba(0,0,0,0.85)']}
-                    style={styles.shortGradient}
-                  />
-                  <View style={styles.shortFooter}>
-                    <Text style={styles.shortTitle} numberOfLines={2}>
-                      {shortItem.title}
-                    </Text>
-                    <Text style={styles.shortViews}>
-                      {formatCompactViews(shortItem.views)}
-                    </Text>
+                  <View style={styles.shortPosterFrame}>
+                    <StudioImage
+                      source={{ uri: shortItem.thumbnail }}
+                      style={styles.shortThumb}
+                      contentFit="cover"
+                    />
+                    <View style={styles.shortViewsBadge}>
+                      <Feather name="play" size={9} color={Colors.accentWhite} />
+                      <Text style={styles.shortViewsText}>
+                        {formatCompactViews(shortItem.views).replace(' views', '')}
+                      </Text>
+                    </View>
                   </View>
-                </Pressable>
+                  <Text style={styles.shortCaption} numberOfLines={2}>
+                    {shortItem.title}
+                  </Text>
+                </TactilePressable>
               ))}
             </ScrollView>
           </View>
         ) : null}
 
+        {(showQuickMixes || showShortsShelf) && showVideosFeed ? (
+          <HairlineDivider insetHorizontal={Spacing.lg} />
+        ) : null}
+
         {/* Feed Offline Fallback */}
         {youtubeError && videos.length === 0 ? (
           <View style={styles.errorBanner}>
-            <Ionicons name="cloud-offline-outline" size={18} color={Colors.textSecondary} />
-            <Text style={styles.errorSub}>Feed offline — pull down or retry.</Text>
-            <Pressable onPress={() => refreshYoutube()} style={styles.retryLink}>
-              <Text style={{ color: Colors.accentBlue, fontFamily: Fonts.bodySemiBold }}>
-                Retry
-              </Text>
+            <Feather name="wifi-off" size={16} color={Colors.textSecondary} />
+            <Text style={styles.errorSub}>Feed offline — pull down or retry</Text>
+            <Pressable onPress={() => refreshYoutube()} hitSlop={8}>
+              <Text style={styles.retryLinkText}>Retry</Text>
             </Pressable>
           </View>
         ) : null}
 
-        {/* Edge-to-Edge YouTube 16:9 Studio Videos Feed */}
+        {/* Editorial Studio Releases / 16:9 Videos Feed */}
         {showVideosFeed ? (
           <View style={styles.videoFeedBlock}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionHeading}>
                 {filter === 'Live' ? 'Live Sessions' : 'Studio Videos'}
               </Text>
+              <Text style={styles.sectionMetaText}>{filteredVideos.length} releases</Text>
             </View>
 
             {youtubeLoading && filteredVideos.length === 0 ? (
@@ -332,65 +290,68 @@ export function HomeScreen() {
               </View>
             ) : filteredVideos.length === 0 ? (
               <View style={styles.emptyBox}>
-                <Text style={styles.emptyText}>No sessions in &quot;{filter}&quot; right now.</Text>
+                <Text style={styles.emptyText}>No sessions under {filter} right now</Text>
                 <Pressable onPress={() => setFilter('All')} style={styles.resetFilterBtn}>
-                  <Text style={styles.resetFilterText}>Show all</Text>
+                  <Text style={styles.resetFilterText}>Show all releases</Text>
                 </Pressable>
               </View>
             ) : (
               <View style={styles.videoList}>
-                {filteredVideos.map((vid) => (
-                  <Pressable
-                    key={vid.id}
-                    onPress={() => {
-                      triggerSelectionHaptic();
-                      setActiveWatchVideo(vid);
-                    }}
-                    style={({ pressed }) => [styles.ytVideoRowCard, pressed && { opacity: 0.9 }]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Watch video ${vid.title}`}
-                  >
-                    <View style={styles.videoThumbWrap}>
-                      <StudioImage
-                        source={{ uri: vid.thumbnail }}
-                        style={styles.videoThumb}
-                        contentFit="cover"
-                      />
-                      {vid.duration ? (
-                        <View style={styles.durationBadge}>
-                          <Text style={styles.durationText}>{vid.duration}</Text>
-                        </View>
-                      ) : null}
-                    </View>
+                {filteredVideos.map((vid, idx) => (
+                  <View key={vid.id}>
+                    <TactilePressable
+                      scaleTo={0.985}
+                      onPress={() => {
+                        triggerSelectionHaptic();
+                        setActiveWatchVideo(vid);
+                      }}
+                      style={styles.videoRowCard}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Watch video ${vid.title}`}
+                    >
+                      <View style={styles.videoThumbWrap}>
+                        <StudioImage
+                          source={{ uri: vid.thumbnail }}
+                          style={styles.videoThumb}
+                          contentFit="cover"
+                        />
+                        {vid.duration ? (
+                          <View style={styles.durationBadge}>
+                            <Text style={styles.durationText}>{vid.duration}</Text>
+                          </View>
+                        ) : null}
+                      </View>
 
-                    <View style={styles.ytMetaRow}>
-                      <View style={styles.ytChanAvatarWrap}>
-                        <StudioImage source={BrandAssets.logo} style={styles.ytChanAvatar} />
+                      <View style={styles.videoMetaRow}>
+                        <View style={styles.videoMetaCol}>
+                          <Text style={styles.videoTitle} numberOfLines={2}>
+                            {vid.title}
+                          </Text>
+                          <Text style={styles.videoStats} numberOfLines={1}>
+                            Raoprime · {formatCompactViews(vid.views)}
+                            {vid.tag ? ` · ${vid.tag}` : ''}
+                          </Text>
+                        </View>
+                        <Pressable
+                          onPress={(e) => {
+                            e.stopPropagation();
+                            triggerSelectionHaptic();
+                            setMenuVideo(vid);
+                          }}
+                          style={styles.moreBtn}
+                          hitSlop={10}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Options for ${vid.title}`}
+                        >
+                          <Feather name="more-vertical" size={16} color={Colors.textSecondary} />
+                        </Pressable>
                       </View>
-                      <View style={styles.ytMetaTextCol}>
-                        <Text style={styles.videoTitle} numberOfLines={2}>
-                          {vid.title}
-                        </Text>
-                        <Text style={styles.videoStats} numberOfLines={1}>
-                          Raoprime · {formatCompactViews(vid.views)}
-                          {vid.tag ? ` · ${vid.tag}` : ''}
-                        </Text>
-                      </View>
-                      <Pressable
-                        onPress={(e) => {
-                          e.stopPropagation();
-                          triggerSelectionHaptic();
-                          setMenuVideo(vid);
-                        }}
-                        style={styles.moreBtn}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Options for ${vid.title}`}
-                      >
-                        <Ionicons name="ellipsis-vertical" size={16} color={Colors.textSecondary} />
-                      </Pressable>
-                    </View>
-                  </Pressable>
+                    </TactilePressable>
+
+                    {idx < filteredVideos.length - 1 ? (
+                      <HairlineDivider insetHorizontal={Spacing.lg} style={{ marginTop: Spacing.lg }} />
+                    ) : null}
+                  </View>
                 ))}
               </View>
             )}
@@ -398,74 +359,81 @@ export function HomeScreen() {
         ) : null}
       </ScrollView>
 
-      {/* Compact 3-Dot Quick Actions Sheet */}
+      {/* Clean Hairline Action Sheet */}
       <Modal
         visible={Boolean(menuVideo)}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="fade"
         onRequestClose={() => setMenuVideo(null)}
       >
-        <Pressable style={styles.menuBackdrop} onPress={() => setMenuVideo(null)}>
-          <Pressable style={styles.menuSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.sheetGrabber} />
-            {menuVideo ? (
-              <>
-                <Text style={styles.menuTitle} numberOfLines={1}>
-                  {menuVideo.title}
-                </Text>
+        <ModalSafeContainer style={styles.menuBackdrop} ignoreTop>
+          <Pressable style={styles.menuBackdropHit} onPress={() => setMenuVideo(null)}>
+            <Pressable style={styles.menuSheet} onPress={(e) => e.stopPropagation()}>
+              <View style={styles.sheetGrabber} />
+              {menuVideo ? (
+                <>
+                  <Text style={styles.menuTitle} numberOfLines={1}>
+                    {menuVideo.title}
+                  </Text>
+                  <HairlineDivider />
 
-                <Pressable
-                  onPress={() => {
-                    const v = menuVideo;
-                    setMenuVideo(null);
-                    setActiveWatchVideo(v);
-                  }}
-                  style={styles.menuRow}
-                >
-                  <Ionicons name="play-circle-outline" size={20} color={Colors.textPrimary} />
-                  <Text style={styles.menuRowText}>Watch in Raoprime</Text>
-                </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      const v = menuVideo;
+                      setMenuVideo(null);
+                      setActiveWatchVideo(v);
+                    }}
+                    style={styles.menuRow}
+                  >
+                    <Feather name="play" size={18} color={Colors.textPrimary} />
+                    <Text style={styles.menuRowText}>Play inside Raoprime</Text>
+                  </Pressable>
 
-                <Pressable
-                  onPress={() => {
-                    setMenuVideo(null);
-                    setActiveTab('chat');
-                  }}
-                  style={styles.menuRow}
-                >
-                  <Ionicons name="chatbubble-outline" size={20} color={Colors.textPrimary} />
-                  <Text style={styles.menuRowText}>Ask Producer Desk</Text>
-                </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      setMenuVideo(null);
+                      setActiveTab('chat');
+                    }}
+                    style={styles.menuRow}
+                  >
+                    <Feather name="message-circle" size={18} color={Colors.textPrimary} />
+                    <Text style={styles.menuRowText}>Discuss with Producer Desk</Text>
+                  </Pressable>
 
-                <Pressable
-                  onPress={async () => {
-                    await Clipboard.setStringAsync(`https://www.youtube.com/watch?v=${menuVideo.id}`);
-                    setMenuVideo(null);
-                    showToast('Copied video link');
-                  }}
-                  style={styles.menuRow}
-                >
-                  <Ionicons name="share-social-outline" size={20} color={Colors.textPrimary} />
-                  <Text style={styles.menuRowText}>Copy Share Link</Text>
-                </Pressable>
+                  <Pressable
+                    onPress={async () => {
+                      await Clipboard.setStringAsync(`https://www.youtube.com/watch?v=${menuVideo.id}`);
+                      setMenuVideo(null);
+                      showToast('Copied link');
+                    }}
+                    style={styles.menuRow}
+                  >
+                    <Feather name="share-2" size={18} color={Colors.textPrimary} />
+                    <Text style={styles.menuRowText}>Copy Share Link</Text>
+                  </Pressable>
 
-                <Pressable
-                  onPress={() => {
-                    const id = menuVideo.id;
-                    setMenuVideo(null);
-                    WebBrowser.openBrowserAsync(`https://www.youtube.com/watch?v=${id}`).catch(
-                      () => {},
-                    );
-                  }}
-                  style={styles.menuRow}
-                >
-                  <Ionicons name="open-outline" size={20} color={Colors.textPrimary} />
-                  <Text style={styles.menuRowText}>Open in YouTube</Text>
-                </Pressable>
-              </>
-            ) : null}
+                  <Pressable
+                    onPress={() => {
+                      const id = menuVideo.id;
+                      setMenuVideo(null);
+                      WebBrowser.openBrowserAsync(`https://www.youtube.com/watch?v=${id}`).catch(
+                        () => {},
+                      );
+                    }}
+                    style={styles.menuRow}
+                  >
+                    <Feather name="external-link" size={18} color={Colors.textSecondary} />
+                    <Text style={[styles.menuRowText, { color: Colors.textSecondary }]}>
+                      Open on YouTube
+                    </Text>
+                  </Pressable>
+                </>
+              ) : null}
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </ModalSafeContainer>
       </Modal>
     </View>
   );
@@ -476,71 +444,48 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
+  filterBarWrap: {
+    borderBottomWidth: HairlineWidth,
+    borderBottomColor: Colors.hairline,
+    backgroundColor: Colors.background,
+  },
+  filterRow: {
+    paddingHorizontal: Spacing.lg,
+    gap: 22,
+  },
+  filterTab: {
+    paddingVertical: 11,
+    position: 'relative',
+    alignItems: 'center',
+  },
+  filterText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 13.5,
+    color: Colors.textMuted,
+  },
+  filterTextActive: {
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textPrimary,
+  },
+  filterUnderline: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: Colors.accentWhite,
+  },
   scroll: {
     flex: 1,
   },
   content: {
-    paddingTop: Spacing.sm,
+    paddingTop: Spacing.lg,
     paddingBottom: Spacing.xxxl,
     gap: Spacing.lg,
   },
-  storiesRow: {
-    paddingHorizontal: Spacing.lg,
-    gap: 14,
-  },
-  storyItem: {
-    width: 68,
-    alignItems: 'center',
-    gap: 5,
-  },
-  storyRing: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 2,
-    padding: 2.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  storyAvatarClip: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 28,
-    overflow: 'hidden',
-    backgroundColor: Colors.surfaceElevated,
-  },
-  storyAvatar: {
-    width: '100%',
-    height: '100%',
-  },
-  storyLabel: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
-    color: Colors.textPrimary,
-    textAlign: 'center',
-  },
-  filterRow: {
-    paddingHorizontal: Spacing.lg,
-    gap: 8,
-  },
-  filterChip: {
-    height: 32,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    backgroundColor: Colors.chipSurface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  filterChipActive: {
-    backgroundColor: Colors.accentWhite,
-  },
-  filterText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 13,
-    color: Colors.textPrimary,
-  },
   sectionBlock: {
-    gap: Spacing.sm,
+    gap: Spacing.md,
   },
   sectionHeader: {
     paddingHorizontal: Spacing.lg,
@@ -548,65 +493,59 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionTitleCluster: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
   sectionHeading: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 17.5,
+    fontSize: 16.5,
     color: Colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: -0.25,
   },
-  seeAllPill: {
+  sectionAction: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    paddingVertical: 4,
+    paddingVertical: 2,
   },
-  seeAllText: {
-    fontFamily: Fonts.bodySemiBold,
+  sectionActionText: {
+    fontFamily: Fonts.bodyMedium,
     fontSize: 12.5,
-    color: Colors.accentBlue,
+    color: Colors.textSecondary,
+  },
+  sectionMetaText: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12,
+    color: Colors.textMuted,
+    fontVariant: ['tabular-nums'],
   },
   mixesRow: {
     paddingHorizontal: Spacing.lg,
     gap: 12,
   },
   mixTile: {
-    width: 126,
+    width: 128,
     gap: 6,
   },
   mixArtWrap: {
-    width: 126,
-    height: 126,
+    width: 128,
+    height: 128,
     borderRadius: Radii.md,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
     position: 'relative',
   },
   mixArt: {
     width: '100%',
     height: '100%',
   },
-  mixGrad: {
+  liveArtPill: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 54,
-  },
-  mixPlayBadge: {
-    position: 'absolute',
+    top: 8,
     right: 8,
-    bottom: 8,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: Colors.accentWhite,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: 'rgba(8, 8, 10, 0.78)',
+    borderRadius: 6,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
   },
   mixTitle: {
     fontFamily: Fonts.bodySemiBold,
@@ -617,48 +556,53 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyRegular,
     fontSize: 11.5,
     color: Colors.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
   shortsRow: {
     paddingHorizontal: Spacing.lg,
-    gap: 10,
+    gap: 12,
   },
-  shortCard: {
-    width: 144,
-    height: 244,
+  shortCardOuter: {
+    width: 136,
+    gap: 7,
+  },
+  shortPosterFrame: {
+    width: 136,
+    height: 218,
     borderRadius: Radii.md,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
     position: 'relative',
   },
   shortThumb: {
     width: '100%',
     height: '100%',
   },
-  shortGradient: {
+  shortViewsBadge: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 112,
+    bottom: 8,
+    left: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(8, 8, 10, 0.76)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 5,
   },
-  shortFooter: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 10,
-    gap: 3,
+  shortViewsText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 10.5,
+    color: Colors.accentWhite,
+    fontVariant: ['tabular-nums'],
   },
-  shortTitle: {
-    fontFamily: Fonts.bodySemiBold,
+  shortCaption: {
+    fontFamily: Fonts.bodyMedium,
     fontSize: 12.5,
     lineHeight: 16.5,
-    color: Colors.accentWhite,
-  },
-  shortViews: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.78)',
+    color: Colors.textPrimary,
   },
   errorBanner: {
     marginHorizontal: Spacing.lg,
@@ -666,8 +610,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.sm,
     backgroundColor: Colors.surface,
-    padding: Spacing.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 10,
     borderRadius: Radii.md,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
   },
   errorSub: {
     flex: 1,
@@ -675,16 +622,17 @@ const styles = StyleSheet.create({
     fontSize: 12.5,
     color: Colors.textSecondary,
   },
-  retryLink: {
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
+  retryLinkText: {
+    color: Colors.accentBlue,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 12.5,
   },
   videoFeedBlock: {
     gap: Spacing.md,
   },
   skeletonList: {
     paddingHorizontal: Spacing.lg,
-    gap: Spacing.md,
+    gap: Spacing.lg,
   },
   skeletonCard: {
     gap: Spacing.sm,
@@ -703,7 +651,7 @@ const styles = StyleSheet.create({
   },
   skeletonLineShort: {
     height: 12,
-    width: '48%',
+    width: '45%',
     borderRadius: 6,
     backgroundColor: Colors.surface,
   },
@@ -719,26 +667,32 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   resetFilterBtn: {
-    backgroundColor: Colors.accentWhite,
-    paddingHorizontal: 18,
-    paddingVertical: 9,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: Radii.pill,
   },
   resetFilterText: {
-    fontFamily: Fonts.bodySemiBold,
+    fontFamily: Fonts.bodyMedium,
     fontSize: 13,
-    color: Colors.textInverse,
+    color: Colors.textPrimary,
   },
   videoList: {
-    gap: Spacing.xl,
+    gap: Spacing.lg,
   },
-  ytVideoRowCard: {
+  videoRowCard: {
+    paddingHorizontal: Spacing.lg,
     gap: 10,
   },
   videoThumbWrap: {
     width: '100%',
     aspectRatio: 16 / 9,
+    borderRadius: Radii.lg - 2,
+    overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
     position: 'relative',
   },
   videoThumb: {
@@ -747,9 +701,9 @@ const styles = StyleSheet.create({
   },
   durationBadge: {
     position: 'absolute',
-    right: Spacing.sm,
-    bottom: Spacing.sm,
-    backgroundColor: 'rgba(9, 9, 11, 0.88)',
+    right: 8,
+    bottom: 8,
+    backgroundColor: 'rgba(8, 8, 10, 0.85)',
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 4,
@@ -760,71 +714,63 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontVariant: ['tabular-nums'],
   },
-  ytMetaRow: {
-    paddingHorizontal: Spacing.lg,
+  videoMetaRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 10,
   },
-  ytChanAvatarWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    overflow: 'hidden',
-    marginTop: 2,
-  },
-  ytChanAvatar: {
-    width: 36,
-    height: 36,
-  },
-  ytMetaTextCol: {
+  videoMetaCol: {
     flex: 1,
     gap: 3,
   },
   videoTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 15,
+    fontSize: 14.5,
     lineHeight: 20,
     color: Colors.textPrimary,
   },
   videoStats: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12.5,
+    fontSize: 12,
     color: Colors.textSecondary,
   },
   moreBtn: {
-    width: 28,
-    height: 28,
+    width: 32,
+    height: 32,
     alignItems: 'center',
     justifyContent: 'center',
   },
   menuBackdrop: {
+    backgroundColor: 'rgba(0,0,0,0.72)',
+  },
+  menuBackdropHit: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.68)',
     justifyContent: 'flex-end',
   },
   menuSheet: {
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.surface,
     borderTopLeftRadius: Radii.xxl,
     borderTopRightRadius: Radii.xxl,
+    borderTopWidth: HairlineWidth,
+    borderTopColor: Colors.hairlineStrong,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.sm,
-    paddingBottom: Spacing.xxl,
-    gap: 4,
+    paddingBottom: Spacing.xl,
+    gap: Spacing.xs,
   },
   sheetGrabber: {
     alignSelf: 'center',
-    width: 36,
-    height: 4,
+    width: 34,
+    height: 3.5,
     borderRadius: 2,
-    backgroundColor: Colors.borderLight,
-    marginBottom: Spacing.sm,
+    backgroundColor: Colors.hairlineStrong,
+    marginBottom: Spacing.xs,
   },
   menuTitle: {
-    fontFamily: Fonts.displaySemiBold,
-    fontSize: 15,
-    color: Colors.textPrimary,
-    marginBottom: Spacing.sm,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 13.5,
+    color: Colors.textSecondary,
+    paddingVertical: Spacing.xs,
   },
   menuRow: {
     flexDirection: 'row',

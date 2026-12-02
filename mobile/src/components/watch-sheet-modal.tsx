@@ -1,22 +1,22 @@
 import React, { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandAssets } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
-import { Colors, Fonts, Radii, Spacing } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatCompactViews, splitYoutubeFeed } from '../utils/message-helpers';
 import { EmbedVideoFrame } from './embed-video-frame';
 import { StudioImage } from './studio-image';
+import { HairlineDivider, ModalSafeContainer, TactilePressable } from './ui-primitives';
 import { VerifiedBadge } from './verified-badge';
 
 /**
- * YouTube-native Watch screen with embedded playback, channel strip, action rail,
- * Mix Lab shortcut, and Up Next queue.
+ * Clean Studio Watch Sheet with hardware-layered video playback, equal 4-tool hairline
+ * action strip (zero overflow pills), and Up Next release list.
  */
 export function WatchSheetModal() {
   const {
@@ -48,7 +48,7 @@ export function WatchSheetModal() {
   const shareVideoLink = async () => {
     triggerSelectionHaptic();
     await Clipboard.setStringAsync(`https://www.youtube.com/watch?v=${activeWatchVideo.id}`);
-    showToast('Copied video link');
+    showToast('Copied link');
   };
 
   return (
@@ -56,10 +56,12 @@ export function WatchSheetModal() {
       visible={Boolean(activeWatchVideo)}
       animationType="slide"
       transparent={false}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => setActiveWatchVideo(null)}
     >
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
-        {/* Top 16:9 In-App Video Player */}
+      <ModalSafeContainer style={styles.root}>
+        {/* Top 16:9 In-App Video Frame */}
         <View style={styles.playerBox}>
           <EmbedVideoFrame
             key={activeWatchVideo.id}
@@ -70,15 +72,15 @@ export function WatchSheetModal() {
           <Pressable
             onPress={() => setActiveWatchVideo(null)}
             style={styles.minimizeBtn}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Minimize watch player"
           >
-            <Ionicons name="chevron-down" size={22} color={Colors.accentWhite} />
+            <Feather name="chevron-down" size={20} color={Colors.accentWhite} />
           </Pressable>
         </View>
 
         <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
-          {/* Video Title & Metadata */}
           <View style={styles.metaBlock}>
             <Text style={styles.videoTitle}>{activeWatchVideo.title}</Text>
             <Text style={styles.videoMeta}>
@@ -88,112 +90,112 @@ export function WatchSheetModal() {
             </Text>
           </View>
 
-          {/* Channel Row */}
           <View style={styles.channelRow}>
-            <View style={styles.channelLeft}>
-              <View style={styles.avatarWrap}>
-                <StudioImage source={BrandAssets.logo} style={styles.avatar} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <View style={styles.channelNameRow}>
-                  <Text style={styles.channelName}>Raoprime</Text>
-                  <VerifiedBadge size={14} color={Colors.accentBlue} />
-                </View>
-                <Text style={styles.subCount}>
-                  {channel?.subscribers || '5.96K+'} subscribers · {channel?.videoCount || '632+'} videos
-                </Text>
-              </View>
+            <View style={styles.avatarWrap}>
+              <StudioImage source={BrandAssets.logo} style={styles.avatar} />
             </View>
-
-            <Pressable
-              onPress={openExternalYoutube}
-              style={({ pressed }) => [styles.ytPill, pressed && { opacity: 0.85 }]}
-            >
-              <Text style={styles.ytPillText}>YouTube</Text>
-            </Pressable>
+            <View style={{ flex: 1 }}>
+              <View style={styles.channelNameRow}>
+                <Text style={styles.channelName}>Raoprime</Text>
+                <VerifiedBadge size={13} color={Colors.accentBlue} />
+              </View>
+              <Text style={styles.subCount}>
+                {channel?.subscribers || '5.96K+'} subscribers · {channel?.videoCount || '632+'} videos
+              </Text>
+            </View>
           </View>
 
-          {/* Horizontal Action Rail */}
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.actionsRail}
-          >
-            <Pressable
+          {/* Balanced 4-Column Hairline Tool Bar (no clipped pill scroll) */}
+          <View style={styles.toolsBar}>
+            <TactilePressable
               onPress={() => {
                 setActiveWatchVideo(null);
                 setActiveTab('chat');
               }}
-              style={styles.actionPill}
+              style={styles.toolCell}
             >
-              <Ionicons name="chatbubble-ellipses-outline" size={16} color={Colors.textPrimary} />
-              <Text style={styles.actionText}>Ask Producer</Text>
-            </Pressable>
+              <Feather name="message-circle" size={17} color={Colors.textPrimary} />
+              <Text style={styles.toolText}>Desk</Text>
+            </TactilePressable>
 
-            <Pressable
+            <View style={styles.toolRule} />
+
+            <TactilePressable
               onPress={() => {
                 setActiveWatchVideo(null);
                 setFullPlayerOpen(true);
               }}
-              style={styles.actionPill}
+              style={styles.toolCell}
             >
-              <Ionicons name="options-outline" size={16} color={Colors.accentBlue} />
-              <Text style={styles.actionText}>4-Stem Mix Lab</Text>
-            </Pressable>
+              <Feather name="sliders" size={17} color={Colors.textPrimary} />
+              <Text style={styles.toolText}>Mix Lab</Text>
+            </TactilePressable>
 
-            <Pressable onPress={shareVideoLink} style={styles.actionPill}>
-              <Ionicons name="share-social-outline" size={16} color={Colors.textPrimary} />
-              <Text style={styles.actionText}>Share</Text>
-            </Pressable>
+            <View style={styles.toolRule} />
 
-            <Pressable onPress={openExternalYoutube} style={styles.actionPill}>
-              <Ionicons name="open-outline" size={16} color={Colors.textPrimary} />
-              <Text style={styles.actionText}>Open App</Text>
-            </Pressable>
-          </ScrollView>
+            <TactilePressable onPress={shareVideoLink} style={styles.toolCell}>
+              <Feather name="share-2" size={17} color={Colors.textPrimary} />
+              <Text style={styles.toolText}>Share</Text>
+            </TactilePressable>
 
-          {/* Up Next Queue */}
+            <View style={styles.toolRule} />
+
+            <TactilePressable onPress={openExternalYoutube} style={styles.toolCell}>
+              <Feather name="external-link" size={17} color={Colors.textSecondary} />
+              <Text style={[styles.toolText, { color: Colors.textSecondary }]}>YouTube</Text>
+            </TactilePressable>
+          </View>
+
           {upNext.length > 0 ? (
             <View style={styles.upNextSection}>
+              <HairlineDivider />
               <Text style={styles.upNextHeading}>Up Next</Text>
-              {upNext.map((vid) => (
-                <Pressable
-                  key={vid.id}
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setActiveWatchVideo(vid);
-                  }}
-                  style={({ pressed }) => [styles.upNextCard, pressed && { opacity: 0.84 }]}
-                >
-                  <View style={styles.upNextThumbWrap}>
-                    <StudioImage source={{ uri: vid.thumbnail }} style={styles.upNextThumb} />
-                    {vid.duration ? (
-                      <View style={styles.durBadge}>
-                        <Text style={styles.durText}>{vid.duration}</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <View style={styles.upNextMeta}>
-                    <Text style={styles.upNextTitle} numberOfLines={2}>
-                      {vid.title}
-                    </Text>
-                    <Text style={styles.upNextSub} numberOfLines={1}>
-                      Raoprime · {formatCompactViews(vid.views)}
-                    </Text>
-                  </View>
-                </Pressable>
+              {upNext.map((vid, idx) => (
+                <View key={vid.id}>
+                  <TactilePressable
+                    scaleTo={0.985}
+                    onPress={() => {
+                      triggerSelectionHaptic();
+                      setActiveWatchVideo(vid);
+                    }}
+                    style={styles.upNextCard}
+                  >
+                    <View style={styles.upNextThumbWrap}>
+                      <StudioImage
+                        source={{ uri: vid.thumbnail }}
+                        style={styles.upNextThumb}
+                        contentFit="cover"
+                      />
+                      {vid.duration ? (
+                        <View style={styles.durBadge}>
+                          <Text style={styles.durText}>{vid.duration}</Text>
+                        </View>
+                      ) : null}
+                    </View>
+                    <View style={styles.upNextMeta}>
+                      <Text style={styles.upNextTitle} numberOfLines={2}>
+                        {vid.title}
+                      </Text>
+                      <Text style={styles.upNextSub} numberOfLines={1}>
+                        Raoprime · {formatCompactViews(vid.views)}
+                      </Text>
+                    </View>
+                  </TactilePressable>
+                  {idx < upNext.length - 1 ? (
+                    <HairlineDivider style={{ marginTop: Spacing.md }} />
+                  ) : null}
+                </View>
               ))}
             </View>
           ) : null}
         </ScrollView>
-      </SafeAreaView>
+      </ModalSafeContainer>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    flex: 1,
     backgroundColor: Colors.background,
   },
   playerBox: {
@@ -205,11 +207,11 @@ const styles = StyleSheet.create({
   minimizeBtn: {
     position: 'absolute',
     top: 10,
-    left: 10,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(9, 9, 11, 0.72)',
+    left: 12,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(8, 8, 10, 0.72)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -223,36 +225,30 @@ const styles = StyleSheet.create({
   },
   videoTitle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 18,
-    lineHeight: 24,
+    fontSize: 17.5,
+    lineHeight: 23,
     color: Colors.textPrimary,
   },
   videoMeta: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 12.5,
     color: Colors.textSecondary,
+    fontVariant: ['tabular-nums'],
   },
   channelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  channelLeft: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
   avatarWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     overflow: 'hidden',
   },
   avatar: {
-    width: 38,
-    height: 38,
+    width: 34,
+    height: 34,
   },
   channelNameRow: {
     flexDirection: 'row',
@@ -261,62 +257,61 @@ const styles = StyleSheet.create({
   },
   channelName: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 14.5,
+    fontSize: 14,
     color: Colors.textPrimary,
   },
   subCount: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12,
+    fontSize: 11.5,
     color: Colors.textSecondary,
   },
-  ytPill: {
-    backgroundColor: Colors.accentWhite,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
-  },
-  ytPillText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 12.5,
-    color: Colors.textInverse,
-  },
-  actionsRail: {
-    gap: 8,
-  },
-  actionPill: {
+  toolsBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    backgroundColor: Colors.chipSurface,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: Radii.pill,
+    borderRadius: Radii.md,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    backgroundColor: Colors.surface,
+    paddingVertical: 10,
   },
-  actionText: {
+  toolCell: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  toolText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 12.5,
+    fontSize: 11.5,
     color: Colors.textPrimary,
+  },
+  toolRule: {
+    width: HairlineWidth,
+    height: 24,
+    backgroundColor: Colors.hairline,
   },
   upNextSection: {
     gap: Spacing.md,
-    paddingTop: Spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.borderSubtle,
   },
   upNextHeading: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 16,
+    fontSize: 15.5,
     color: Colors.textPrimary,
+    paddingTop: Spacing.xs,
   },
   upNextCard: {
-    gap: 8,
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
   },
   upNextThumbWrap: {
-    width: '100%',
-    aspectRatio: 16 / 9,
-    borderRadius: Radii.md,
+    width: 132,
+    height: 74,
+    borderRadius: Radii.sm,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
     position: 'relative',
   },
   upNextThumb: {
@@ -325,30 +320,32 @@ const styles = StyleSheet.create({
   },
   durBadge: {
     position: 'absolute',
-    right: 8,
-    bottom: 8,
-    backgroundColor: 'rgba(9, 9, 11, 0.85)',
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 4,
+    right: 5,
+    bottom: 5,
+    backgroundColor: 'rgba(8, 8, 10, 0.86)',
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 3,
   },
   durText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
+    fontSize: 10,
     color: Colors.accentWhite,
+    fontVariant: ['tabular-nums'],
   },
   upNextMeta: {
-    gap: 2,
+    flex: 1,
+    gap: 3,
   },
   upNextTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 13.5,
+    lineHeight: 18,
     color: Colors.textPrimary,
   },
   upNextSub: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12,
+    fontSize: 11.5,
     color: Colors.textSecondary,
   },
 });

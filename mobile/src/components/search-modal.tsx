@@ -1,11 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Feather } from '@expo/vector-icons';
 import { BrandAssets, CURATED_SHORTS_FALLBACK } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
-import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import {
   formatCompactViews,
@@ -14,12 +13,13 @@ import {
   splitYoutubeFeed,
 } from '../utils/message-helpers';
 import { StudioImage } from './studio-image';
+import { HairlineDivider, ModalSafeContainer, TactilePressable } from './ui-primitives';
 
 const SUGGESTIONS = ['Amit Saini', 'Hunkaar', 'Shorts', 'Lofi', 'Bhajan', 'Midnight Ragas'];
 
 /**
- * YouTube-style full-screen Search overlay indexing Studio Stems, 9:16 Shorts,
- * and 16:9 Videos locally in <10ms.
+ * Clean Search Overlay with bare Feather glyphs, clean suggestion tags, and
+ * unobstructed portrait artwork (captions rendered cleanly below thumbnails).
  */
 export function SearchModal() {
   const {
@@ -55,25 +55,28 @@ export function SearchModal() {
       visible={isSearchOpen}
       animationType="fade"
       transparent={false}
+      statusBarTranslucent
+      navigationBarTranslucent
       onRequestClose={() => setSearchOpen(false)}
     >
-      <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <ModalSafeContainer style={styles.root}>
         <View style={styles.topBar}>
           <Pressable
             onPress={() => setSearchOpen(false)}
             style={styles.backBtn}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Close search"
           >
-            <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
+            <Feather name="arrow-left" size={20} color={Colors.textPrimary} />
           </Pressable>
 
           <View style={styles.inputBox}>
-            <Ionicons name="search-outline" size={18} color={Colors.textMuted} />
+            <Feather name="search" size={16} color={Colors.textMuted} />
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Search videos, Shorts, or stems..."
+              placeholder="Search videos, clips, or stems"
               placeholderTextColor={Colors.textMuted}
               autoFocus
               returnKeyType="search"
@@ -81,7 +84,7 @@ export function SearchModal() {
             />
             {query.length > 0 ? (
               <Pressable onPress={() => setQuery('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color={Colors.textSecondary} />
+                <Feather name="x" size={16} color={Colors.textSecondary} />
               </Pressable>
             ) : null}
           </View>
@@ -115,10 +118,10 @@ export function SearchModal() {
 
           {!hasResults ? (
             <View style={styles.emptyWrap}>
-              <Ionicons name="search" size={32} color={Colors.textMuted} />
+              <Feather name="search" size={28} color={Colors.textMuted} />
               <Text style={styles.emptyTitle}>No matches for &quot;{query}&quot;</Text>
               <Text style={styles.emptySub}>
-                Try searching Amit Saini, Shorts, Lofi, or ask the Studio Desk directly.
+                Try searching Amit Saini, Shorts, Lofi, or ask the Producer Desk.
               </Text>
               <Pressable
                 onPress={() => {
@@ -127,40 +130,43 @@ export function SearchModal() {
                 }}
                 style={styles.chatCta}
               >
-                <Text style={styles.chatCtaText}>Ask Producer Desk</Text>
+                <Text style={styles.chatCtaText}>Message Producer Desk</Text>
               </Pressable>
             </View>
           ) : null}
 
           {results.tracks.length > 0 ? (
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>4-Stem Studio Audio</Text>
-              {results.tracks.map((track) => {
+              <Text style={styles.sectionLabel}>Studio Audio</Text>
+              {results.tracks.map((track, idx) => {
                 const trackIdx = tracks.findIndex((t) => t.slug === track.slug);
                 const cover = BrandAssets.covers[track.slug] || BrandAssets.logo;
                 return (
-                  <Pressable
-                    key={track.slug}
-                    onPress={() => {
-                      setSearchOpen(false);
-                      selectTrack(Math.max(0, trackIdx), true);
-                      setActiveTab('music');
-                    }}
-                    style={({ pressed }) => [styles.rowItem, pressed && { opacity: 0.78 }]}
-                  >
-                    <View style={styles.squareThumbWrap}>
-                      <StudioImage source={cover} style={styles.squareThumb} />
-                    </View>
-                    <View style={styles.rowMeta}>
-                      <Text style={styles.rowTitle} numberOfLines={1}>
-                        {track.title}
-                      </Text>
-                      <Text style={styles.rowSub} numberOfLines={1}>
-                        {track.genre} · {formatDurationSeconds(track.durationSec)}
-                      </Text>
-                    </View>
-                    <Ionicons name="play-circle" size={24} color={Colors.accentWhite} />
-                  </Pressable>
+                  <View key={track.slug}>
+                    <TactilePressable
+                      scaleTo={0.985}
+                      onPress={() => {
+                        setSearchOpen(false);
+                        selectTrack(Math.max(0, trackIdx), true);
+                        setActiveTab('music');
+                      }}
+                      style={styles.rowItem}
+                    >
+                      <View style={styles.squareThumbWrap}>
+                        <StudioImage source={cover} style={styles.squareThumb} />
+                      </View>
+                      <View style={styles.rowMeta}>
+                        <Text style={styles.rowTitle} numberOfLines={1}>
+                          {track.title}
+                        </Text>
+                        <Text style={styles.rowSub} numberOfLines={1}>
+                          {track.genre} · {formatDurationSeconds(track.durationSec)}
+                        </Text>
+                      </View>
+                      <Feather name="play" size={16} color={Colors.textSecondary} />
+                    </TactilePressable>
+                    {idx < results.tracks.length - 1 ? <HairlineDivider style={{ marginTop: 10 }} /> : null}
+                  </View>
                 );
               })}
             </View>
@@ -168,7 +174,7 @@ export function SearchModal() {
 
           {results.shorts.length > 0 ? (
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Shorts</Text>
+              <Text style={styles.sectionLabel}>Portrait Clips</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -177,21 +183,25 @@ export function SearchModal() {
                 {results.shorts.map((shortItem) => {
                   const fullIdx = shorts.findIndex((x) => x.id === shortItem.id);
                   return (
-                    <Pressable
+                    <TactilePressable
                       key={shortItem.id}
                       onPress={() => {
                         setSearchOpen(false);
                         setActiveShortIndex(Math.max(0, fullIdx));
                       }}
-                      style={styles.shortCard}
+                      style={styles.shortCardOuter}
                     >
-                      <StudioImage source={{ uri: shortItem.thumbnail }} style={styles.shortImg} />
-                      <View style={styles.shortScrim}>
-                        <Text style={styles.shortTitle} numberOfLines={2}>
-                          {shortItem.title}
-                        </Text>
+                      <View style={styles.shortPosterFrame}>
+                        <StudioImage
+                          source={{ uri: shortItem.thumbnail }}
+                          style={styles.shortImg}
+                          contentFit="cover"
+                        />
                       </View>
-                    </Pressable>
+                      <Text style={styles.shortTitle} numberOfLines={2}>
+                        {shortItem.title}
+                      </Text>
+                    </TactilePressable>
                   );
                 })}
               </ScrollView>
@@ -201,39 +211,45 @@ export function SearchModal() {
           {results.videos.length > 0 ? (
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>Videos</Text>
-              {results.videos.map((vid) => (
-                <Pressable
-                  key={vid.id}
-                  onPress={() => {
-                    setSearchOpen(false);
-                    setActiveWatchVideo(vid);
-                  }}
-                  style={({ pressed }) => [styles.videoRow, pressed && { opacity: 0.8 }]}
-                >
-                  <View style={styles.videoThumbWrap}>
-                    <StudioImage source={{ uri: vid.thumbnail }} style={styles.videoThumb} />
-                  </View>
-                  <View style={styles.rowMeta}>
-                    <Text style={styles.rowTitle} numberOfLines={2}>
-                      {vid.title}
-                    </Text>
-                    <Text style={styles.rowSub} numberOfLines={1}>
-                      Raoprime · {formatCompactViews(vid.views)}
-                    </Text>
-                  </View>
-                </Pressable>
+              {results.videos.map((vid, idx) => (
+                <View key={vid.id}>
+                  <TactilePressable
+                    scaleTo={0.985}
+                    onPress={() => {
+                      setSearchOpen(false);
+                      setActiveWatchVideo(vid);
+                    }}
+                    style={styles.videoRow}
+                  >
+                    <View style={styles.videoThumbWrap}>
+                      <StudioImage
+                        source={{ uri: vid.thumbnail }}
+                        style={styles.videoThumb}
+                        contentFit="cover"
+                      />
+                    </View>
+                    <View style={styles.rowMeta}>
+                      <Text style={styles.rowTitle} numberOfLines={2}>
+                        {vid.title}
+                      </Text>
+                      <Text style={styles.rowSub} numberOfLines={1}>
+                        Raoprime · {formatCompactViews(vid.views)}
+                      </Text>
+                    </View>
+                  </TactilePressable>
+                  {idx < results.videos.length - 1 ? <HairlineDivider style={{ marginTop: 12 }} /> : null}
+                </View>
               ))}
             </View>
           ) : null}
         </ScrollView>
-      </SafeAreaView>
+      </ModalSafeContainer>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   root: {
-    flex: 1,
     backgroundColor: Colors.background,
   },
   topBar: {
@@ -242,25 +258,26 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.tabBarRim,
+    borderBottomWidth: HairlineWidth,
+    borderBottomColor: Colors.hairline,
   },
   backBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   inputBox: {
     flex: 1,
-    height: 40,
+    height: 38,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: Radii.pill,
-    paddingHorizontal: 14,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    borderRadius: Radii.md,
+    paddingHorizontal: 12,
   },
   input: {
     flex: 1,
@@ -277,25 +294,28 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
-    paddingHorizontal: 13,
-    paddingVertical: 7,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.chipSurface,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radii.sm,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
   },
   chipActive: {
     backgroundColor: Colors.accentWhite,
+    borderColor: Colors.accentWhite,
   },
   chipText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12.5,
-    color: Colors.textPrimary,
+    color: Colors.textSecondary,
   },
   section: {
     gap: Spacing.md,
   },
   sectionLabel: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 16,
+    fontSize: 15.5,
     color: Colors.textPrimary,
   },
   rowItem: {
@@ -304,14 +324,14 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   squareThumbWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 10,
+    width: 46,
+    height: 46,
+    borderRadius: 8,
     overflow: 'hidden',
   },
   squareThumb: {
-    width: 52,
-    height: 52,
+    width: 46,
+    height: 46,
   },
   rowMeta: {
     flex: 1,
@@ -319,7 +339,7 @@ const styles = StyleSheet.create({
   },
   rowTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
+    fontSize: 13.5,
     color: Colors.textPrimary,
   },
   rowSub: {
@@ -330,30 +350,28 @@ const styles = StyleSheet.create({
   shortsRow: {
     gap: 10,
   },
-  shortCard: {
-    width: 118,
-    height: 196,
-    borderRadius: Radii.md,
+  shortCardOuter: {
+    width: 112,
+    gap: 6,
+  },
+  shortPosterFrame: {
+    width: 112,
+    height: 176,
+    borderRadius: Radii.sm,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
-    position: 'relative',
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
   },
   shortImg: {
     width: '100%',
     height: '100%',
   },
-  shortScrim: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: 8,
-    backgroundColor: 'rgba(0,0,0,0.62)',
-  },
   shortTitle: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11.5,
-    color: Colors.accentWhite,
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    lineHeight: 16,
+    color: Colors.textPrimary,
   },
   videoRow: {
     flexDirection: 'row',
@@ -361,11 +379,13 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   videoThumbWrap: {
-    width: 132,
-    height: 74,
-    borderRadius: 10,
+    width: 128,
+    height: 72,
+    borderRadius: Radii.sm,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
   },
   videoThumb: {
     width: '100%',
@@ -390,14 +410,15 @@ const styles = StyleSheet.create({
   },
   chatCta: {
     marginTop: 8,
-    backgroundColor: Colors.accentWhite,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
-    borderRadius: Radii.pill,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: Radii.md,
   },
   chatCtaText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 13,
-    color: Colors.textInverse,
+    color: Colors.textPrimary,
   },
 });

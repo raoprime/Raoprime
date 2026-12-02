@@ -1,121 +1,125 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { BrandAssets } from '../constants/catalog';
 import { useApp } from '../context/app-context';
-import { useAudioStudio } from '../context/audio-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
-import { Colors, Fonts, Spacing } from '../theme';
+import { Colors, Fonts, HairlineWidth, Spacing } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { StudioImage } from './studio-image';
+import { LiveStatusDot, TactilePressable } from './ui-primitives';
 
 /**
- * Balanced YouTube × Instagram native Android header:
- * Brand on the left; global Search, Activity Bell (updates + demo status),
- * and contextual Mix Console / Settings on the right (zero bottom-bar duplication).
+ * Quiet editorial studio header:
+ * Brand mark & live charter status on the left; strictly two bare geometric Feather
+ * glyphs on the right (no noisy circular containers or pill clutter).
  */
 export function TopAppBar() {
   const {
     activeTab,
     setActiveTab,
     chatId,
+    isServerOnline,
     isUpdateAvailable,
     setSearchOpen,
     setNotificationsOpen,
+    setActiveStoryIndex,
     setWebSyncOpen,
   } = useApp();
-  const { setFullPlayerOpen, isPlaying } = useAudioStudio();
   const { submittedDemos } = useArtistLibrary(chatId);
 
   if (activeTab === 'chat') {
     return null;
   }
 
-  const hasNotificationDot = isUpdateAvailable || submittedDemos.length > 0;
+  const hasInboxAlert = isUpdateAvailable || submittedDemos.length > 0;
 
   return (
     <View style={styles.wrap}>
       <View style={styles.row}>
-        <Pressable
-          onPress={() => {
-            triggerSelectionHaptic();
-            setActiveTab('home');
-          }}
-          style={({ pressed }) => [styles.brandPress, pressed && { opacity: 0.78 }]}
-          accessibilityRole="button"
-          accessibilityLabel="Raoprime Home"
-        >
-          <View style={styles.logoWrap}>
-            <StudioImage source={BrandAssets.logo} style={styles.logo} contentFit="cover" />
-          </View>
-          <Text style={styles.brandText}>Raoprime</Text>
-        </Pressable>
+        <View style={styles.leftCluster}>
+          <TactilePressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              setActiveTab('home');
+            }}
+            style={styles.brandPress}
+            accessibilityRole="button"
+            accessibilityLabel="Raoprime Home"
+          >
+            <View style={styles.logoWrap}>
+              <StudioImage source={BrandAssets.logo} style={styles.logo} contentFit="cover" />
+            </View>
+            <Text style={styles.brandText}>Raoprime</Text>
+          </TactilePressable>
+
+          <TactilePressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              setActiveStoryIndex(0);
+            }}
+            style={styles.charterTrigger}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Open Raoprime Studio highlights"
+          >
+            <LiveStatusDot
+              active={isServerOnline}
+              color={isServerOnline ? Colors.accentGreen : Colors.textMuted}
+              size={5}
+            />
+            <Text style={styles.charterLabel}>Studio</Text>
+          </TactilePressable>
+        </View>
 
         <View style={styles.actionsRow}>
-          <Pressable
+          <TactilePressable
             onPress={() => {
               triggerSelectionHaptic();
               setSearchOpen(true);
             }}
-            style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
+            style={styles.bareGlyphBtn}
+            hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel="Search Raoprime videos and music"
           >
-            <Ionicons name="search-outline" size={21} color={Colors.textPrimary} />
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setNotificationsOpen(true);
-            }}
-            style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Studio activity and app updates"
-          >
-            <Ionicons name="notifications-outline" size={21} color={Colors.textPrimary} />
-            {hasNotificationDot ? (
-              <View
-                style={[
-                  styles.bellDot,
-                  { backgroundColor: isUpdateAvailable ? Colors.accentBlue : Colors.ytRed },
-                ]}
-              />
-            ) : null}
-          </Pressable>
+            <Feather name="search" size={20} color={Colors.textPrimary} />
+          </TactilePressable>
 
           {activeTab === 'you' ? (
-            <Pressable
+            <TactilePressable
               onPress={() => {
                 triggerSelectionHaptic();
                 setWebSyncOpen(true);
               }}
-              style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
+              style={styles.bareGlyphBtn}
+              hitSlop={6}
               accessibilityRole="button"
               accessibilityLabel="Web sync and studio settings"
             >
-              <Ionicons name="settings-outline" size={20} color={Colors.textPrimary} />
-            </Pressable>
+              <Feather name="sliders" size={19} color={Colors.textPrimary} />
+            </TactilePressable>
           ) : (
-            <Pressable
+            <TactilePressable
               onPress={() => {
                 triggerSelectionHaptic();
-                setFullPlayerOpen(true);
+                setNotificationsOpen(true);
               }}
-              style={({ pressed }) => [
-                styles.iconBtn,
-                isPlaying && styles.mixerActiveBtn,
-                pressed && styles.iconBtnPressed,
-              ]}
+              style={styles.bareGlyphBtn}
+              hitSlop={6}
               accessibilityRole="button"
-              accessibilityLabel="Open 4-Stem Mix Console"
+              accessibilityLabel="Studio activity and app updates"
             >
-              <Ionicons
-                name="options-outline"
-                size={20}
-                color={isPlaying ? Colors.accentBlue : Colors.textPrimary}
-              />
-            </Pressable>
+              <Feather name="bell" size={20} color={Colors.textPrimary} />
+              {hasInboxAlert ? (
+                <View
+                  style={[
+                    styles.bellDot,
+                    { backgroundColor: isUpdateAvailable ? Colors.accentBlue : Colors.ytRed },
+                  ]}
+                />
+              ) : null}
+            </TactilePressable>
           )}
         </View>
       </View>
@@ -125,9 +129,9 @@ export function TopAppBar() {
 
 const styles = StyleSheet.create({
   wrap: {
-    backgroundColor: Colors.surfaceGlass,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.tabBarRim,
+    backgroundColor: Colors.background,
+    borderBottomWidth: HairlineWidth,
+    borderBottomColor: Colors.hairline,
   },
   row: {
     height: 52,
@@ -136,54 +140,66 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  brandPress: {
+  leftCluster: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
+  brandPress: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
   logoWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 26,
+    height: 26,
+    borderRadius: 6,
     overflow: 'hidden',
   },
   logo: {
-    width: 28,
-    height: 28,
+    width: 26,
+    height: 26,
   },
   brandText: {
-    fontFamily: Fonts.displayBold,
-    fontSize: 20,
-    letterSpacing: -0.6,
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 19,
+    letterSpacing: -0.45,
     color: Colors.textPrimary,
+  },
+  charterTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderLeftWidth: HairlineWidth,
+    borderLeftColor: Colors.hairlineStrong,
+  },
+  charterLabel: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 11.5,
+    color: Colors.textSecondary,
   },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
   },
-  iconBtn: {
+  bareGlyphBtn: {
     position: 'relative',
     width: 40,
     height: 40,
-    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconBtnPressed: {
-    backgroundColor: Colors.surfacePressed,
-  },
-  mixerActiveBtn: {
-    backgroundColor: Colors.accentBlueMuted,
-  },
   bellDot: {
     position: 'absolute',
-    top: 8,
+    top: 9,
     right: 9,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    borderWidth: 1.5,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    borderWidth: 1,
     borderColor: Colors.background,
   },
 });

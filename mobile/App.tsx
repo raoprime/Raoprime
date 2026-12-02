@@ -1,8 +1,20 @@
-import React, { useEffect } from 'react';
-import { ActivityIndicator, BackHandler, Modal, Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  BackHandler,
+  Keyboard,
+  LayoutAnimation,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  UIManager,
+  View,
+} from 'react-native';
+import { Feather } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useFonts,
   PlusJakartaSans_500Medium,
@@ -24,6 +36,7 @@ import { ShortsViewerModal } from './src/components/shorts-viewer-modal';
 import { StoryViewerModal } from './src/components/story-viewer-modal';
 import { ThemedText } from './src/components/themed-text';
 import { TopAppBar } from './src/components/top-app-bar';
+import { DeviceInsetsProvider, ModalSafeContainer } from './src/components/ui-primitives';
 import { WatchSheetModal } from './src/components/watch-sheet-modal';
 import { WebSyncSheet } from './src/components/web-sync-sheet';
 import { APP_VERSION } from './src/constants/catalog';
@@ -36,7 +49,12 @@ import { MusicScreen } from './src/screens/music-screen';
 import { YouScreen } from './src/screens/you-screen';
 import { Colors, Fonts, Radii, Spacing } from './src/theme';
 
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 function RaoprimeShell() {
+  const insets = useSafeAreaInsets();
   const {
     hydrated,
     activeTab,
@@ -67,22 +85,55 @@ function RaoprimeShell() {
   } = useApp();
   const { isFullPlayerOpen, setFullPlayerOpen } = useAudioStudio();
 
-  // Native Android hardware Back button hierarchy matching YouTube & Instagram
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+
+  // Subtle GPU-accelerated tab crossfade + 6px settle so switches feel liquid
+  const stageOpacity = useRef(new Animated.Value(1)).current;
+  const stageTranslateY = useRef(new Animated.Value(0)).current;
+  const prevTabRef = useRef(activeTab);
+
   useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (isUpdateModalOpen) { setUpdateModalOpen(false); return true; }
-      if (isSearchOpen) { setSearchOpen(false); return true; }
-      if (isNotificationsOpen) { setNotificationsOpen(false); return true; }
-      if (isProfileEditorOpen) { setProfileEditorOpen(false); return true; }
-      if (isWebSyncOpen) { setWebSyncOpen(false); return true; }
-      if (activeStoryIndex !== null) { setActiveStoryIndex(null); return true; }
-      if (activeShortIndex !== null) { setActiveShortIndex(null); return true; }
-      if (activeWatchVideo) { setActiveWatchVideo(null); return true; }
-      if (isFullPlayerOpen) { setFullPlayerOpen(false); return true; }
-      return popTabHistory();
+    if (prevTabRef.current === activeTab) return;
+    prevTabRef.current = activeTab;
+    stageOpacity.setValue(0.84);
+    stageTranslateY.setValue(6);
+    Animated.parallel([
+      Animated.timing(stageOpacity, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.spring(stageTranslateY, {
+        toValue: 0,
+        damping: 22,
+        stiffness: 280,
+        mass: 0.75,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [activeTab, stageOpacity, stageTranslateY]);
+
+  // Auto-hide bottom dock & mini player while Android keyboard is open so typing has room
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const showEv = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEv = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const subShow = Keyboard.addListener(showEv, () => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setIsKeyboardOpen(true);
     });
-    return () => sub.remove();
-  }, [
+    const subHide = Keyboard.addListener(hideEv, () => {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+      setIsKeyboardOpen(false);
+    });
+    return () => {
+      subShow.remove();
+      subHide.remove();
+    };
+  }, []);
+
+  // Zero-churn BackHandler backed by mutable state ref
+  const backStateRef = useRef({
     isUpdateModalOpen,
     isSearchOpen,
     isNotificationsOpen,
@@ -102,7 +153,45 @@ function RaoprimeShell() {
     setActiveWatchVideo,
     setFullPlayerOpen,
     popTabHistory,
-  ]);
+  });
+  backStateRef.current = {
+    isUpdateModalOpen,
+    isSearchOpen,
+    isNotificationsOpen,
+    isProfileEditorOpen,
+    isWebSyncOpen,
+    activeStoryIndex,
+    activeShortIndex,
+    activeWatchVideo,
+    isFullPlayerOpen,
+    setUpdateModalOpen,
+    setSearchOpen,
+    setNotificationsOpen,
+    setProfileEditorOpen,
+    setWebSyncOpen,
+    setActiveStoryIndex,
+    setActiveShortIndex,
+    setActiveWatchVideo,
+    setFullPlayerOpen,
+    popTabHistory,
+  };
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const s = backStateRef.current;
+      if (s.isUpdateModalOpen) { s.setUpdateModalOpen(false); return true; }
+      if (s.isSearchOpen) { s.setSearchOpen(false); return true; }
+      if (s.isNotificationsOpen) { s.setNotificationsOpen(false); return true; }
+      if (s.isProfileEditorOpen) { s.setProfileEditorOpen(false); return true; }
+      if (s.isWebSyncOpen) { s.setWebSyncOpen(false); return true; }
+      if (s.activeStoryIndex !== null) { s.setActiveStoryIndex(null); return true; }
+      if (s.activeShortIndex !== null) { s.setActiveShortIndex(null); return true; }
+      if (s.activeWatchVideo) { s.setActiveWatchVideo(null); return true; }
+      if (s.isFullPlayerOpen) { s.setFullPlayerOpen(false); return true; }
+      return s.popTabHistory();
+    });
+    return () => sub.remove();
+  }, []);
 
   if (!hydrated) {
     return (
@@ -112,169 +201,183 @@ function RaoprimeShell() {
     );
   }
 
+  const showChromeBottom = !isKeyboardOpen;
+  const showMiniPlayer = showChromeBottom && activeTab !== 'chat' && activeTab !== 'music';
+
   return (
-    <SafeAreaView style={styles.shell} edges={['top', 'bottom']}>
-      <TopAppBar />
+    <DeviceInsetsProvider insets={insets}>
+      <View style={[styles.shell, { paddingTop: insets.top }]}>
+        <TopAppBar />
 
-      {toastMessage ? (
-        <View style={styles.toastBanner} pointerEvents="none">
-          <Ionicons name="checkmark-circle" size={14} color={Colors.accentGreen} />
-          <ThemedText variant="caption" style={styles.toastText} numberOfLines={1}>
-            {toastMessage}
-          </ThemedText>
-        </View>
-      ) : null}
+        <Animated.View
+          style={[
+            styles.stage,
+            { opacity: stageOpacity, transform: [{ translateY: stageTranslateY }] },
+          ]}
+        >
+          <View
+            style={activeTab === 'home' ? styles.tabPane : styles.tabHidden}
+            pointerEvents={activeTab === 'home' ? 'auto' : 'none'}
+          >
+            <HomeScreen />
+          </View>
+          <View
+            style={activeTab === 'music' ? styles.tabPane : styles.tabHidden}
+            pointerEvents={activeTab === 'music' ? 'auto' : 'none'}
+          >
+            <MusicScreen />
+          </View>
+          <View
+            style={activeTab === 'chat' ? styles.tabPane : styles.tabHidden}
+            pointerEvents={activeTab === 'chat' ? 'auto' : 'none'}
+          >
+            <ChatScreen />
+          </View>
+          <View
+            style={activeTab === 'demo' ? styles.tabPane : styles.tabHidden}
+            pointerEvents={activeTab === 'demo' ? 'auto' : 'none'}
+          >
+            <DemoScreen />
+          </View>
+          <View
+            style={activeTab === 'you' ? styles.tabPane : styles.tabHidden}
+            pointerEvents={activeTab === 'you' ? 'auto' : 'none'}
+          >
+            <YouScreen />
+          </View>
 
-      <View style={styles.stage}>
-        <View
-          style={activeTab === 'home' ? styles.tabPane : styles.tabHidden}
-          pointerEvents={activeTab === 'home' ? 'auto' : 'none'}
-        >
-          <HomeScreen />
-        </View>
-        <View
-          style={activeTab === 'music' ? styles.tabPane : styles.tabHidden}
-          pointerEvents={activeTab === 'music' ? 'auto' : 'none'}
-        >
-          <MusicScreen />
-        </View>
-        <View
-          style={activeTab === 'chat' ? styles.tabPane : styles.tabHidden}
-          pointerEvents={activeTab === 'chat' ? 'auto' : 'none'}
-        >
-          <ChatScreen />
-        </View>
-        <View
-          style={activeTab === 'demo' ? styles.tabPane : styles.tabHidden}
-          pointerEvents={activeTab === 'demo' ? 'auto' : 'none'}
-        >
-          <DemoScreen />
-        </View>
-        <View
-          style={activeTab === 'you' ? styles.tabPane : styles.tabHidden}
-          pointerEvents={activeTab === 'you' ? 'auto' : 'none'}
-        >
-          <YouScreen />
-        </View>
-      </View>
-
-      {activeTab !== 'chat' && activeTab !== 'music' ? <MiniPlayerBar /> : null}
-      <BottomTabBar />
-
-      {/* Full Native Media, Search, Story, Notifications & Account Modals */}
-      <FullPlayerSheet />
-      <WatchSheetModal />
-      <ShortsViewerModal />
-      <StoryViewerModal />
-      <SearchModal />
-      <NotificationsSheet />
-      <ProfileEditorModal />
-      <WebSyncSheet />
-
-      {/* Dedicated In-App Update & Version Modal */}
-      <Modal
-        visible={isUpdateModalOpen}
-        animationType="fade"
-        transparent
-        onRequestClose={() => setUpdateModalOpen(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setUpdateModalOpen(false)}>
-          <Pressable style={styles.updateSheet} onPress={(e) => e.stopPropagation()}>
-            <View style={styles.updateTopRow}>
-              <View style={styles.updateIconBox}>
-                <Ionicons
-                  name={isUpdateAvailable ? 'cloud-download-outline' : 'checkmark-circle-outline'}
-                  size={22}
-                  color={isUpdateAvailable ? Colors.accentBlue : Colors.accentGreen}
-                />
-              </View>
-              <View style={{ flex: 1 }}>
-                <ThemedText variant="sectionTitle">
-                  {isUpdateAvailable && updateInfo
-                    ? `Update v${updateInfo.latestVersion} Ready`
-                    : `Raoprime v${APP_VERSION}`}
-                </ThemedText>
-                <ThemedText variant="caption">
-                  {isUpdateAvailable
-                    ? `Installed v${APP_VERSION} · New build available`
-                    : 'Running latest build · In-app APK updater active'}
+          {toastMessage ? (
+            <View style={styles.toastFloatWrap} pointerEvents="none">
+              <View style={styles.toastBanner}>
+                <Feather name="check" size={13} color={Colors.accentGreen} />
+                <ThemedText variant="caption" style={styles.toastText} numberOfLines={1}>
+                  {toastMessage}
                 </ThemedText>
               </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close update sheet"
-                onPress={() => setUpdateModalOpen(false)}
-                style={{ padding: 4 }}
-              >
-                <Ionicons name="close" size={20} color={Colors.textSecondary} />
-              </Pressable>
             </View>
+          ) : null}
+        </Animated.View>
 
-            {updateInfo?.releaseNotes ? (
-              <ThemedText variant="subhead" style={{ lineHeight: 19 }}>
-                {updateInfo.releaseNotes}
-              </ThemedText>
-            ) : null}
+        {showMiniPlayer ? <MiniPlayerBar /> : null}
+        {showChromeBottom ? <BottomTabBar /> : null}
 
-            {updateDownloadPct !== null ? (
-              <View style={styles.progressBox}>
-                <View style={styles.progressHeader}>
-                  <ThemedText variant="caption" style={{ color: Colors.textPrimary }}>
-                    Downloading update APK...
-                  </ThemedText>
-                  <ThemedText variant="caption" style={{ color: Colors.accentBlue }}>
-                    {Math.round(updateDownloadPct * 100)}%
-                  </ThemedText>
-                </View>
-                <View style={styles.progressTrack}>
-                  <View
-                    style={[
-                      styles.progressFill,
-                      { width: `${Math.round(updateDownloadPct * 100)}%` },
-                    ]}
+        {/* Modals & Overlays */}
+        <FullPlayerSheet />
+        <WatchSheetModal />
+        <ShortsViewerModal />
+        <StoryViewerModal />
+        <SearchModal />
+        <NotificationsSheet />
+        <ProfileEditorModal />
+        <WebSyncSheet />
+
+        {/* Dedicated In-App Update & Version Dialog */}
+        <Modal
+          visible={isUpdateModalOpen}
+          animationType="fade"
+          transparent
+          statusBarTranslucent
+          navigationBarTranslucent
+          onRequestClose={() => setUpdateModalOpen(false)}
+        >
+          <ModalSafeContainer style={styles.modalBackdrop}>
+            <Pressable style={styles.modalBackdropHit} onPress={() => setUpdateModalOpen(false)}>
+              <Pressable style={styles.updateSheet} onPress={(e) => e.stopPropagation()}>
+                <View style={styles.updateTopRow}>
+                  <Feather
+                    name={isUpdateAvailable ? 'download-cloud' : 'check-circle'}
+                    size={20}
+                    color={isUpdateAvailable ? Colors.accentBlue : Colors.accentGreen}
                   />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <ThemedText variant="sectionTitle">
+                      {isUpdateAvailable && updateInfo
+                        ? `Update v${updateInfo.latestVersion} Ready`
+                        : `Raoprime v${APP_VERSION}`}
+                    </ThemedText>
+                    <ThemedText variant="caption">
+                      {isUpdateAvailable
+                        ? `Installed v${APP_VERSION} · New release ready`
+                        : 'Running latest release · Direct APK installer'}
+                    </ThemedText>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Close update sheet"
+                    onPress={() => setUpdateModalOpen(false)}
+                    hitSlop={10}
+                  >
+                    <Feather name="x" size={19} color={Colors.textSecondary} />
+                  </Pressable>
                 </View>
-              </View>
-            ) : null}
 
-            <View style={styles.updateBtnRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Check server for latest version"
-                onPress={() => checkAppUpdate(true)}
-                disabled={isCheckingUpdate || updateDownloadPct !== null}
-                style={({ pressed }) => [styles.updateSecondaryBtn, pressed && { opacity: 0.8 }]}
-              >
-                {isCheckingUpdate ? (
-                  <ActivityIndicator size="small" color={Colors.textPrimary} />
-                ) : (
-                  <ThemedText variant="caption" style={{ color: Colors.textPrimary, fontFamily: Fonts.bodyMedium }}>
-                    Check again
+                {updateInfo?.releaseNotes ? (
+                  <ThemedText variant="subhead" style={{ lineHeight: 19 }}>
+                    {updateInfo.releaseNotes}
                   </ThemedText>
-                )}
-              </Pressable>
+                ) : null}
 
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Download and install latest APK"
-                onPress={installAppUpdate}
-                disabled={updateDownloadPct !== null}
-                style={({ pressed }) => [
-                  styles.updatePrimaryBtn,
-                  updateDownloadPct !== null && { opacity: 0.6 },
-                  pressed && { opacity: 0.88 },
-                ]}
-              >
-                <Ionicons name="download-outline" size={16} color={Colors.textInverse} />
-                <ThemedText variant="cardTitle" style={{ color: Colors.textInverse, fontSize: 13.5 }}>
-                  {isUpdateAvailable ? 'Update App Now' : 'Reinstall APK'}
-                </ThemedText>
+                {updateDownloadPct !== null ? (
+                  <View style={styles.progressBox}>
+                    <View style={styles.progressHeader}>
+                      <ThemedText variant="caption" style={{ color: Colors.textPrimary }}>
+                        Downloading APK
+                      </ThemedText>
+                      <ThemedText variant="caption" style={{ color: Colors.accentBlue }}>
+                        {Math.round(updateDownloadPct * 100)}%
+                      </ThemedText>
+                    </View>
+                    <View style={styles.progressTrack}>
+                      <View
+                        style={[
+                          styles.progressFill,
+                          { width: `${Math.round(updateDownloadPct * 100)}%` },
+                        ]}
+                      />
+                    </View>
+                  </View>
+                ) : null}
+
+                <View style={styles.updateBtnRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Check server for latest version"
+                    onPress={() => checkAppUpdate(true)}
+                    disabled={isCheckingUpdate || updateDownloadPct !== null}
+                    style={({ pressed }) => [styles.updateSecondaryBtn, pressed && { opacity: 0.72 }]}
+                  >
+                    {isCheckingUpdate ? (
+                      <ActivityIndicator size="small" color={Colors.textPrimary} />
+                    ) : (
+                      <ThemedText variant="caption" style={{ color: Colors.textPrimary, fontFamily: Fonts.bodyMedium }}>
+                        Check again
+                      </ThemedText>
+                    )}
+                  </Pressable>
+
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Download and install latest APK"
+                    onPress={installAppUpdate}
+                    disabled={updateDownloadPct !== null}
+                    style={({ pressed }) => [
+                      styles.updatePrimaryBtn,
+                      updateDownloadPct !== null && { opacity: 0.55 },
+                      pressed && { opacity: 0.86 },
+                    ]}
+                  >
+                    <Feather name="download" size={15} color={Colors.textInverse} />
+                    <ThemedText variant="cardTitle" style={{ color: Colors.textInverse, fontSize: 13.5 }}>
+                      {isUpdateAvailable ? 'Update Now' : 'Install APK'}
+                    </ThemedText>
+                  </Pressable>
+                </View>
               </Pressable>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-    </SafeAreaView>
+            </Pressable>
+          </ModalSafeContainer>
+        </Modal>
+      </View>
+    </DeviceInsetsProvider>
   );
 }
 
@@ -329,15 +432,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  toastFloatWrap: {
+    position: 'absolute',
+    bottom: 14,
+    left: Spacing.lg,
+    right: Spacing.lg,
+    zIndex: 40,
+    alignItems: 'center',
+  },
   toastBanner: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 8,
-    backgroundColor: '#122219',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(34, 197, 94, 0.35)',
-    paddingHorizontal: Spacing.lg,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    borderRadius: Radii.pill,
+    paddingHorizontal: 14,
     paddingVertical: 8,
   },
   toastText: {
@@ -345,16 +456,18 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyMedium,
   },
   modalBackdrop: {
+    backgroundColor: 'rgba(0,0,0,0.74)',
+  },
+  modalBackdropHit: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.72)',
     justifyContent: 'center',
     padding: Spacing.lg,
   },
   updateSheet: {
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: Colors.surface,
     borderRadius: Radii.xl,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
+    borderColor: Colors.hairlineStrong,
     padding: Spacing.xl,
     gap: Spacing.md,
   },
@@ -362,14 +475,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-  },
-  updateIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   progressBox: {
     gap: 6,
@@ -379,15 +484,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   progressTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.surfaceHighest,
     overflow: 'hidden',
   },
   progressFill: {
     height: '100%',
     backgroundColor: Colors.accentBlue,
-    borderRadius: 3,
+    borderRadius: 2,
   },
   updateBtnRow: {
     flexDirection: 'row',
@@ -398,16 +503,14 @@ const styles = StyleSheet.create({
   },
   updateSecondaryBtn: {
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surface,
+    paddingVertical: 9,
   },
   updatePrimaryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderRadius: Radii.pill,
     backgroundColor: Colors.accentWhite,
   },
