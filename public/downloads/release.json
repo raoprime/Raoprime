@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "1.4.0",
-  "latestVersionCode": 5,
+  "latestVersion": "1.5.0",
+  "latestVersionCode": 6,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Original Raoprime creator studio redesign with zero clutter: opaque Android safe-area status bar fix, dedicated Soundstage Music 5th tab, clean split Home showcase, untruncated Chat header, wrapped pills with zero edge clipping, and inline non-blocking toast banners."
+  "releaseNotes": "Cleaner single-brand top bar, unified Music player with inline 1-tap stem isolation, reliable Chat sync with cold-start retry & Keepalive (eliminates persistent Connecting/Fetch failed errors), plus crystal-clear Submit & You flows."
 }

@@ -21,6 +21,7 @@ export class RaoprimeSocketClient {
   private intentionallyClosed = false;
   private retryCount = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private keepaliveTimer: ReturnType<typeof setInterval> | null = null;
   private statusListener: (status: WsConnectionStatus) => void;
   private eventListener: (payload: WsInboundEvent) => void;
 
@@ -72,6 +73,10 @@ export class RaoprimeSocketClient {
         this.retryCount = 0;
         this.statusListener('connected');
         this.send('join', { chatId: this.chatId, role: 'Client', sender: 'Client' });
+        if (this.keepaliveTimer) clearInterval(this.keepaliveTimer);
+        this.keepaliveTimer = setInterval(() => {
+          this.send('ping');
+        }, 25000);
       };
 
       socket.onmessage = (event) => {
@@ -137,6 +142,10 @@ export class RaoprimeSocketClient {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
+    }
+    if (this.keepaliveTimer) {
+      clearInterval(this.keepaliveTimer);
+      this.keepaliveTimer = null;
     }
     if (this.ws) {
       const old = this.ws;

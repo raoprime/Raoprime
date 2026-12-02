@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Linking,
   Platform,
@@ -15,9 +14,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as ImagePicker from 'expo-image-picker';
-import { APP_VERSION, ARTIST_ROLES, BrandAssets } from '../constants/catalog';
+import { APP_VERSION, ARTIST_ROLES } from '../constants/catalog';
 import { useApp } from '../context/app-context';
-import { useAudioStudio } from '../context/audio-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
 import { checkServerHealth } from '../services/api';
 import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
@@ -29,14 +27,14 @@ import { ThemedText } from '../components/themed-text';
 import { VerifiedBadge } from '../components/verified-badge';
 
 /**
- * Clean, zero-cutoff Artist Profile & Studio Settings Hub with wrapped pills,
- * equal-width action row, vertical library rows, and safe typing protection.
+ * Plain, human-friendly Account & Preferences screen so every user immediately
+ * understands how to save their profile, check submitted songs, update the APK,
+ * and connect with the Web portal.
  */
 export function YouScreen() {
   const {
     chatId,
     profile,
-    wsStatus,
     serverState,
     switchServerMode,
     switchRoom,
@@ -49,7 +47,6 @@ export function YouScreen() {
     showToast,
   } = useApp();
 
-  const { tracks, selectTrack, setFullPlayerOpen } = useAudioStudio();
   const { submittedDemos, savedTrackIds } = useArtistLibrary(chatId);
 
   const [name, setName] = useState(profile.name ?? '');
@@ -61,7 +58,7 @@ export function YouScreen() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [showMoreIdentity, setShowMoreIdentity] = useState(false);
-  const [showRoomTools, setShowRoomTools] = useState(false);
+  const [showWebSync, setShowWebSync] = useState(false);
   const [roomInput, setRoomInput] = useState('');
   const [customServerInput, setCustomServerInput] = useState(serverState.customUrl);
   const [pingResult, setPingResult] = useState<string | null>(null);
@@ -94,11 +91,6 @@ export function YouScreen() {
     setPhotoUrl(profile.photoUrl ?? null);
   }, [profile]);
 
-  const savedTracks =
-    savedTrackIds.length > 0
-      ? tracks.filter((t) => savedTrackIds.includes(t.slug))
-      : tracks.slice(0, 2);
-
   const handlePickAvatar = async () => {
     triggerSelectionHaptic();
     try {
@@ -123,7 +115,7 @@ export function YouScreen() {
       } else {
         setPhotoUrl(asset.uri);
       }
-      showToast('Photo ready — tap Save Profile');
+      showToast('Photo staged — tap Save My Profile');
     } catch {
       showToast('Could not select photo');
     }
@@ -158,14 +150,18 @@ export function YouScreen() {
     triggerSelectionHaptic();
     const url = `${serverState.resolvedUrl}/chat?chat=${encodeURIComponent(chatId)}`;
     await Clipboard.setStringAsync(url);
-    showToast('Copied studio sync link');
+    showToast('Copied web chat link');
   };
 
   const testEndpoint = async () => {
     triggerSelectionHaptic();
     setPingResult('Checking...');
-    const ok = await checkServerHealth(serverState.resolvedUrl);
-    setPingResult(ok ? 'Online' : 'Offline');
+    try {
+      await checkServerHealth(serverState.resolvedUrl);
+      setPingResult('Online');
+    } catch {
+      setPingResult('Offline');
+    }
   };
 
   const currentServerModeLabel = (mode: ServerMode): string => {
@@ -185,120 +181,50 @@ export function YouScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Clean Uncluttered Profile Header directly on Canvas */}
+        {/* Clean Account Header */}
         <View style={styles.profileTopSection}>
-          <View style={styles.identityRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change profile photo"
-              onPress={handlePickAvatar}
-              style={styles.avatarTap}
-            >
-              <AvatarBadge profile={{ ...profile, photoUrl }} size={68} />
-              <View style={styles.camBadge}>
-                <Ionicons name="camera" size={12} color={Colors.textInverse} />
-              </View>
-            </Pressable>
-
-            <View style={{ flex: 1, gap: 3 }}>
-              <View style={styles.nameRow}>
-                <ThemedText variant="sectionTitle" numberOfLines={1} style={styles.heroName}>
-                  {getDisplayName({ ...profile, name })}
-                </ThemedText>
-                {profile.verified ? <VerifiedBadge size={16} color={Colors.accentBlue} /> : null}
-              </View>
-              <Text style={styles.roleText}>{role || 'Indie Artist'}</Text>
-              <Text style={styles.handleLine} selectable>
-                @{chatId}
-              </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change profile photo"
+            onPress={handlePickAvatar}
+            style={styles.avatarTap}
+          >
+            <AvatarBadge profile={{ ...profile, photoUrl }} size={68} />
+            <View style={styles.camBadge}>
+              <Ionicons name="camera" size={12} color={Colors.textInverse} />
             </View>
-          </View>
+          </Pressable>
 
-          <View style={styles.statsBar}>
-            <Pressable onPress={() => setActiveTab('demo')} style={styles.statCell}>
-              <Text style={styles.statVal}>{submittedDemos.length}</Text>
-              <Text style={styles.statLbl}>Submitted</Text>
-            </Pressable>
-            <View style={styles.statDivider} />
-            <Pressable onPress={() => setActiveTab('music')} style={styles.statCell}>
-              <Text style={styles.statVal}>{savedTrackIds.length}</Text>
-              <Text style={styles.statLbl}>Saved</Text>
-            </Pressable>
-            <View style={styles.statDivider} />
-            <Pressable onPress={() => setActiveTab('chat')} style={styles.statCell}>
-              <Text
-                style={[
-                  styles.statVal,
-                  { color: wsStatus === 'connected' ? Colors.accentGreen : Colors.accentAmber },
-                ]}
-              >
-                {wsStatus === 'connected' ? 'Live' : 'Sync'}
-              </Text>
-              <Text style={styles.statLbl}>Room Status</Text>
-            </Pressable>
-          </View>
-
-          {/* Two Balanced Equal-Width Buttons (zero clipping) */}
-          <View style={styles.actionBtnRow}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Copy Web and Mobile room link"
-              onPress={copyWebChatLink}
-              style={({ pressed }) => [styles.actionBtn, pressed && { opacity: 0.85 }]}
-            >
-              <Ionicons name="link-outline" size={16} color={Colors.textPrimary} />
-              <Text style={styles.actionBtnText} numberOfLines={1}>
-                Copy Room Link
-              </Text>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Check for app updates"
-              onPress={() => {
-                triggerSelectionHaptic();
-                checkAppUpdate(true);
-              }}
-              style={({ pressed }) => [
-                styles.actionBtn,
-                isUpdateAvailable && styles.actionBtnBlue,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              {isCheckingUpdate ? (
-                <ActivityIndicator size="small" color={Colors.accentBlue} />
-              ) : (
-                <Ionicons
-                  name="cloud-download-outline"
-                  size={16}
-                  color={isUpdateAvailable ? Colors.accentBlue : Colors.textPrimary}
-                />
-              )}
-              <Text
-                style={[styles.actionBtnText, isUpdateAvailable && { color: Colors.accentBlue }]}
-                numberOfLines={1}
-              >
-                {isUpdateAvailable && updateInfo
-                  ? `Update v${updateInfo.latestVersion}`
-                  : `App v${APP_VERSION}`}
-              </Text>
-            </Pressable>
+          <View style={{ flex: 1, gap: 3 }}>
+            <View style={styles.nameRow}>
+              <ThemedText variant="sectionTitle" numberOfLines={1} style={styles.heroName}>
+                {getDisplayName({ ...profile, name })}
+              </ThemedText>
+              {profile.verified ? <VerifiedBadge size={16} color={Colors.accentBlue} /> : null}
+            </View>
+            <Text style={styles.roleText}>{role || 'Creator / Artist'}</Text>
+            <Text style={styles.handleLine} selectable>
+              Account ID: @{chatId}
+            </Text>
           </View>
         </View>
 
-        {/* Clean Identity Editor Card */}
+        {/* Step 1: Your Profile Card */}
         <View style={styles.card}>
           <View style={styles.cardHeaderRow}>
-            <Text style={styles.sectionEyebrow}>ARTIST IDENTITY</Text>
+            <Text style={styles.cardTitle}>1. Your Profile</Text>
             <Pressable onPress={() => setShowMoreIdentity((v) => !v)}>
               <Text style={styles.toggleLink}>
-                {showMoreIdentity ? 'Hide details' : 'Edit contact & bio'}
+                {showMoreIdentity ? 'Hide Phone & Bio' : 'Add Phone & Bio'}
               </Text>
             </Pressable>
           </View>
+          <Text style={styles.cardSub}>
+            Apna naam save karein taaki studio team aapko Chat aur Songs mein pehchan sake.
+          </Text>
 
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Stage Name</Text>
+            <Text style={styles.label}>Your Name</Text>
             <TextInput
               value={name}
               onChangeText={(val) => {
@@ -311,45 +237,32 @@ export function YouScreen() {
             />
           </View>
 
-          {/* Clean Wrapped Role Pills (zero right-edge clipping) */}
-          <View style={styles.roleWrap}>
-            {ARTIST_ROLES.map((r) => {
-              const selected = role === r;
-              return (
-                <Pressable
-                  key={r}
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    hasDirtyEditsRef.current = true;
-                    setRole(r);
-                  }}
-                  style={[styles.roleChip, selected ? styles.roleChipActive : styles.roleChipIdle]}
-                >
-                  <Text style={[styles.roleChipText, selected && { color: Colors.textInverse }]}>
-                    {r}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          <View style={styles.fieldGroup}>
+            <Text style={styles.label}>What describes you best?</Text>
+            <View style={styles.roleWrap}>
+              {ARTIST_ROLES.map((r) => {
+                const selected = role === r;
+                return (
+                  <Pressable
+                    key={r}
+                    onPress={() => {
+                      triggerSelectionHaptic();
+                      hasDirtyEditsRef.current = true;
+                      setRole(r);
+                    }}
+                    style={[styles.roleChip, selected ? styles.roleChipActive : styles.roleChipIdle]}
+                  >
+                    <Text style={[styles.roleChipText, selected && { color: Colors.textInverse }]}>
+                      {r}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
 
           {showMoreIdentity ? (
             <View style={styles.moreFieldsWrap}>
-              <View style={styles.fieldGroup}>
-                <Text style={styles.label}>Bio &amp; Sound</Text>
-                <TextInput
-                  value={bio}
-                  onChangeText={(val) => {
-                    hasDirtyEditsRef.current = true;
-                    setBio(val);
-                  }}
-                  placeholder="Genre, instruments, or release goals..."
-                  placeholderTextColor={Colors.textMuted}
-                  multiline
-                  style={[styles.input, { minHeight: 60 }]}
-                />
-              </View>
-
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>WhatsApp / Phone</Text>
                 <TextInput
@@ -380,6 +293,21 @@ export function YouScreen() {
                   style={styles.input}
                 />
               </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.label}>About You / Instruments</Text>
+                <TextInput
+                  value={bio}
+                  onChangeText={(val) => {
+                    hasDirtyEditsRef.current = true;
+                    setBio(val);
+                  }}
+                  placeholder="Genre, instruments, or release goals..."
+                  placeholderTextColor={Colors.textMuted}
+                  multiline
+                  style={[styles.input, { minHeight: 60 }]}
+                />
+              </View>
             </View>
           ) : null}
 
@@ -394,75 +322,112 @@ export function YouScreen() {
             {isSaving ? (
               <ActivityIndicator size="small" color={Colors.textInverse} />
             ) : (
-              <Text style={styles.saveBtnText}>Save Profile</Text>
+              <Text style={styles.saveBtnText}>Save My Profile</Text>
             )}
           </Pressable>
         </View>
 
-        {/* Clean Vertical Saved Tracks List (zero truncated horizontal cards) */}
+        {/* Step 2: My Songs & Activity */}
         <View style={styles.settingsCard}>
-          <View style={styles.shelfHeaderRow}>
-            <Text style={styles.sectionEyebrow}>
-              {savedTrackIds.length > 0 ? 'SAVED STEMS' : 'STUDIO PICKS'}
-            </Text>
-            <Pressable onPress={() => setActiveTab('music')}>
-              <Text style={styles.toggleLink}>See all</Text>
-            </Pressable>
-          </View>
+          <Pressable onPress={() => setActiveTab('demo')} style={styles.settingsRow}>
+            <Ionicons name="cloud-upload-outline" size={20} color={Colors.accentBlue} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingsTitle}>
+                My Submitted Songs ({submittedDemos.length})
+              </Text>
+              <Text style={styles.settingsSub}>Check or send new songs in Submit tab</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+          </Pressable>
 
-          {savedTracks.map((t, idx) => {
-            const trackIdx = tracks.findIndex((item) => item.slug === t.slug);
-            const cover = BrandAssets.covers[t.slug] || BrandAssets.logo;
-            return (
-              <View key={t.slug}>
-                <Pressable
-                  onPress={() => {
-                    if (trackIdx >= 0) {
-                      selectTrack(trackIdx, true);
-                      setFullPlayerOpen(true);
-                    }
-                  }}
-                  style={styles.savedRow}
-                >
-                  <Image source={cover} style={styles.savedThumb} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.settingsTitle} numberOfLines={1}>
-                      {t.title}
-                    </Text>
-                    <Text style={styles.settingsSub} numberOfLines={1}>
-                      {t.genre}
-                    </Text>
-                  </View>
-                  <Ionicons name="play-circle-outline" size={20} color={Colors.textSecondary} />
-                </Pressable>
-                {idx < savedTracks.length - 1 ? <View style={styles.rowDivider} /> : null}
-              </View>
-            );
-          })}
+          <View style={styles.rowDivider} />
+
+          <Pressable onPress={() => setActiveTab('music')} style={styles.settingsRow}>
+            <Ionicons name="musical-notes-outline" size={20} color={Colors.accentGreen} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingsTitle}>Saved Tracks ({savedTrackIds.length})</Text>
+              <Text style={styles.settingsSub}>Listen &amp; mix stems in Music tab</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+          </Pressable>
         </View>
 
-        {/* Clean Grouped Room & Studio Settings */}
+        {/* Step 3: App Updates & Website Sync */}
         <View style={styles.settingsCard}>
-          <Pressable onPress={() => setShowRoomTools((v) => !v)} style={styles.settingsRow}>
-            <Ionicons name="sync-outline" size={19} color={Colors.accentBlue} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Check for app updates"
+            onPress={() => {
+              triggerSelectionHaptic();
+              checkAppUpdate(true);
+            }}
+            style={styles.settingsRow}
+          >
+            <Ionicons
+              name="cloud-download-outline"
+              size={20}
+              color={isUpdateAvailable ? Colors.accentBlue : Colors.textPrimary}
+            />
             <View style={{ flex: 1 }}>
-              <Text style={styles.settingsTitle}>Switch Room / Server</Text>
-              <Text style={styles.settingsSub}>@{chatId}</Text>
+              <Text style={styles.settingsTitle}>
+                {isUpdateAvailable && updateInfo
+                  ? `Update Available (v${updateInfo.latestVersion})`
+                  : `App Updates (v${APP_VERSION})`}
+              </Text>
+              <Text style={styles.settingsSub}>Check &amp; install latest Android APK directly</Text>
+            </View>
+            {isCheckingUpdate ? (
+              <ActivityIndicator size="small" color={Colors.accentBlue} />
+            ) : (
+              <Text style={styles.toggleLink}>Check</Text>
+            )}
+          </Pressable>
+
+          <View style={styles.rowDivider} />
+
+          <Pressable onPress={() => setShowWebSync((v) => !v)} style={styles.settingsRow}>
+            <Ionicons name="desktop-outline" size={20} color={Colors.textSecondary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.settingsTitle}>Use Same Chat on Website</Text>
+              <Text style={styles.settingsSub}>Sync phone chat with laptop or browser</Text>
             </View>
             <Ionicons
-              name={showRoomTools ? 'chevron-up' : 'chevron-down'}
+              name={showWebSync ? 'chevron-up' : 'chevron-down'}
               size={18}
               color={Colors.textMuted}
             />
           </Pressable>
 
-          {showRoomTools ? (
+          {showWebSync ? (
             <View style={styles.roomToolsInner}>
+              <View style={styles.syncActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Copy Web and Mobile room link"
+                  onPress={copyWebChatLink}
+                  style={styles.secondaryPill}
+                >
+                  <Ionicons name="copy-outline" size={14} color={Colors.textPrimary} />
+                  <Text style={styles.secondaryPillText}>Copy Web Link</Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => {
+                    const url = `${serverState.resolvedUrl}/chat?chat=${encodeURIComponent(chatId)}`;
+                    Linking.openURL(url).catch(() => {});
+                  }}
+                  style={styles.secondaryPill}
+                >
+                  <Ionicons name="open-outline" size={14} color={Colors.textPrimary} />
+                  <Text style={styles.secondaryPillText}>Open in Browser</Text>
+                </Pressable>
+              </View>
+
               <View style={styles.roomSwitchRow}>
                 <TextInput
                   value={roomInput}
                   onChangeText={setRoomInput}
-                  placeholder="Paste @client_xxx or Web chat URL..."
+                  placeholder="Paste website @id to switch room..."
                   placeholderTextColor={Colors.textMuted}
                   autoCapitalize="none"
                   style={[styles.input, { flex: 1 }]}
@@ -477,7 +442,7 @@ export function YouScreen() {
                 </Pressable>
               </View>
 
-              <View style={styles.modeGrid}>
+              <View style={styles.serverRow}>
                 {(['production', 'local', 'custom'] as ServerMode[]).map((mode) => {
                   const selected = serverState.mode === mode;
                   return (
@@ -503,6 +468,9 @@ export function YouScreen() {
                     </Pressable>
                   );
                 })}
+                <Pressable onPress={testEndpoint} style={styles.pingBtn}>
+                  <Text style={styles.toggleLink}>{pingResult || 'Test'}</Text>
+                </Pressable>
               </View>
 
               {serverState.mode === 'custom' ? (
@@ -526,28 +494,6 @@ export function YouScreen() {
               ) : null}
             </View>
           ) : null}
-
-          <View style={styles.rowDivider} />
-
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              const url = `${serverState.resolvedUrl}/chat?chat=${encodeURIComponent(chatId)}`;
-              Linking.openURL(url).catch(() => {});
-            }}
-            style={styles.settingsRow}
-          >
-            <Ionicons name="open-outline" size={19} color={Colors.textSecondary} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.settingsTitle}>Open Web Portal</Text>
-              <Text style={styles.settingsSub} numberOfLines={1}>
-                {serverState.resolvedUrl.replace(/^https?:\/\//, '')}
-              </Text>
-            </View>
-            <Pressable onPress={testEndpoint}>
-              <Text style={styles.toggleLink}>{pingResult || 'Ping'}</Text>
-            </Pressable>
-          </Pressable>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -566,9 +512,6 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
   profileTopSection: {
-    gap: Spacing.md,
-  },
-  identityRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
@@ -606,60 +549,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textMuted,
   },
-  statsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: Colors.borderSubtle,
-    paddingVertical: 10,
-  },
-  statCell: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 2,
-  },
-  statVal: {
-    fontFamily: Fonts.displaySemiBold,
-    fontSize: 16,
-    color: Colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  statLbl: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 11,
-    color: Colors.textSecondary,
-  },
-  statDivider: {
-    width: 1,
-    height: 24,
-    backgroundColor: Colors.borderSubtle,
-  },
-  actionBtnRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  actionBtn: {
-    flex: 1,
-    height: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    borderRadius: Radii.pill,
-  },
-  actionBtnBlue: {
-    borderColor: Colors.accentBlue,
-    backgroundColor: Colors.accentBlueMuted,
-  },
-  actionBtnText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 12.5,
-    color: Colors.textPrimary,
-  },
   card: {
     backgroundColor: Colors.surface,
     borderRadius: Radii.lg,
@@ -673,24 +562,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  sectionEyebrow: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 10.5,
-    letterSpacing: 1,
-    color: Colors.textMuted,
+  cardTitle: {
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 16,
+    color: Colors.textPrimary,
+  },
+  cardSub: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    lineHeight: 18,
   },
   toggleLink: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 12,
+    fontSize: 12.5,
     color: Colors.accentBlue,
   },
   fieldGroup: {
     gap: 6,
   },
   label: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
-    color: Colors.textSecondary,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 12.5,
+    color: Colors.textPrimary,
   },
   input: {
     minHeight: 46,
@@ -751,26 +645,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.borderLight,
     overflow: 'hidden',
   },
-  shelfHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
-    paddingBottom: 6,
-  },
-  savedRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
-  },
-  savedThumb: {
-    width: 42,
-    height: 42,
-    borderRadius: 8,
-  },
   settingsRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -798,9 +672,30 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.lg,
     gap: Spacing.sm,
   },
+  syncActions: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  secondaryPill: {
+    flex: 1,
+    height: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: Radii.pill,
+  },
+  secondaryPillText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 12,
+    color: Colors.textPrimary,
+  },
   roomSwitchRow: {
     flexDirection: 'row',
-    gap: Spacing.sm,
+    gap: 8,
   },
   switchBtn: {
     backgroundColor: Colors.accentWhite,
@@ -813,15 +708,20 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.textInverse,
   },
-  modeGrid: {
+  serverRow: {
     flexDirection: 'row',
+    alignItems: 'center',
     gap: 8,
   },
   modeChip: {
     flex: 1,
     alignItems: 'center',
-    paddingVertical: 9,
+    paddingVertical: 8,
     borderRadius: Radii.md,
     borderWidth: 1,
+  },
+  pingBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 6,
   },
 });

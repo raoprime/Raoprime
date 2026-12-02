@@ -77,6 +77,7 @@ export function ChatScreen() {
     isProducerTyping,
     isRoomEnded,
     wsStatus,
+    isServerOnline,
     setActiveTab,
     refreshChat,
     sendText,
@@ -303,9 +304,9 @@ export function ChatScreen() {
     ? 'Session ended'
     : isProducerTyping
       ? 'Typing...'
-      : wsStatus === 'connected'
-        ? 'Active now'
-        : 'Connecting...';
+      : isServerOnline || wsStatus === 'connected'
+        ? 'Online'
+        : 'Waking studio server...';
 
   const dateBreaks = useMemo(() => {
     const map = new Map<string, string>();
@@ -519,7 +520,9 @@ export function ChatScreen() {
                 styles.onlineDotBadge,
                 {
                   backgroundColor:
-                    wsStatus === 'connected' ? Colors.accentGreen : Colors.accentAmber,
+                    isServerOnline || wsStatus === 'connected'
+                      ? Colors.accentGreen
+                      : Colors.accentAmber,
                 },
               ]}
             />
@@ -564,7 +567,7 @@ export function ChatScreen() {
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        {messagesError ? (
+        {messagesError && messages.length === 0 ? (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{messagesError}</Text>
             <Pressable onPress={() => refreshChat()}>

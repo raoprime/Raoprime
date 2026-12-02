@@ -1,23 +1,18 @@
 import React from 'react';
-import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BrandAssets } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, Radii, Spacing } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
-import { getDisplayName } from '../utils/message-helpers';
-import { AvatarBadge } from './avatar-badge';
 
 /**
- * Clean YouTube-grade 54px top header: bold wordmark on the left, spaced action
- * icons and artist avatar on the right, crisp 1px bottom divider.
+ * Clean minimal header showing only Raoprime branding and an Update pill ONLY
+ * when a newer APK release is available (no redundant chat/profile icons).
  */
 export function TopAppBar() {
   const {
     activeTab,
-    profile,
-    chatId,
-    serverState,
     setActiveTab,
     isUpdateAvailable,
     updateInfo,
@@ -44,73 +39,20 @@ export function TopAppBar() {
           <Text style={styles.brandText}>Raoprime</Text>
         </Pressable>
 
-        <View style={styles.actions}>
-          {isUpdateAvailable && updateInfo ? (
-            <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                setUpdateModalOpen(true);
-              }}
-              style={({ pressed }) => [styles.updatePill, pressed && { opacity: 0.85 }]}
-              accessibilityRole="button"
-              accessibilityLabel={`Update available v${updateInfo.latestVersion}`}
-            >
-              <Text style={styles.updatePillText}>v{updateInfo.latestVersion}</Text>
-            </Pressable>
-          ) : null}
-
+        {isUpdateAvailable && updateInfo ? (
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
-              setActiveTab('chat');
+              setUpdateModalOpen(true);
             }}
-            style={({ pressed }) => [
-              styles.iconBtn,
-              pressed && { backgroundColor: Colors.surfacePressed },
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Quick open chat"
-          >
-            <Ionicons name="chatbubble-outline" size={20} color={Colors.textPrimary} />
-          </Pressable>
-
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              if (updateInfo || isUpdateAvailable) {
-                setUpdateModalOpen(true);
-              } else {
-                const url = `${serverState.resolvedUrl}/chat?chat=${encodeURIComponent(chatId)}`;
-                Linking.openURL(url).catch(() => {});
-              }
-            }}
-            style={({ pressed }) => [
-              styles.iconBtn,
-              pressed && { backgroundColor: Colors.surfacePressed },
-            ]}
+            style={({ pressed }) => [styles.updatePill, pressed && { opacity: 0.85 }]}
             accessibilityRole="button"
             accessibilityLabel="In-app updates"
           >
-            <Ionicons
-              name={isUpdateAvailable ? 'cloud-download' : 'cloud-download-outline'}
-              size={20}
-              color={isUpdateAvailable ? Colors.accentBlue : Colors.textPrimary}
-            />
-            {isUpdateAvailable ? <View style={styles.updateDot} /> : null}
+            <Ionicons name="cloud-download-outline" size={14} color={Colors.accentBlue} />
+            <Text style={styles.updatePillText}>Update v{updateInfo.latestVersion}</Text>
           </Pressable>
-
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setActiveTab('you');
-            }}
-            style={({ pressed }) => [styles.avatarBtn, pressed && { opacity: 0.8 }]}
-            accessibilityRole="button"
-            accessibilityLabel={`Open profile for ${getDisplayName(profile)}`}
-          >
-            <AvatarBadge profile={profile} size={28} />
-          </Pressable>
-        </View>
+        ) : null}
       </View>
     </View>
   );
@@ -132,7 +74,7 @@ const styles = StyleSheet.create({
   brandPress: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 10,
   },
   logo: {
     width: 28,
@@ -145,44 +87,20 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     color: Colors.textPrimary,
   },
-  actions: {
+  updatePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-  },
-  updatePill: {
     backgroundColor: Colors.accentBlueMuted,
     borderWidth: 1,
     borderColor: Colors.accentBlue,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
     borderRadius: Radii.pill,
   },
   updatePillText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 11,
+    fontSize: 11.5,
     color: Colors.accentBlue,
-  },
-  iconBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  updateDot: {
-    position: 'absolute',
-    top: 7,
-    right: 7,
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: Colors.accentBlue,
-  },
-  avatarBtn: {
-    marginLeft: 4,
-    padding: 2,
-    borderRadius: 18,
   },
 });

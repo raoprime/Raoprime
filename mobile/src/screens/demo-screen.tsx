@@ -25,7 +25,8 @@ import { ThemedText } from '../components/themed-text';
 type DemoTabMode = 'submit' | 'queue';
 
 /**
- * Clean, zero-clutter Demo Intake Desk & Submission Queue.
+ * Step-by-step, crystal-clear Song Submission screen explaining exactly what to
+ * fill, clearly offering Audio File OR Drive/YouTube Link, plus submission queue.
  */
 export function DemoScreen() {
   const { chatId, profile, serverState, setActiveTab, showToast } = useApp();
@@ -74,15 +75,15 @@ export function DemoScreen() {
 
   const handleSubmit = async () => {
     if (!artistName.trim()) {
-      showToast('Enter your artist or project name');
+      showToast('Step 1: Apna naam ya artist name daalein');
       return;
     }
     if (!trackTitle.trim()) {
-      showToast('Enter the demo track title');
+      showToast('Step 2: Apne gaane ka naam likhein');
       return;
     }
     if (!selectedFile && !trackUrl.trim()) {
-      showToast('Attach an audio file or paste a stream link');
+      showToast('Audio file chuno ya Google Drive / YouTube link daalo');
       return;
     }
 
@@ -118,10 +119,10 @@ export function DemoScreen() {
       setStory('');
       setSelectedFile(null);
       triggerSuccessHaptic();
-      showToast('Demo received by Raoprime A&R');
+      showToast('Gaana studio desk ko mil gaya!');
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Demo submission failed');
+      showToast(err instanceof Error ? err.message : 'Could not send right now — please retry');
     } finally {
       setIsSubmitting(false);
     }
@@ -139,13 +140,13 @@ export function DemoScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Clean Minimal Title Header */}
+        {/* Clear Self-Explanatory Header */}
         <View style={styles.topHeader}>
           <View style={{ flex: 1 }}>
             <ThemedText variant="sectionTitle" style={styles.pageTitle}>
-              Submit Demo
+              Send Your Song
             </ThemedText>
-            <Text style={styles.pageSub}>100% artist ownership · Direct A&amp;R review</Text>
+            <Text style={styles.pageSub}>Apna demo ya recording seedha studio team ko bhejein</Text>
           </View>
 
           <Pressable
@@ -156,19 +157,33 @@ export function DemoScreen() {
             style={styles.queueTogglePill}
           >
             <Text style={styles.queueToggleText}>
-              {mode === 'submit' ? `Queue (${submittedDemos.length})` : 'New Demo'}
+              {mode === 'submit' ? `My Songs (${submittedDemos.length})` : 'Send New'}
             </Text>
           </Pressable>
         </View>
 
+        {/* Simple 3-Step Guide Card */}
+        {mode === 'submit' && !receipt ? (
+          <View style={styles.guideCard}>
+            <Text style={styles.guideTitle}>Kaise bhejein? (3 Aasan Steps)</Text>
+            <Text style={styles.guideStep}>1. Apna naam aur gaane ka title daalein</Text>
+            <Text style={styles.guideStep}>
+              2. Phone se Audio File chuno YA Google Drive/YouTube link paste karo
+            </Text>
+            <Text style={styles.guideStep}>
+              3. Send dabao — studio team Chat mein aapko reply karegi
+            </Text>
+          </View>
+        ) : null}
+
         {receipt ? (
           <View style={styles.receiptCard}>
             <View style={styles.receiptTop}>
-              <Ionicons name="checkmark-circle" size={20} color={Colors.accentGreen} />
+              <Ionicons name="checkmark-circle" size={22} color={Colors.accentGreen} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.receiptTitle}>Queued: {receipt.trackTitle}</Text>
+                <Text style={styles.receiptTitle}>Sent: {receipt.trackTitle}</Text>
                 <Text style={styles.receiptMeta}>
-                  {receipt.artistName} · {receipt.genre}
+                  {receipt.artistName} · Studio team aapko Chat mein reply karegi
                 </Text>
               </View>
             </View>
@@ -179,7 +194,7 @@ export function DemoScreen() {
               }}
               style={styles.receiptActionRow}
             >
-              <Text style={styles.receiptLink}>Message Producer Desk</Text>
+              <Text style={styles.receiptLink}>Open Producer Desk Chat</Text>
               <Ionicons name="chevron-forward" size={14} color={Colors.accentBlue} />
             </Pressable>
           </View>
@@ -189,12 +204,12 @@ export function DemoScreen() {
           <View style={styles.card}>
             {submittedDemos.length === 0 ? (
               <View style={styles.emptyQueue}>
-                <Text style={styles.emptyQueueTitle}>No demos queued yet</Text>
+                <Text style={styles.emptyQueueTitle}>Abhi koi gaana nahi bheja</Text>
                 <Text style={styles.emptyQueueSub}>
-                  Send your first track or audio link to track studio review status here.
+                  Apna pehla song ya raw recording bhejne ke liye neeche button dabaiye.
                 </Text>
                 <Pressable onPress={() => setMode('submit')} style={styles.submitBtn}>
-                  <Text style={styles.submitText}>Submit first demo</Text>
+                  <Text style={styles.submitText}>Send First Song</Text>
                 </Pressable>
               </View>
             ) : (
@@ -221,7 +236,7 @@ export function DemoScreen() {
         ) : (
           <View style={styles.card}>
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Artist / Project Name *</Text>
+              <Text style={styles.fieldLabel}>1. Your Name *</Text>
               <TextInput
                 value={artistName}
                 onChangeText={setArtistName}
@@ -232,7 +247,7 @@ export function DemoScreen() {
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Track Title *</Text>
+              <Text style={styles.fieldLabel}>2. Song Title *</Text>
               <TextInput
                 value={trackTitle}
                 onChangeText={setTrackTitle}
@@ -243,7 +258,7 @@ export function DemoScreen() {
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Genre</Text>
+              <Text style={styles.fieldLabel}>3. Song Style</Text>
               <View style={styles.genreWrap}>
                 {DEMO_GENRES.map((g) => {
                   const selected = genre === g;
@@ -270,8 +285,10 @@ export function DemoScreen() {
               </View>
             </View>
 
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Master Audio File</Text>
+            {/* Crystal Clear Choice: File OR Link */}
+            <View style={styles.uploadOptionBox}>
+              <Text style={styles.uploadBoxTitle}>4. Song File ya Link (Dono mein se koi 1) *</Text>
+
               <Pressable
                 onPress={handlePickAudio}
                 style={({ pressed }) => [styles.fileBtn, pressed && { opacity: 0.85 }]}
@@ -279,14 +296,12 @@ export function DemoScreen() {
                 accessibilityLabel="Select audio file for demo"
               >
                 <Ionicons
-                  name={selectedFile ? 'musical-note' : 'cloud-upload-outline'}
-                  size={19}
+                  name={selectedFile ? 'checkmark-circle' : 'musical-notes-outline'}
+                  size={20}
                   color={selectedFile ? Colors.accentGreen : Colors.accentBlue}
                 />
                 <Text style={styles.fileBtnText} numberOfLines={1}>
-                  {selectedFile
-                    ? selectedFile.name
-                    : 'Choose WAV, MP3 or ZIP Stems'}
+                  {selectedFile ? selectedFile.name : 'Option A: Phone se Audio File Chuno'}
                 </Text>
                 {selectedFile ? (
                   <Pressable
@@ -299,35 +314,29 @@ export function DemoScreen() {
                   </Pressable>
                 ) : null}
               </Pressable>
+
+              <View style={styles.orDividerRow}>
+                <View style={styles.orLine} />
+                <Text style={styles.orText}>YA / OR</Text>
+                <View style={styles.orLine} />
+              </View>
+
+              <View style={styles.fieldGroup}>
+                <Text style={styles.helperSmall}>Option B: Google Drive / YouTube / SoundCloud Link</Text>
+                <TextInput
+                  value={trackUrl}
+                  onChangeText={setTrackUrl}
+                  placeholder="https://drive.google.com/... or https://soundcloud.com/..."
+                  placeholderTextColor={Colors.textMuted}
+                  autoCapitalize="none"
+                  keyboardType="url"
+                  style={styles.input}
+                />
+              </View>
             </View>
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Stream / Drive Link</Text>
-              <TextInput
-                value={trackUrl}
-                onChangeText={setTrackUrl}
-                placeholder="https://drive.google.com/... or https://soundcloud.com/..."
-                placeholderTextColor={Colors.textMuted}
-                autoCapitalize="none"
-                keyboardType="url"
-                style={styles.input}
-              />
-            </View>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>Producer Note</Text>
-              <TextInput
-                value={story}
-                onChangeText={setStory}
-                placeholder="Short note (mood, vocal cleanup, or stem mix request)..."
-                placeholderTextColor={Colors.textMuted}
-                multiline
-                style={[styles.input, styles.textArea]}
-              />
-            </View>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.fieldLabel}>WhatsApp / Email</Text>
+              <Text style={styles.fieldLabel}>5. WhatsApp Number or Email (Optional)</Text>
               <TextInput
                 value={contactInfo}
                 onChangeText={setContactInfo}
@@ -335,6 +344,18 @@ export function DemoScreen() {
                 placeholderTextColor={Colors.textMuted}
                 autoCapitalize="none"
                 style={styles.input}
+              />
+            </View>
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.fieldLabel}>6. Short Message (Optional)</Text>
+              <TextInput
+                value={story}
+                onChangeText={setStory}
+                placeholder="Short note (mood, vocal cleanup, or stem mix request)..."
+                placeholderTextColor={Colors.textMuted}
+                multiline
+                style={[styles.input, styles.textArea]}
               />
             </View>
 
@@ -353,7 +374,7 @@ export function DemoScreen() {
               {isSubmitting ? (
                 <ActivityIndicator size="small" color={Colors.textInverse} />
               ) : (
-                <Text style={styles.submitText}>Submit Demo</Text>
+                <Text style={styles.submitText}>Send Song to Studio</Text>
               )}
             </Pressable>
           </View>
@@ -372,7 +393,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.xxxl,
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   topHeader: {
     flexDirection: 'row',
@@ -381,7 +402,7 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   pageTitle: {
-    fontSize: 24,
+    fontSize: 23,
     lineHeight: 28,
   },
   pageSub: {
@@ -402,6 +423,26 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12.5,
     color: Colors.textPrimary,
+  },
+  guideCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    padding: Spacing.md,
+    gap: 5,
+  },
+  guideTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 13,
+    color: Colors.accentBlue,
+    marginBottom: 2,
+  },
+  guideStep: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+    lineHeight: 18,
   },
   receiptCard: {
     backgroundColor: Colors.accentGreenSoft,
@@ -495,8 +536,13 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   fieldLabel: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 12.5,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 13,
+    color: Colors.textPrimary,
+  },
+  helperSmall: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12,
     color: Colors.textSecondary,
   },
   input: {
@@ -513,7 +559,7 @@ const styles = StyleSheet.create({
     ...WebInputReset,
   },
   textArea: {
-    minHeight: 74,
+    minHeight: 68,
     textAlignVertical: 'top',
   },
   genreWrap: {
@@ -540,6 +586,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: Colors.textPrimary,
   },
+  uploadOptionBox: {
+    backgroundColor: Colors.background,
+    borderRadius: Radii.md,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    padding: Spacing.md,
+    gap: Spacing.sm,
+  },
+  uploadBoxTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 13,
+    color: Colors.textPrimary,
+  },
   fileBtn: {
     height: 48,
     flexDirection: 'row',
@@ -554,8 +613,24 @@ const styles = StyleSheet.create({
   fileBtnText: {
     flex: 1,
     fontFamily: Fonts.bodyMedium,
-    fontSize: 13.5,
+    fontSize: 13,
     color: Colors.textPrimary,
+  },
+  orDividerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginVertical: 2,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: Colors.borderSubtle,
+  },
+  orText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 10.5,
+    color: Colors.textMuted,
   },
   submitBtn: {
     height: 48,

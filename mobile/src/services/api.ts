@@ -58,26 +58,67 @@ async function fetchWithTimeout(
 async function requestJson<T>(
   url: string,
   options: RequestInit = {},
-  timeoutMs = 12000,
+  timeoutMs = 25000,
   externalSignal?: AbortSignal,
 ): Promise<T> {
-  const response = await fetchWithTimeout(url, options, timeoutMs, externalSignal);
-  let data: Record<string, unknown> | null = null;
-  try {
-    data = (await response.json()) as Record<string, unknown>;
-  } catch {
-    data = null;
+  const method = String(options.method || 'GET').toUpperCase();
+  const maxAttempts = method === 'GET' ? 3 : 1;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const mergedHeaders = {
+        Accept: 'application/json',
+        ...(options.headers as Record<string, string> | undefined),
+      };
+      const response = await fetchWithTimeout(
+        url,
+        { ...options, headers: mergedHeaders },
+        timeoutMs,
+        externalSignal,
+      );
+      let data: Record<string, unknown> | null = null;
+      try {
+        data = (await response.json()) as Record<string, unknown>;
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok) {
+        const isTransient = [502, 503, 504].includes(response.status);
+        if (isTransient && attempt < maxAttempts && !externalSignal?.aborted) {
+          await new Promise((r) => setTimeout(r, attempt * 1500));
+          continue;
+        }
+        const errMsg =
+          (typeof data?.error === 'string' && data.error) ||
+          (typeof data?.message === 'string' && data.message) ||
+          `Server temporarily unavailable (${response.status})`;
+        throw new ApiError(errMsg, response.status);
+      }
+
+      return (data ?? {}) as T;
+    } catch (err) {
+      if (externalSignal?.aborted) {
+        throw err instanceof ApiError ? err : new ApiError('Request cancelled', 0, 'ABORTED');
+      }
+      const isRetryable =
+        err instanceof ApiError &&
+        (err.code === 'NETWORK_ERROR' || err.code === 'ABORTED' || [502, 503, 504].includes(err.status));
+      if (isRetryable && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt * 1500));
+        continue;
+      }
+      if (err instanceof ApiError) {
+        if (err.code === 'NETWORK_ERROR' || err.code === 'ABORTED') {
+          throw new ApiError('Studio server is waking up — please retry in a moment.', 0, err.code);
+        }
+        throw err;
+      }
+      throw new ApiError('Studio server is waking up — please retry in a moment.', 0, 'NETWORK_ERROR');
+    }
   }
 
-  if (!response.ok) {
-    const errMsg =
-      (typeof data?.error === 'string' && data.error) ||
-      (typeof data?.message === 'string' && data.message) ||
-      `HTTP error ${response.status}`;
-    throw new ApiError(errMsg, response.status);
-  }
-
-  return (data ?? {}) as T;
+  throw new ApiError('Unable to reach studio server', 0, 'NETWORK_ERROR');
 }
 
 export async function checkServerHealth(
@@ -85,7 +126,7 @@ export async function checkServerHealth(
   signal?: AbortSignal,
 ): Promise<{ status: string; service?: string; uptime?: number }> {
   const url = `${baseUrl.replace(/\/+$/, '')}/api/health`;
-  return requestJson(url, { method: 'GET' }, 6000, signal);
+  return requestJson(url, { method: 'GET' }, 15000, signal);
 }
 
 export async function fetchAppUpdateInfo(
@@ -93,7 +134,7 @@ export async function fetchAppUpdateInfo(
   signal?: AbortSignal,
 ): Promise<AppUpdateInfo> {
   const url = `${baseUrl.replace(/\/+$/, '')}/api/app/version`;
-  return requestJson<AppUpdateInfo>(url, { method: 'GET' }, 8000, signal);
+  return requestJson<AppUpdateInfo>(url, { method: 'GET' }, 18000, signal);
 }
 
 export async function fetchYoutubeFeed(
@@ -101,7 +142,7 @@ export async function fetchYoutubeFeed(
   signal?: AbortSignal,
 ): Promise<YouTubeFeedResponse> {
   const url = `${baseUrl.replace(/\/+$/, '')}/api/youtube/videos`;
-  return requestJson<YouTubeFeedResponse>(url, { method: 'GET' }, 10000, signal);
+  return requestJson<YouTubeFeedResponse>(url, { method: 'GET' }, 22000, signal);
 }
 
 export async function fetchChatMessages(
@@ -111,7 +152,7 @@ export async function fetchChatMessages(
 ): Promise<ChatMessagesResponse> {
   const clean = baseUrl.replace(/\/+$/, '');
   const url = `${clean}/api/chat/messages?chatId=${encodeURIComponent(chatId)}&reader=Client`;
-  return requestJson<ChatMessagesResponse>(url, { method: 'GET' }, 12000, signal);
+  return requestJson<ChatMessagesResponse>(url, { method: 'GET' }, 25000, signal);
 }
 
 export async function fetchVerificationProfile(
@@ -121,7 +162,7 @@ export async function fetchVerificationProfile(
 ): Promise<UserProfile> {
   const clean = baseUrl.replace(/\/+$/, '');
   const url = `${clean}/api/chat/verification?chatId=${encodeURIComponent(chatId)}`;
-  return requestJson<UserProfile>(url, { method: 'GET' }, 10000, signal);
+  return requestJson<UserProfile>(url, { method: 'GET' }, 20000, signal);
 }
 
 export async function sendChatMessage(

@@ -73,6 +73,7 @@ interface AppContextValue {
   isProducerTyping: boolean;
   isRoomEnded: boolean;
   wsStatus: WsConnectionStatus;
+  isServerOnline: boolean;
   refreshChat: () => Promise<void>;
   sendText: (text: string, replyTo?: ReplyQuote) => Promise<{ ok: boolean; error?: string }>;
   sendAttachment: (
@@ -129,6 +130,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isProducerTyping, setIsProducerTyping] = useState(false);
   const [isRoomEnded, setIsRoomEnded] = useState(false);
   const [wsStatus, setWsStatus] = useState<WsConnectionStatus>('connecting');
+  const [isServerOnline, setIsServerOnline] = useState(false);
 
   const [youtubeFeed, setYoutubeFeed] = useState<YouTubeFeedResponse | null>(null);
   const [youtubeLoading, setYoutubeLoading] = useState(true);
@@ -177,6 +179,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setMessagesError(null);
       try {
         const res = await fetchChatMessages(baseUrl, roomId, signal);
+        setIsServerOnline(true);
+        setMessagesError(null);
         setMessages((prev) => {
           const merged = mergeChatMessages(prev, res.messages || []);
           AppStorage.saveCachedMessages(roomId, merged);
@@ -205,8 +209,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           });
         }
       } catch (err) {
-        if (err instanceof Error && (err as { code?: string }).code === 'ABORTED') return;
-        setMessagesError(err instanceof Error ? err.message : 'Unable to reach studio server');
+        if (signal?.aborted) return;
+        if (err instanceof Error && (err as { code?: string }).code === 'ABORTED' && signal?.aborted) {
+          return;
+        }
+        setMessagesError(
+          err instanceof Error ? err.message : 'Waking up studio server — tap retry',
+        );
       } finally {
         setMessagesLoading(false);
       }
@@ -394,7 +403,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const hbTimer = setInterval(() => {
       sendChatHeartbeat(serverState.resolvedUrl, chatId);
-    }, 10000);
+      // Fallback REST sync when WebSocket proxy is waking or throttled on mobile carrier
+      if (!wsClientRef.current?.send('ping')) {
+        loadRoomData(serverUrlRef.current, chatIdRef.current);
+      }
+    }, 6500);
 
     const appStateSub = AppState.addEventListener('change', (state: AppStateStatus) => {
       if (state === 'active') {
@@ -518,6 +531,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           AppStorage.saveCachedMessages(chatId, next);
           return next;
         });
+        setIsServerOnline(true);
+        setMessagesError(null);
         return { ok: true };
       } catch (err) {
         setMessages((prev) =>
@@ -687,6 +702,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const isUpdateAvailable = Boolean(
     updateInfo && updateInfo.latestVersionCode > APP_VERSION_CODE,
   );
+  const effectiveServerOnline = isServerOnline || wsStatus === 'connected';
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -705,6 +721,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isProducerTyping,
       isRoomEnded,
       wsStatus,
+      isServerOnline: effectiveServerOnline,
       refreshChat,
       sendText,
       sendAttachment,
@@ -742,6 +759,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isProducerTyping,
       isRoomEnded,
       wsStatus,
+      isServerOnline,
       refreshChat,
       sendText,
       sendAttachment,

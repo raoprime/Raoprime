@@ -11,8 +11,8 @@ import { formatDurationSeconds } from '../utils/message-helpers';
 import { ThemedText } from '../components/themed-text';
 
 /**
- * Dedicated Soundstage & 4-Stem Audition screen keeping Home completely
- * focused while giving listeners a spacious studio track library.
+ * Clean, unified Music Soundstage screen: active preview player card with
+ * inline 1-tap stem isolator pills, followed directly by studio master tracks.
  */
 export function MusicScreen() {
   const { chatId, showToast } = useApp();
@@ -21,14 +21,21 @@ export function MusicScreen() {
     currentTrack,
     currentTrackIndex,
     isPlaying,
+    currentTimeSec,
+    durationSec,
+    soloStem,
     selectTrack,
     togglePlayPause,
+    playNextTrack,
+    playPrevTrack,
     setFullPlayerOpen,
     toggleStemSolo,
+    resetMixer,
   } = useAudioStudio();
 
   const { savedTrackIds, toggleSavedTrack } = useArtistLibrary(chatId);
   const heroCover = BrandAssets.covers[currentTrack.slug] || BrandAssets.logo;
+  const pct = durationSec > 0 ? Math.min(100, Math.max(0, (currentTimeSec / durationSec) * 100)) : 0;
 
   return (
     <ScrollView
@@ -38,56 +45,126 @@ export function MusicScreen() {
     >
       <View style={styles.headerBlock}>
         <ThemedText variant="sectionTitle" style={styles.pageTitle}>
-          Soundstage
+          Music &amp; Stems
         </ThemedText>
         <Text style={styles.pageSub}>
-          Audition official studio masters and isolate individual instrument stems.
+          Play studio previews and isolate individual instruments with 1 tap.
         </Text>
       </View>
 
-      {/* Active Studio Spotlight Card */}
-      <View style={styles.spotlightCard}>
-        <Image source={heroCover} style={styles.spotlightCover} />
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={styles.spotlightEyebrow}>ACTIVE SESSION</Text>
-          <Text style={styles.spotlightTitle} numberOfLines={1}>
-            {currentTrack.title}
-          </Text>
-          <Text style={styles.spotlightMeta} numberOfLines={1}>
-            {currentTrack.genre} · {formatDurationSeconds(currentTrack.durationSec)}
-          </Text>
-        </View>
-        <View style={styles.spotlightActions}>
-          <Pressable
-            onPress={togglePlayPause}
-            style={({ pressed }) => [styles.playCircleBtn, pressed && { opacity: 0.85 }]}
-            accessibilityRole="button"
-            accessibilityLabel={isPlaying ? 'Pause active master' : 'Play active master'}
-          >
-            <Ionicons
-              name={isPlaying ? 'pause' : 'play'}
-              size={18}
-              color={Colors.textInverse}
-              style={!isPlaying ? { marginLeft: 2 } : undefined}
-            />
-          </Pressable>
+      {/* Unified Active Player & Inline Stem Isolator */}
+      <View style={styles.playerCard}>
+        <View style={styles.playerTop}>
+          <Image source={heroCover} style={styles.playerCover} />
+          <View style={{ flex: 1, gap: 3 }}>
+            <Text style={styles.playerGenre} numberOfLines={1}>
+              {currentTrack.genre}
+            </Text>
+            <Text style={styles.playerTitle} numberOfLines={1}>
+              {currentTrack.title}
+            </Text>
+            <Text style={styles.playerArtist} numberOfLines={1}>
+              {currentTrack.artist}
+            </Text>
+          </View>
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
               setFullPlayerOpen(true);
             }}
-            style={({ pressed }) => [styles.mixerIconBtn, pressed && { opacity: 0.8 }]}
+            style={styles.mixConsoleBtn}
             accessibilityRole="button"
-            accessibilityLabel="Open stem console"
+            accessibilityLabel="Open full stem mixer"
           >
-            <Ionicons name="options-outline" size={18} color={Colors.textPrimary} />
+            <Ionicons name="options-outline" size={16} color={Colors.textPrimary} />
+            <Text style={styles.mixConsoleText}>Mixer</Text>
           </Pressable>
+        </View>
+
+        <View style={styles.progressSection}>
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${pct}%` }]} />
+          </View>
+          <View style={styles.timeRow}>
+            <Text style={styles.timeText}>{formatDurationSeconds(currentTimeSec)}</Text>
+            <Text style={styles.timeText}>{formatDurationSeconds(durationSec)}</Text>
+          </View>
+        </View>
+
+        <View style={styles.transportRow}>
+          <Pressable
+            onPress={playPrevTrack}
+            style={styles.secBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Previous track"
+          >
+            <Ionicons name="play-skip-back" size={19} color={Colors.textPrimary} />
+          </Pressable>
+
+          <Pressable
+            onPress={togglePlayPause}
+            style={styles.playBtn}
+            accessibilityRole="button"
+            accessibilityLabel={isPlaying ? 'Pause playback' : 'Play preview'}
+          >
+            <Ionicons
+              name={isPlaying ? 'pause' : 'play'}
+              size={20}
+              color={Colors.textInverse}
+              style={!isPlaying ? { marginLeft: 2 } : undefined}
+            />
+          </Pressable>
+
+          <Pressable
+            onPress={playNextTrack}
+            style={styles.secBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Next track"
+          >
+            <Ionicons name="play-skip-forward" size={19} color={Colors.textPrimary} />
+          </Pressable>
+        </View>
+
+        {/* Inline 1-Tap Stem Isolator Pills */}
+        <View style={styles.stemSection}>
+          <Text style={styles.stemLabel}>HEAR BY INSTRUMENT (TAP TO SOLO)</Text>
+          <View style={styles.stemWrap}>
+            <Pressable
+              onPress={() => {
+                triggerSelectionHaptic();
+                resetMixer();
+              }}
+              style={[styles.stemChip, soloStem === null && styles.stemChipActive]}
+            >
+              <Text style={[styles.stemChipText, soloStem === null && { color: Colors.textInverse }]}>
+                Full Mix
+              </Text>
+            </Pressable>
+
+            {STEMS_META.map((stem) => {
+              const active = soloStem === stem.key;
+              return (
+                <Pressable
+                  key={stem.key}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    toggleStemSolo(stem.key);
+                  }}
+                  style={[styles.stemChip, active && styles.stemChipActive]}
+                >
+                  <Text style={[styles.stemChipText, active && { color: Colors.textInverse }]}>
+                    {stem.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
       </View>
 
-      {/* Clean Studio Catalog Track Rows */}
-      <View style={styles.sectionBlock}>
-        <Text style={styles.sectionLabel}>CATALOG RELEASES</Text>
+      {/* Clean Track Queue */}
+      <View style={styles.listSection}>
+        <Text style={styles.sectionLabel}>ALL TRACKS ({tracks.length})</Text>
         <View style={styles.listCard}>
           {tracks.map((track, idx) => {
             const active = idx === currentTrackIndex;
@@ -141,31 +218,6 @@ export function MusicScreen() {
           })}
         </View>
       </View>
-
-      {/* Instant 4-Stem Solo Launchpad */}
-      <View style={styles.sectionBlock}>
-        <Text style={styles.sectionLabel}>ISOLATE STEMS LIVE</Text>
-        <View style={styles.stemGrid}>
-          {STEMS_META.map((stem) => (
-            <Pressable
-              key={stem.key}
-              onPress={() => {
-                triggerSelectionHaptic();
-                toggleStemSolo(stem.key);
-                setFullPlayerOpen(true);
-              }}
-              style={({ pressed }) => [styles.stemTile, pressed && { opacity: 0.85 }]}
-            >
-              <Ionicons name="radio-outline" size={18} color={Colors.accentBlue} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.stemTileTitle}>{stem.label}</Text>
-                <Text style={styles.stemTileSub}>Tap to solo in Mix Lab</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
-            </Pressable>
-          ))}
-        </View>
-      </View>
     </ScrollView>
   );
 }
@@ -179,7 +231,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.xxxl,
-    gap: Spacing.xl,
+    gap: Spacing.lg,
   },
   headerBlock: {
     gap: 4,
@@ -190,55 +242,91 @@ const styles = StyleSheet.create({
   },
   pageSub: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 13.5,
+    fontSize: 13,
     color: Colors.textSecondary,
     lineHeight: 19,
   },
-  spotlightCard: {
+  playerCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.lg,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  playerTop: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    borderRadius: Radii.lg,
-    padding: Spacing.md,
   },
-  spotlightCover: {
-    width: 62,
-    height: 62,
+  playerCover: {
+    width: 64,
+    height: 64,
     borderRadius: Radii.md,
   },
-  spotlightEyebrow: {
+  playerGenre: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 10,
-    letterSpacing: 1,
+    fontSize: 10.5,
+    letterSpacing: 0.6,
     color: Colors.accentBlue,
+    textTransform: 'uppercase',
   },
-  spotlightTitle: {
+  playerTitle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 16,
+    fontSize: 17,
     color: Colors.textPrimary,
   },
-  spotlightMeta: {
+  playerArtist: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12,
+    fontSize: 12.5,
     color: Colors.textSecondary,
   },
-  spotlightActions: {
+  mixConsoleBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: Radii.pill,
   },
-  playCircleBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  mixConsoleText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 12,
+    color: Colors.textPrimary,
+  },
+  progressSection: {
+    gap: 5,
+  },
+  progressTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: Colors.surfaceHighest,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
     backgroundColor: Colors.accentWhite,
+  },
+  timeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  timeText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 11,
+    color: Colors.textMuted,
+    fontVariant: ['tabular-nums'],
+  },
+  transportRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 24,
   },
-  mixerIconBtn: {
+  secBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
@@ -248,7 +336,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sectionBlock: {
+  playBtn: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: Colors.accentWhite,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stemSection: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.borderSubtle,
+    paddingTop: Spacing.md,
+    gap: 8,
+  },
+  stemLabel: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 10.5,
+    letterSpacing: 0.9,
+    color: Colors.textMuted,
+  },
+  stemWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
+  },
+  stemChip: {
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    borderRadius: Radii.pill,
+  },
+  stemChipActive: {
+    backgroundColor: Colors.accentWhite,
+    borderColor: Colors.accentWhite,
+  },
+  stemChipText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 12,
+    color: Colors.textPrimary,
+  },
+  listSection: {
     gap: Spacing.sm,
   },
   sectionLabel: {
@@ -275,8 +405,8 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surfaceElevated,
   },
   trackThumb: {
-    width: 48,
-    height: 48,
+    width: 46,
+    height: 46,
     borderRadius: 8,
   },
   trackTitle: {
@@ -305,29 +435,5 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: Colors.borderSubtle,
     marginHorizontal: Spacing.md,
-  },
-  stemGrid: {
-    gap: Spacing.sm,
-  },
-  stemTile: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    borderRadius: Radii.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 13,
-  },
-  stemTileTitle: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
-    color: Colors.textPrimary,
-  },
-  stemTileSub: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 11.5,
-    color: Colors.textSecondary,
   },
 });
