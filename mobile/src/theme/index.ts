@@ -1,18 +1,18 @@
-import type { TextStyle } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 
 /**
- * Single Obsidian Design System for Raoprime Mobile (YouTube-inspired 2025/2026 craft).
+ * Single Obsidian Design System for Raoprime Mobile (2026 flagship dark craft).
  * Every visual token originates here so screens share exact elevation, rhythm, and contrast.
  */
 export const Colors = {
-  background: '#0F0F0F',
-  surface: '#161618',
-  surfaceElevated: '#1E1F22',
-  surfaceHighest: '#27272A',
-  surfaceInteractive: '#272727',
+  background: '#0F0F11',
+  surface: '#17171A',
+  surfaceElevated: '#1F2024',
+  surfaceHighest: '#28292E',
+  surfaceInteractive: '#27272A',
   surfacePressed: 'rgba(255, 255, 255, 0.08)',
-  surfaceGlass: 'rgba(15, 15, 15, 0.92)',
-  tabBarBg: 'rgba(15, 15, 15, 0.96)',
+  surfaceGlass: 'rgba(15, 15, 17, 0.94)',
+  tabBarBg: 'rgba(15, 15, 17, 0.96)',
 
   textPrimary: '#F1F1F1',
   textSecondary: '#AAAAAA',
@@ -125,6 +125,15 @@ export const Typography = {
     color: Colors.textPrimary,
   },
 } as const satisfies Record<string, TextStyle>;
+
+export const WebInputReset: TextStyle = Platform.select({
+  web: {
+    outlineStyle: 'none',
+    outlineWidth: 0,
+    boxShadow: 'none',
+  } as unknown as TextStyle,
+  default: {},
+});
 
 export const DefaultServerConfig = {
   productionUrl: 'https://raoprime.onrender.com',

@@ -14,7 +14,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { DEMO_GENRES } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { type PickedUploadFile, submitStudioDemo } from '../services/api';
-import { Colors, Fonts, Radii, Spacing } from '../theme';
+import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
 import { triggerImpactHaptic, triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
 import { ThemedText } from '../components/themed-text';
 
@@ -115,10 +115,9 @@ export function DemoScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.headerBlock}>
-          <ThemedText variant="sectionTitle">Submit a demo for studio review.</ThemedText>
+          <ThemedText variant="sectionTitle">Submit Demo</ThemedText>
           <ThemedText variant="subhead">
-            Voice memos, raw acoustic takes, or stems — producers reply within 48 hours. 100%
-            copyright stays with you.
+            48h producer review · 100% copyright stays with you.
           </ThemedText>
         </View>
 
@@ -140,7 +139,8 @@ export function DemoScreen() {
           </View>
         ) : null}
 
-        <View style={styles.formSection}>
+        {/* Track Identity Card */}
+        <View style={styles.cardGroup}>
           <View style={styles.fieldGroup}>
             <ThemedText variant="caption" style={styles.label}>
               Artist or stage name
@@ -187,7 +187,11 @@ export function DemoScreen() {
             <ThemedText variant="caption" style={styles.label}>
               Genre
             </ThemedText>
-            <View style={styles.genreWrap}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.genreRow}
+            >
               {DEMO_GENRES.map((item) => {
                 const selected = genre === item;
                 return (
@@ -216,92 +220,84 @@ export function DemoScreen() {
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
           </View>
+        </View>
 
-          <View style={styles.fieldGroup}>
-            <ThemedText variant="caption" style={styles.label}>
-              Audio file (.mp3, .wav, .flac, .m4a, .zip · up to 50 MB)
-            </ThemedText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Select audio file for demo"
-              onPress={handlePickAudio}
-              style={({ pressed }) => [styles.fileDropBox, pressed && { opacity: 0.85 }]}
-            >
-              <Ionicons
-                name={attachedFile ? 'musical-note' : 'cloud-upload-outline'}
-                size={22}
-                color={Colors.accentBlue}
-              />
-              <ThemedText variant="subhead" style={{ color: Colors.textPrimary, textAlign: 'center' }}>
-                {attachedFile ? attachedFile.name : 'Choose audio file from device'}
-              </ThemedText>
-              {attachedFile ? (
-                <Pressable onPress={() => setAttachedFile(null)}>
-                  <ThemedText variant="caption" style={{ color: Colors.accentRed }}>
-                    Remove file
-                  </ThemedText>
-                </Pressable>
-              ) : null}
-            </Pressable>
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <ThemedText variant="caption" style={styles.label}>
-              Or private Drive / SoundCloud link
-            </ThemedText>
-            <TextInput
-              value={trackUrl}
-              onChangeText={setTrackUrl}
-              placeholder="https://drive.google.com/... or https://soundcloud.com/..."
-              placeholderTextColor={Colors.textMuted}
-              autoCapitalize="none"
-              keyboardType="url"
-              style={styles.input}
-              maxLength={500}
-            />
-          </View>
-
-          <View style={styles.fieldGroup}>
-            <ThemedText variant="caption" style={styles.label}>
-              Notes for the studio
-            </ThemedText>
-            <TextInput
-              value={story}
-              onChangeText={setStory}
-              placeholder="Lyrics focus, mood, or mixing support needed..."
-              placeholderTextColor={Colors.textMuted}
-              style={[styles.input, styles.textArea]}
-              multiline
-              maxLength={2000}
-            />
-          </View>
+        {/* Compact Audio File OR Private Link Card */}
+        <View style={styles.cardGroup}>
+          <ThemedText variant="caption" style={styles.label}>
+            Audio file or Drive / SoundCloud link
+          </ThemedText>
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Send demo to studio"
-            accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
-            disabled={isSubmitting}
-            onPress={handleSubmit}
-            style={({ pressed }) => [
-              styles.submitBtn,
-              isSubmitting && { opacity: 0.55 },
-              pressed && { opacity: 0.85 },
-            ]}
+            accessibilityLabel="Select audio file for demo"
+            onPress={handlePickAudio}
+            style={({ pressed }) => [styles.filePickRow, pressed && { opacity: 0.85 }]}
           >
-            {isSubmitting ? (
-              <ActivityIndicator color={Colors.textInverse} />
+            <Ionicons
+              name={attachedFile ? 'musical-note' : 'cloud-upload-outline'}
+              size={18}
+              color={Colors.accentBlue}
+            />
+            <ThemedText variant="subhead" numberOfLines={1} style={{ flex: 1, color: Colors.textPrimary }}>
+              {attachedFile ? attachedFile.name : 'Choose audio file (.mp3, .wav, .zip)'}
+            </ThemedText>
+            {attachedFile ? (
+              <Pressable onPress={() => setAttachedFile(null)} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color={Colors.accentRed} />
+              </Pressable>
             ) : (
-              <>
-                <Ionicons name="paper-plane" size={16} color={Colors.textInverse} />
-                <ThemedText variant="cardTitle" style={{ color: Colors.textInverse }}>
-                  Send demo to Studio
-                </ThemedText>
-              </>
+              <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} />
             )}
           </Pressable>
+
+          <TextInput
+            value={trackUrl}
+            onChangeText={setTrackUrl}
+            placeholder="https://drive.google.com/... or https://soundcloud.com/..."
+            placeholderTextColor={Colors.textMuted}
+            autoCapitalize="none"
+            keyboardType="url"
+            style={styles.input}
+            maxLength={500}
+          />
+
+          <TextInput
+            value={story}
+            onChangeText={setStory}
+            placeholder="Short note (mood, vocal cleanup, or stem mix request)..."
+            placeholderTextColor={Colors.textMuted}
+            style={[styles.input, styles.textArea]}
+            multiline
+            maxLength={2000}
+          />
         </View>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Send demo to studio"
+          accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
+          disabled={isSubmitting}
+          onPress={handleSubmit}
+          style={({ pressed }) => [
+            styles.submitBtn,
+            isSubmitting && { opacity: 0.55 },
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          {isSubmitting ? (
+            <ActivityIndicator color={Colors.textInverse} />
+          ) : (
+            <>
+              <Ionicons name="paper-plane" size={16} color={Colors.textInverse} />
+              <ThemedText variant="cardTitle" style={{ color: Colors.textInverse }}>
+                Send demo to Studio
+              </ThemedText>
+            </>
+          )}
+        </Pressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -314,12 +310,12 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    paddingBottom: 120,
-    gap: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: 156,
+    gap: Spacing.md,
   },
   headerBlock: {
-    gap: Spacing.xs,
+    gap: 2,
   },
   receiptBanner: {
     flexDirection: 'row',
@@ -337,56 +333,63 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     borderRadius: Radii.md,
   },
-  formSection: {
-    gap: Spacing.lg,
+  cardGroup: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.xl,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.borderSubtle,
+    padding: Spacing.lg,
+    gap: Spacing.md,
   },
   fieldGroup: {
-    gap: 6,
+    gap: 5,
   },
   label: {
     color: Colors.textSecondary,
   },
   input: {
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.surfaceElevated,
     borderRadius: Radii.md,
     borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.borderSubtle,
     paddingHorizontal: Spacing.md,
-    paddingVertical: 11,
+    paddingVertical: 10,
     color: Colors.textPrimary,
     fontFamily: Fonts.bodyRegular,
     fontSize: 14,
+    ...WebInputReset,
   },
   textArea: {
-    minHeight: 84,
+    minHeight: 62,
     textAlignVertical: 'top',
   },
-  genreWrap: {
+  genreRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
+    gap: 6,
   },
   genreChip: {
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: 12,
     paddingVertical: 7,
-    borderRadius: Radii.sm,
+    borderRadius: Radii.pill,
   },
   genreChipActive: {
     backgroundColor: Colors.accentWhite,
   },
   genreChipIdle: {
-    backgroundColor: Colors.surface,
+    backgroundColor: Colors.surfaceElevated,
   },
-  fileDropBox: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderCurve: 'continuous',
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: Colors.borderLight,
-    paddingVertical: Spacing.xl,
-    paddingHorizontal: Spacing.lg,
+  filePickRow: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
+    backgroundColor: Colors.surfaceElevated,
+    borderRadius: Radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.borderLight,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 11,
   },
   submitBtn: {
     flexDirection: 'row',

@@ -42,8 +42,9 @@ export function FullPlayerSheet() {
   } = useAudioStudio();
 
   const [scrubberWidth, setScrubberWidth] = useState(1);
+  const [stemTrackWidth, setStemTrackWidth] = useState(1);
   const { width: winWidth } = useWindowDimensions();
-  const coverSize = Math.min(230, Math.max(170, Math.round(winWidth - 110)));
+  const coverSize = Math.min(188, Math.max(148, Math.round(winWidth - 160)));
 
   const coverSource = BrandAssets.covers[currentTrack.slug] ?? BrandAssets.studioHero;
   const progress = durationSec > 0 ? Math.min(1, Math.max(0, currentTimeSec / durationSec)) : 0;
@@ -186,15 +187,10 @@ export function FullPlayerSheet() {
             </Pressable>
           </View>
 
-          {/* Mix Lab — 4-Stem Console */}
+          {/* Mix Lab — Sleek 4-Stem Console (No cluttered box rows) */}
           <View style={styles.mixerContainer}>
             <View style={styles.mixerHeader}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <ThemedText variant="cardTitle">Mix Lab · 4-Stem Console</ThemedText>
-                <ThemedText variant="caption">
-                  Tap level steps to balance, Mute, or Solo real WAV stems.
-                </ThemedText>
-              </View>
+              <ThemedText variant="cardTitle">Mix Lab · 4-Stem Console</ThemedText>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Reset mix channels"
@@ -212,6 +208,7 @@ export function FullPlayerSheet() {
                 const volPct = Math.round(stemVolumes[stem.key] * 100);
                 const isMuted = stemMuted[stem.key];
                 const isSolo = soloStem === stem.key;
+                const fillWidthPct = isMuted ? 0 : volPct;
                 return (
                   <View key={stem.key} style={styles.stemRow}>
                     <View style={styles.stemTop}>
@@ -224,27 +221,28 @@ export function FullPlayerSheet() {
                     </View>
 
                     <View style={styles.stemControlLine}>
-                      <View style={styles.stepMeterWrap}>
-                        {[0.25, 0.5, 0.75, 1.0].map((level) => {
-                          const active = !isMuted && stemVolumes[stem.key] >= level - 0.05;
-                          return (
-                            <Pressable
-                              key={level}
-                              accessibilityRole="button"
-                              accessibilityLabel={`${stem.label} ${Math.round(level * 100)} percent`}
-                              onPress={() => setStemVolume(stem.key, level)}
-                              style={[
-                                styles.stepBar,
-                                {
-                                  backgroundColor: active
-                                    ? Colors.accentWhite
-                                    : 'rgba(255,255,255,0.16)',
-                                },
-                              ]}
-                            />
-                          );
-                        })}
-                      </View>
+                      <Pressable
+                        accessibilityRole="adjustable"
+                        accessibilityLabel={`${stem.label} channel level`}
+                        onLayout={(e) => setStemTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
+                        onPress={(e) => {
+                          const ratio = Math.min(1, Math.max(0.05, e.nativeEvent.locationX / stemTrackWidth));
+                          setStemVolume(stem.key, Math.round(ratio * 20) / 20);
+                        }}
+                        style={styles.stemSliderHit}
+                      >
+                        <View style={styles.stemTrackRail}>
+                          <View
+                            style={[
+                              styles.stemTrackFill,
+                              {
+                                width: `${fillWidthPct}%`,
+                                backgroundColor: isSolo ? Colors.accentBlue : Colors.accentWhite,
+                              },
+                            ]}
+                          />
+                        </View>
+                      </Pressable>
 
                       <Pressable
                         accessibilityRole="button"
@@ -257,7 +255,7 @@ export function FullPlayerSheet() {
                       >
                         <ThemedText
                           variant="caption"
-                          style={{ color: Colors.textPrimary, fontSize: 11 }}
+                          style={{ color: Colors.textPrimary, fontSize: 10.5 }}
                         >
                           {isMuted ? 'Muted' : 'Mute'}
                         </ThemedText>
@@ -276,7 +274,7 @@ export function FullPlayerSheet() {
                           variant="caption"
                           style={{
                             color: isSolo ? Colors.textInverse : Colors.textPrimary,
-                            fontSize: 11,
+                            fontSize: 10.5,
                             fontFamily: Fonts.bodySemiBold,
                           }}
                         >
@@ -348,12 +346,12 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing.xxxl,
-    gap: Spacing.xl,
+    paddingBottom: Spacing.xxl,
+    gap: Spacing.lg,
   },
   coverWrap: {
     alignItems: 'center',
-    marginTop: Spacing.sm,
+    marginTop: 2,
   },
   coverArt: {
     width: '100%',
@@ -424,11 +422,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   mixerContainer: {
-    backgroundColor: 'rgba(15, 15, 15, 0.72)',
+    backgroundColor: 'rgba(15, 15, 17, 0.76)',
     borderRadius: Radii.xl,
     borderCurve: 'continuous',
-    padding: Spacing.lg,
-    gap: Spacing.lg,
+    padding: Spacing.md,
+    gap: Spacing.sm,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: Colors.borderLight,
   },
@@ -437,10 +435,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.md,
+    paddingBottom: 4,
   },
   resetBtn: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: Radii.pill,
     backgroundColor: Colors.surfaceInteractive,
   },
@@ -448,11 +447,11 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
   },
   stemList: {
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
   stemRow: {
-    gap: Spacing.xs,
-    paddingTop: Spacing.sm,
+    gap: 2,
+    paddingTop: Spacing.xs,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: Colors.borderSubtle,
   },
@@ -464,30 +463,35 @@ const styles = StyleSheet.create({
   stemLabel: {
     color: Colors.textPrimary,
     fontFamily: Fonts.bodyMedium,
+    fontSize: 12.5,
   },
   stemVolText: {
     fontVariant: ['tabular-nums'],
+    fontSize: 11,
   },
   stemControlLine: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.sm,
   },
-  stepMeterWrap: {
+  stemSliderHit: {
     flex: 1,
-    flexDirection: 'row',
-    gap: 5,
     height: 24,
-    alignItems: 'center',
+    justifyContent: 'center',
   },
-  stepBar: {
-    flex: 1,
-    height: 8,
-    borderRadius: 4,
+  stemTrackRail: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    overflow: 'hidden',
+  },
+  stemTrackFill: {
+    height: '100%',
+    borderRadius: 3,
   },
   chipAction: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
     borderRadius: Radii.pill,
     backgroundColor: Colors.surfaceInteractive,
   },

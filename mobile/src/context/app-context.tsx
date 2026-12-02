@@ -8,9 +8,12 @@ import React, {
   useState,
 } from 'react';
 import { AppState, type AppStateStatus, Linking, Platform } from 'react-native';
+import * as WebBrowser from 'expo-web-browser';
+import { APP_VERSION_CODE } from '../constants/catalog';
 import {
   deleteChatMessage,
   editChatMessage,
+  fetchAppUpdateInfo,
   fetchChatMessages,
   fetchYoutubeFeed,
   type PickedUploadFile,
@@ -30,6 +33,7 @@ import {
 import { DefaultServerConfig } from '../theme';
 import type {
   AppTabKey,
+  AppUpdateInfo,
   ChatMessage,
   ReplyQuote,
   ServerEndpointState,
@@ -81,6 +85,11 @@ interface AppContextValue {
   youtubeLoading: boolean;
   youtubeError: string | null;
   refreshYoutube: () => Promise<void>;
+  updateInfo: AppUpdateInfo | null;
+  isUpdateAvailable: boolean;
+  isCheckingUpdate: boolean;
+  checkAppUpdate: (manual?: boolean) => Promise<void>;
+  installAppUpdate: () => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
 }
@@ -119,6 +128,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [youtubeFeed, setYoutubeFeed] = useState<YouTubeFeedResponse | null>(null);
   const [youtubeLoading, setYoutubeLoading] = useState(true);
   const [youtubeError, setYoutubeError] = useState<string | null>(null);
+  const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
+  const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -596,6 +607,52 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await loadYoutube(serverState.resolvedUrl);
   }, [loadYoutube, serverState.resolvedUrl]);
 
+  const checkAppUpdate = useCallback(
+    async (manual = false) => {
+      if (manual) setIsCheckingUpdate(true);
+      try {
+        const info = await fetchAppUpdateInfo(serverState.resolvedUrl);
+        setUpdateInfo(info);
+        if (manual) {
+          if (info.latestVersionCode > APP_VERSION_CODE) {
+            showToast(`Update v${info.latestVersion} available`);
+          } else {
+            showToast('You are on the latest Raoprime build');
+          }
+        }
+      } catch (err) {
+        if (manual) {
+          showToast(err instanceof Error ? err.message : 'Unable to check updates');
+        }
+      } finally {
+        if (manual) setIsCheckingUpdate(false);
+      }
+    },
+    [serverState.resolvedUrl, showToast],
+  );
+
+  const installAppUpdate = useCallback(async () => {
+    const base = serverState.resolvedUrl.replace(/\/+$/, '');
+    const rel = updateInfo?.downloadUrl || '/download/android';
+    const fullUrl = rel.startsWith('http') ? rel : `${base}${rel}`;
+    try {
+      await WebBrowser.openBrowserAsync(fullUrl);
+    } catch {
+      await Linking.openURL(fullUrl).catch(() => {
+        showToast('Could not open update download link');
+      });
+    }
+  }, [serverState.resolvedUrl, showToast, updateInfo]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    checkAppUpdate(false);
+  }, [checkAppUpdate, hydrated]);
+
+  const isUpdateAvailable = Boolean(
+    updateInfo && updateInfo.latestVersionCode > APP_VERSION_CODE,
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       hydrated,
@@ -624,6 +681,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       youtubeLoading,
       youtubeError,
       refreshYoutube,
+      updateInfo,
+      isUpdateAvailable,
+      isCheckingUpdate,
+      checkAppUpdate,
+      installAppUpdate,
       toastMessage,
       showToast,
     }),
@@ -653,6 +715,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       youtubeLoading,
       youtubeError,
       refreshYoutube,
+      updateInfo,
+      isUpdateAvailable,
+      isCheckingUpdate,
+      checkAppUpdate,
+      installAppUpdate,
       toastMessage,
       showToast,
     ],

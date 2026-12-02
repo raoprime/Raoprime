@@ -25,7 +25,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { BrandAssets, STUDIO_HIGHLIGHTS } from '../constants/catalog';
 import { useApp } from '../context/app-context';
-import { Colors, Fonts, Radii, Spacing } from '../theme';
+import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
 import type { ChatMessage, ReplyQuote, StoryHighlight } from '../types/raoprime';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../utils/haptics';
 import { formatDurationSeconds, formatTimeShort } from '../utils/message-helpers';
@@ -66,6 +66,7 @@ export function ChatScreen() {
   const [actionMsg, setActionMsg] = useState<ChatMessage | null>(null);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [inputHeight, setInputHeight] = useState(24);
 
   const listRef = useRef<FlatList<ChatMessage> | null>(null);
   const typingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -81,6 +82,7 @@ export function ChatScreen() {
 
   const handleDraftChange = (value: string) => {
     setDraft(value);
+    if (!value) setInputHeight(24);
     notifyTyping(value.trim().length > 0);
     if (typingTimerRef.current) clearTimeout(typingTimerRef.current);
     if (value.trim().length > 0) {
@@ -357,40 +359,31 @@ export function ChatScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 92 : 0}
     >
-      {/* Room Status Sub-Header */}
-      <View style={styles.subHeader}>
-        <View style={styles.subLeft}>
-          <View
-            style={[
-              styles.presenceDot,
-              { backgroundColor: wsStatus === 'connected' ? Colors.accentGreen : Colors.accentAmber },
-            ]}
-          />
-          <ThemedText variant="subhead" style={styles.subStatusText}>
-            {isProducerTyping ? 'Raoprime is typing...' : 'Producer Desk · Active now'}
-          </ThemedText>
-        </View>
-
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Copy room handle @${chatId}`}
-          onPress={copyRoomId}
-          style={({ pressed }) => [styles.roomPill, pressed && { opacity: 0.72 }]}
-        >
-          <ThemedText variant="caption" selectable style={styles.roomPillText}>
-            @{chatId}
-          </ThemedText>
-          <Ionicons name="copy-outline" size={12} color={Colors.accentBlue} />
-        </Pressable>
-      </View>
-
-      {/* Studio Updates Compact Pill Ribbon */}
+      {/* Single Unified Studio Bar (combines @room handle + compact Studio highlights) */}
       <View style={styles.storyStripWrap}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.storyStrip}
         >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Copy room handle @${chatId}`}
+            onPress={copyRoomId}
+            style={({ pressed }) => [styles.roomChip, pressed && { opacity: 0.78 }]}
+          >
+            <View
+              style={[
+                styles.presenceDot,
+                { backgroundColor: wsStatus === 'connected' ? Colors.accentGreen : Colors.accentAmber },
+              ]}
+            />
+            <ThemedText variant="caption" selectable style={styles.roomPillText}>
+              @{chatId}
+            </ThemedText>
+            <Ionicons name="copy-outline" size={11} color={Colors.accentBlue} />
+          </Pressable>
+
           {STUDIO_HIGHLIGHTS.map((story) => {
             const art =
               story.thumbPath === '/assets/rp-logo.jpg'
@@ -499,6 +492,14 @@ export function ChatScreen() {
 
       {/* Isolated Bottom Composer Dock */}
       <View style={styles.composerDock}>
+        {isProducerTyping ? (
+          <View style={styles.typingStrip}>
+            <ThemedText variant="caption" style={{ color: Colors.accentBlue }}>
+              Raoprime is typing...
+            </ThemedText>
+          </View>
+        ) : null}
+
         {/* Upload Progress Pill */}
         {uploadPct !== null ? (
           <View style={styles.uploadBar}>
@@ -585,7 +586,12 @@ export function ChatScreen() {
                 onChangeText={handleDraftChange}
                 placeholder="Message Raoprime..."
                 placeholderTextColor={Colors.textMuted}
-                style={styles.textInput}
+                numberOfLines={1}
+                onContentSizeChange={(e) => {
+                  const h = Math.ceil(e.nativeEvent.contentSize.height);
+                  if (draft.length > 0) setInputHeight(Math.min(96, Math.max(24, h)));
+                }}
+                style={[styles.textInput, { height: draft.length === 0 ? 24 : inputHeight }]}
                 multiline
                 maxLength={2000}
                 returnKeyType="send"
@@ -763,40 +769,26 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     overflow: 'hidden',
   },
-  subHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: Colors.borderSubtle,
-  },
-  subLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   presenceDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
   },
-  subStatusText: {
-    fontSize: 12.5,
-  },
-  roomPill: {
+  roomChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
-    backgroundColor: Colors.surface,
+    backgroundColor: 'rgba(62, 166, 255, 0.12)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(62, 166, 255, 0.25)',
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: Radii.pill,
   },
   roomPillText: {
     color: Colors.accentBlue,
     fontFamily: Fonts.bodyMedium,
+    fontSize: 11.5,
   },
   storyStripWrap: {
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -805,7 +797,7 @@ const styles = StyleSheet.create({
   },
   storyStrip: {
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 10,
+    paddingVertical: 8,
     gap: 8,
   },
   storyChip: {
@@ -1071,17 +1063,22 @@ const styles = StyleSheet.create({
     zIndex: 10,
     elevation: 8,
   },
+  typingStrip: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: 6,
+    paddingBottom: 2,
+  },
   composerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
+    paddingVertical: 8,
     gap: Spacing.sm,
     backgroundColor: Colors.background,
   },
   composerIconBtn: {
-    width: 38,
-    height: 38,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1090,31 +1087,26 @@ const styles = StyleSheet.create({
     minHeight: 40,
     maxHeight: 112,
     backgroundColor: '#18191D',
-    borderRadius: 22,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.08)',
     paddingHorizontal: 14,
-    paddingVertical: Platform.OS === 'web' ? 6 : 4,
+    paddingVertical: 7,
     justifyContent: 'center',
   },
   textInput: {
     width: '100%',
     minHeight: 24,
     maxHeight: 96,
-    paddingVertical: 4,
+    paddingVertical: 0,
+    paddingTop: 2,
     backgroundColor: 'transparent',
     borderWidth: 0,
     color: Colors.textPrimary,
     fontFamily: Fonts.bodyRegular,
     fontSize: 14.5,
     lineHeight: 20,
-    ...(Platform.OS === 'web'
-      ? ({
-          outlineStyle: 'none',
-          outlineWidth: 0,
-          boxShadow: 'none',
-        } as unknown as TextStyle)
-      : {}),
+    ...WebInputReset,
   },
   sendPillBtn: {
     width: 36,
@@ -1123,7 +1115,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 2,
   },
   modalBackdrop: {
     flex: 1,

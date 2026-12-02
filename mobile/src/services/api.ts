@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import type {
+  AppUpdateInfo,
   ChatMessage,
   ChatMessagesResponse,
   DemoSubmissionRecord,
@@ -85,6 +86,14 @@ export async function checkServerHealth(
 ): Promise<{ status: string; service?: string; uptime?: number }> {
   const url = `${baseUrl.replace(/\/+$/, '')}/api/health`;
   return requestJson(url, { method: 'GET' }, 6000, signal);
+}
+
+export async function fetchAppUpdateInfo(
+  baseUrl: string,
+  signal?: AbortSignal,
+): Promise<AppUpdateInfo> {
+  const url = `${baseUrl.replace(/\/+$/, '')}/api/app/version`;
+  return requestJson<AppUpdateInfo>(url, { method: 'GET' }, 8000, signal);
 }
 
 export async function fetchYoutubeFeed(

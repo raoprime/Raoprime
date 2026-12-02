@@ -42,6 +42,7 @@ interface AudioContextValue {
   toggleStemMute: (stem: StemName) => void;
   toggleStemSolo: (stem: StemName) => void;
   resetMixer: () => void;
+  dismissMiniPlayer: () => void;
 }
 
 const DEFAULT_VOLUMES: StemVolumes = {
@@ -326,6 +327,13 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     showToast('Mix Lab channels reset');
   }, [applyMixLevels, showToast]);
 
+  const dismissMiniPlayer = useCallback(() => {
+    triggerSelectionHaptic();
+    pauseLoadedStems();
+    setFullPlayerOpen(false);
+    setHasStartedOnce(false);
+  }, [pauseLoadedStems]);
+
   const value = useMemo<AudioContextValue>(
     () => ({
       tracks: RAOPRIME_TRACKS,
@@ -352,6 +360,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       toggleStemMute,
       toggleStemSolo,
       resetMixer,
+      dismissMiniPlayer,
     }),
     [
       currentTrack,
@@ -376,6 +385,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       toggleStemMute,
       toggleStemSolo,
       resetMixer,
+      dismissMiniPlayer,
     ],
   );
 

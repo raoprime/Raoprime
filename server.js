@@ -155,13 +155,13 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Official Android APK Direct Download (must run before static middleware for strict MIME headers)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v1.0.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v1.1.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   if (!fs.existsSync(ANDROID_APK_PATH)) {
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v1.0.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v1.1.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -178,6 +178,29 @@ app.use(express.static(path.join(ROOT_DIR, 'public'), {
 // Lightweight Keep-Alive / Health Check Endpoint (Prevents Render Cold Starts)
 app.get(['/api/health', '/healthz'], (req, res) => {
   res.status(200).json({ status: 'ok', service: 'raoprime', uptime: process.uptime() });
+});
+
+// Self-Hosted In-App Update Manifest (checked automatically by Raoprime Android & Web builds)
+const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'release.json');
+app.get('/api/app/version', (req, res) => {
+  let manifest = {
+    platform: 'android',
+    latestVersion: '1.1.0',
+    latestVersionCode: 2,
+    minSupportedVersionCode: 1,
+    downloadUrl: '/download/android',
+    releaseNotes: 'De-cluttered Obsidian UI, crisp Mix Lab console, streamlined composer & in-app update engine.'
+  };
+  try {
+    if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
+      manifest = { ...manifest, ...JSON.parse(fs.readFileSync(RELEASE_MANIFEST_PATH, 'utf8')) };
+    }
+    if (fs.existsSync(ANDROID_APK_PATH)) {
+      manifest.sizeBytes = fs.statSync(ANDROID_APK_PATH).size;
+    }
+  } catch {}
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json(manifest);
 });
 
 // ──────────────────────────────────────────────────────────────

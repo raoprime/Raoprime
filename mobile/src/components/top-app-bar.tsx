@@ -55,23 +55,25 @@ export function TopAppBar() {
         </Pressable>
 
         <View style={styles.rightCluster}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Connection status ${statusLabel}`}
-            onPress={() => {
-              triggerSelectionHaptic();
-              setActiveTab('chat');
-            }}
-            style={({ pressed }) => [
-              styles.syncPill,
-              pressed && { backgroundColor: Colors.surfaceHighest },
-            ]}
-          >
-            <View style={[styles.dot, { backgroundColor: statusColor }]} />
-            <ThemedText variant="caption" style={styles.syncText}>
-              {statusLabel}
-            </ThemedText>
-          </Pressable>
+          {wsStatus !== 'connected' ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Connection status ${statusLabel}`}
+              onPress={() => {
+                triggerSelectionHaptic();
+                setActiveTab('chat');
+              }}
+              style={({ pressed }) => [
+                styles.syncPill,
+                pressed && { backgroundColor: Colors.surfaceHighest },
+              ]}
+            >
+              <View style={[styles.dot, { backgroundColor: statusColor }]} />
+              <ThemedText variant="caption" style={styles.syncText}>
+                {statusLabel}
+              </ThemedText>
+            </Pressable>
+          ) : null}
 
           <Pressable
             accessibilityRole="button"
@@ -97,7 +99,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.borderSubtle,
   },
   bar: {
-    height: 54,
+    height: 50,
     paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',

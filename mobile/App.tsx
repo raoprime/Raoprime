@@ -57,7 +57,7 @@ function RaoprimeShell() {
       {toastMessage ? (
         <View
           pointerEvents="none"
-          style={[styles.toastWrap, { bottom: hasStartedOnce ? 132 : 76 }]}
+          style={[styles.toastWrap, { bottom: hasStartedOnce ? 148 : 88 }]}
         >
           <View style={styles.toastPill}>
             <ThemedText variant="caption" style={styles.toastText}>
@@ -124,6 +124,8 @@ const styles = StyleSheet.create({
   },
   toastPill: {
     backgroundColor: Colors.surfaceHighest,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.borderLight,
     paddingHorizontal: Spacing.lg,
     paddingVertical: 9,
     borderRadius: Radii.pill,

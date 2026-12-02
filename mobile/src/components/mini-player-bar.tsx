@@ -16,6 +16,7 @@ export function MiniPlayerBar() {
     togglePlayPause,
     playNextTrack,
     setFullPlayerOpen,
+    dismissMiniPlayer,
   } = useAudioStudio();
 
   if (!hasStartedOnce) {
@@ -49,7 +50,7 @@ export function MiniPlayerBar() {
               {currentTrack.title}
             </ThemedText>
             <ThemedText variant="caption" numberOfLines={1} style={styles.artist}>
-              {currentTrack.artist} · 4-Stem Soundstage
+              {currentTrack.artist}
             </ThemedText>
           </View>
 
@@ -80,6 +81,18 @@ export function MiniPlayerBar() {
               style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.65 }]}
             >
               <Ionicons name="play-skip-forward" size={18} color={Colors.textPrimary} />
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss player"
+              onPress={(e) => {
+                e.stopPropagation();
+                dismissMiniPlayer();
+              }}
+              style={({ pressed }) => [styles.iconBtn, pressed && { opacity: 0.65 }]}
+            >
+              <Ionicons name="close" size={18} color="rgba(241,241,241,0.72)" />
             </Pressable>
           </View>
         </View>

@@ -136,3 +136,13 @@ export interface StoryHighlight {
   ringColor: string;
   badgeText: string;
 }
+
+export interface AppUpdateInfo {
+  platform: string;
+  latestVersion: string;
+  latestVersionCode: number;
+  minSupportedVersionCode: number;
+  downloadUrl: string;
+  releaseNotes: string;
+  sizeBytes?: number;
+}

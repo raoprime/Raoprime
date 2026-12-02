@@ -19,6 +19,8 @@ import { formatCompactViews } from '../utils/message-helpers';
 import { ThemedText } from '../components/themed-text';
 import { VerifiedBadge } from '../components/verified-badge';
 
+type HomeFilter = 'all' | 'music' | 'videos' | 'charter';
+
 export function HomeScreen() {
   const { youtubeFeed, youtubeLoading, youtubeError, refreshYoutube, setActiveTab } = useApp();
   const {
@@ -29,12 +31,13 @@ export function HomeScreen() {
     setFullPlayerOpen,
   } = useAudioStudio();
 
+  const [homeFilter, setHomeFilter] = useState<HomeFilter>('all');
   const [ytTab, setYtTab] = useState<'featured' | 'latest'>('featured');
   const [refreshing, setRefreshing] = useState(false);
   const { width: winWidth } = useWindowDimensions();
   const contentWidth = Math.max(280, winWidth - Spacing.lg * 2);
-  const heroHeight = Math.min(210, Math.round(contentWidth * (9 / 16)));
-  const videoThumbHeight = Math.min(240, Math.round(contentWidth * (9 / 16)));
+  const heroHeight = Math.min(168, Math.round(contentWidth * 0.46));
+  const videoThumbHeight = Math.min(220, Math.round(contentWidth * (9 / 16)));
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -58,6 +61,10 @@ export function HomeScreen() {
       ? youtubeFeed?.latest ?? youtubeFeed?.featured ?? []
       : youtubeFeed?.featured ?? [];
 
+  const showMusic = homeFilter === 'all' || homeFilter === 'music';
+  const showVideos = homeFilter === 'all' || homeFilter === 'videos';
+  const showCharter = homeFilter === 'all' || homeFilter === 'charter';
+
   return (
     <ScrollView
       style={styles.container}
@@ -71,343 +78,350 @@ export function HomeScreen() {
         />
       }
     >
-      {/* Hero Studio Section (Zero gradient clutter, tactile architectural craft) */}
-      <View style={styles.heroSection}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open soundstage player"
-          onPress={() => setFullPlayerOpen(true)}
-          style={({ pressed }) => [styles.heroFrame, pressed && { opacity: 0.94 }]}
-        >
-          <Image
-            source={BrandAssets.studioHero}
-            resizeMode="cover"
-            style={[styles.heroImage, { height: heroHeight }]}
-          />
-          <View style={styles.heroOverlayTop}>
-            <View style={styles.studioTag}>
-              <ThemedText variant="caption" style={styles.studioTagText}>
-                Studio A · Mastering Suite
-              </ThemedText>
-            </View>
-            <View
-              style={[
-                styles.liveBadge,
-                { backgroundColor: isPlaying ? Colors.accentRed : 'rgba(15,15,15,0.82)' },
-              ]}
-            >
-              <ThemedText variant="caption" style={styles.liveBadgeText}>
-                {isPlaying ? 'Playing live' : 'Ready'}
-              </ThemedText>
-            </View>
-          </View>
-        </Pressable>
-
-        <View style={styles.heroCopy}>
-          <ThemedText variant="caption" style={styles.kicker}>
-            INDEPENDENT NON-PROFIT MUSIC HOUSE
-          </ThemedText>
-          <ThemedText variant="heroTitle">
-            Music made with heart. Kept free for everyone.
-          </ThemedText>
-          <ThemedText variant="subhead">
-            Free mixing, lossless 4-stem masters, and direct producer collaboration — artists retain
-            100% ownership.
-          </ThemedText>
-
-          <View style={styles.heroActions}>
+      {/* YouTube-Style Category Filter Chips */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.topFilterBar}
+      >
+        {(
+          [
+            { key: 'all', label: 'All' },
+            { key: 'music', label: 'Soundstage' },
+            { key: 'videos', label: 'Videos' },
+            { key: 'charter', label: '100% Rights' },
+          ] as const
+        ).map((chip) => {
+          const active = homeFilter === chip.key;
+          return (
             <Pressable
+              key={chip.key}
               accessibilityRole="button"
-              accessibilityLabel={isPlaying ? 'Pause playback' : 'Listen to preview'}
-              onPress={togglePlayPause}
-              style={({ pressed }) => [styles.primaryPill, pressed && { opacity: 0.85 }]}
-            >
-              <Ionicons
-                name={isPlaying ? 'pause' : 'play'}
-                size={16}
-                color={Colors.textInverse}
-              />
-              <ThemedText variant="cardTitle" style={styles.primaryPillText}>
-                {isPlaying ? 'Pause playback' : 'Listen to preview'}
-              </ThemedText>
-            </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open studio chat"
               onPress={() => {
                 triggerSelectionHaptic();
-                setActiveTab('chat');
+                setHomeFilter(chip.key);
               }}
-              style={({ pressed }) => [
-                styles.secondaryPill,
-                pressed && { backgroundColor: Colors.surfaceHighest },
+              style={[
+                styles.topFilterChip,
+                active ? styles.topFilterChipActive : styles.topFilterChipIdle,
               ]}
             >
-              <Ionicons
-                name="chatbubble-ellipses-outline"
-                size={16}
-                color={Colors.textPrimary}
-              />
-              <ThemedText variant="cardTitle" style={styles.secondaryPillText}>
-                Producer chat
+              <ThemedText
+                variant="caption"
+                style={{
+                  color: active ? Colors.textInverse : Colors.textPrimary,
+                  fontFamily: active ? Fonts.bodySemiBold : Fonts.bodyMedium,
+                  fontSize: 12.5,
+                }}
+              >
+                {chip.label}
               </ThemedText>
             </Pressable>
-          </View>
+          );
+        })}
+      </ScrollView>
 
-          <View style={styles.metricsRow}>
-            <View style={styles.metricCell}>
-              <ThemedText variant="metric">100%</ThemedText>
-              <ThemedText variant="caption">Master rights</ThemedText>
-            </View>
-            <View style={styles.metricDivider} />
-            <View style={styles.metricCell}>
-              <ThemedText variant="metric">₹0</ThemedText>
-              <ThemedText variant="caption">Studio fee</ThemedText>
-            </View>
-            <View style={styles.metricDivider} />
-            <View style={styles.metricCell}>
-              <ThemedText variant="metric">
-                {youtubeFeed?.channel?.subscribers ?? '5.95K+'}
-              </ThemedText>
-              <ThemedText variant="caption">YouTube subscribers</ThemedText>
-            </View>
-          </View>
-        </View>
-      </View>
-
-      {/* 4-Stem Soundstage Carousel */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <ThemedText variant="sectionTitle">Releases &amp; Soundstage</ThemedText>
-            <ThemedText variant="caption">
-              Tap any release to audition or open the 4-Stem Mix Lab.
-            </ThemedText>
-          </View>
+      {/* Compact Editorial Studio Spotlight */}
+      {homeFilter === 'all' ? (
+        <View style={styles.heroSection}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Open 4-Stem Mix Lab console"
+            accessibilityLabel="Open soundstage player"
             onPress={() => setFullPlayerOpen(true)}
-            style={({ pressed }) => [styles.chipBtn, pressed && { opacity: 0.72 }]}
+            style={({ pressed }) => [styles.heroFrame, pressed && { opacity: 0.94 }]}
           >
-            <Ionicons name="options-outline" size={14} color={Colors.textPrimary} />
-            <ThemedText variant="caption" style={styles.chipBtnText}>
-              Mix Lab
-            </ThemedText>
-          </Pressable>
-        </View>
-
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.carouselRow}
-        >
-          {RAOPRIME_TRACKS.map((track, idx) => {
-            const active = currentTrackIndex === idx;
-            const art = BrandAssets.covers[track.slug] ?? BrandAssets.studioHero;
-            return (
-              <Pressable
-                key={track.slug}
-                accessibilityRole="button"
-                accessibilityLabel={`Play ${track.title}`}
-                onPress={() => selectTrack(idx, true)}
-                style={({ pressed }) => [styles.trackCard, pressed && { opacity: 0.85 }]}
-              >
-                <View style={[styles.coverBox, active && styles.coverBoxActive]}>
-                  <Image source={art} style={styles.coverImg} />
-                  <View style={styles.stemPill}>
-                    <ThemedText variant="caption" style={styles.stemPillText}>
-                      4 Stems
-                    </ThemedText>
-                  </View>
-                  <View style={styles.playOverlayBadge}>
-                    <Ionicons
-                      name={active && isPlaying ? 'pause' : 'play'}
-                      size={16}
-                      color={Colors.textInverse}
-                    />
-                  </View>
-                </View>
-                <ThemedText variant="cardTitle" numberOfLines={1} style={styles.trackName}>
-                  {track.title}
+            <Image
+              source={BrandAssets.studioHero}
+              resizeMode="cover"
+              style={[styles.heroImage, { height: heroHeight }]}
+            />
+            <View style={styles.heroOverlayBottom}>
+              <View style={styles.heroTagPill}>
+                <View
+                  style={[
+                    styles.heroDot,
+                    { backgroundColor: isPlaying ? Colors.accentRed : Colors.accentGreen },
+                  ]}
+                />
+                <ThemedText variant="caption" style={styles.studioTagText}>
+                  {isPlaying ? 'Playing 4-Stem Master' : 'Studio A · Free Non-Profit Collective'}
                 </ThemedText>
-                <ThemedText variant="caption" numberOfLines={1}>
-                  {track.genre}
+              </View>
+            </View>
+          </Pressable>
+
+          <View style={styles.heroCopy}>
+            <ThemedText style={styles.compactHeadline}>
+              Music made with heart. Kept free.
+            </ThemedText>
+
+            <View style={styles.heroActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={isPlaying ? 'Pause playback' : 'Listen to preview'}
+                onPress={togglePlayPause}
+                style={({ pressed }) => [styles.primaryPill, pressed && { opacity: 0.85 }]}
+              >
+                <Ionicons
+                  name={isPlaying ? 'pause' : 'play'}
+                  size={15}
+                  color={Colors.textInverse}
+                />
+                <ThemedText variant="cardTitle" style={styles.primaryPillText}>
+                  {isPlaying ? 'Pause' : 'Listen to preview'}
                 </ThemedText>
               </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
 
-      {/* Open Charter Comparison */}
-      <View style={styles.section}>
-        <View style={styles.charterBox}>
-          <ThemedText variant="caption" style={styles.kicker}>
-            OPEN CHARTER
-          </ThemedText>
-          <ThemedText variant="sectionTitle">Baaki iska dil bada hai.</ThemedText>
-          <ThemedText variant="subhead">
-            Commercial deals lock copyright and take up to 80% of royalties. Raoprime runs strictly
-            non-profit so creators keep 100%.
-          </ThemedText>
-
-          <View style={styles.charterGrid}>
-            <View style={styles.charterCell}>
-              <ThemedText variant="caption">Commercial 80/20</ThemedText>
-              <ThemedText variant="cardTitle" style={{ color: Colors.textSecondary }}>
-                You keep 20%
-              </ThemedText>
-            </View>
-            <View style={[styles.charterCell, styles.charterCellHighlight]}>
-              <ThemedText variant="caption" style={{ color: Colors.accentBlue }}>
-                Raoprime Charter
-              </ThemedText>
-              <ThemedText variant="cardTitle" style={{ color: Colors.accentBlue }}>
-                You keep 100%
-              </ThemedText>
-            </View>
-          </View>
-        </View>
-      </View>
-
-      {/* @raoprime Broadcast Feed (4-state resilient data shelf) */}
-      <View style={styles.section}>
-        <View style={styles.ytChannelHeader}>
-          <View style={styles.ytIdentity}>
-            <Image source={BrandAssets.logo} style={styles.ytAvatar} />
-            <View style={{ flex: 1 }}>
-              <View style={styles.ytTitleRow}>
-                <ThemedText variant="sectionTitle">Raoprime</ThemedText>
-                <VerifiedBadge size={15} />
-              </View>
-              <ThemedText variant="caption">
-                {youtubeFeed?.channel?.handle ?? '@raoprime'} ·{' '}
-                {youtubeFeed?.channel?.videoCount ?? '627+'} videos
-              </ThemedText>
-            </View>
-          </View>
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Subscribe on YouTube"
-            onPress={openChannel}
-            style={({ pressed }) => [styles.ytSubBtn, pressed && { opacity: 0.85 }]}
-          >
-            <Ionicons name="logo-youtube" size={14} color={Colors.accentWhite} />
-            <ThemedText variant="caption" style={styles.ytSubText}>
-              YouTube
-            </ThemedText>
-          </Pressable>
-        </View>
-
-        <View style={styles.ytFilterRow}>
-          {(['featured', 'latest'] as const).map((tabKey) => {
-            const active = ytTab === tabKey;
-            return (
               <Pressable
-                key={tabKey}
                 accessibilityRole="button"
+                accessibilityLabel="Open studio chat"
                 onPress={() => {
                   triggerSelectionHaptic();
-                  setYtTab(tabKey);
+                  setActiveTab('chat');
                 }}
-                style={[
-                  styles.filterChip,
-                  active ? styles.filterChipActive : styles.filterChipIdle,
+                style={({ pressed }) => [
+                  styles.secondaryPill,
+                  pressed && { backgroundColor: Colors.surfaceHighest },
                 ]}
               >
-                <ThemedText
-                  variant="caption"
-                  style={{
-                    color: active ? Colors.textInverse : Colors.textPrimary,
-                    fontFamily: Fonts.bodyMedium,
-                  }}
-                >
-                  {tabKey === 'featured' ? 'Featured' : 'Latest uploads'}
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={15}
+                  color={Colors.textPrimary}
+                />
+                <ThemedText variant="cardTitle" style={styles.secondaryPillText}>
+                  Producer chat
                 </ThemedText>
               </Pressable>
-            );
-          })}
+            </View>
+          </View>
         </View>
+      ) : null}
 
-        {youtubeError ? (
-          <View style={styles.errorBanner}>
-            <ThemedText variant="caption" selectable style={{ flex: 1, color: Colors.textPrimary }}>
-              {youtubeFeed ? 'Showing saved feed. ' : ''}
-              {youtubeError}
-            </ThemedText>
+      {/* 4-Stem Soundstage Carousel (Immediately visible above the fold) */}
+      {showMusic ? (
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <ThemedText variant="sectionTitle">Releases &amp; Soundstage</ThemedText>
             <Pressable
               accessibilityRole="button"
-              onPress={refreshYoutube}
-              style={styles.retryLink}
+              accessibilityLabel="Open 4-Stem Mix Lab console"
+              onPress={() => setFullPlayerOpen(true)}
+              style={({ pressed }) => [styles.chipBtn, pressed && { opacity: 0.72 }]}
             >
-              <ThemedText variant="caption" style={{ color: Colors.accentBlue }}>
-                Retry
-              </ThemedText>
-            </Pressable>
-          </View>
-        ) : null}
-
-        {youtubeLoading && !youtubeFeed ? (
-          <View style={styles.skeletonList}>
-            {[0, 1].map((idx) => (
-              <View key={idx} style={styles.skeletonCard}>
-                <View style={styles.skeletonThumb} />
-                <View style={styles.skeletonLineWide} />
-                <View style={styles.skeletonLineShort} />
-              </View>
-            ))}
-          </View>
-        ) : displayedVideos.length === 0 ? (
-          <View style={styles.emptyBox}>
-            <ThemedText variant="subhead">No releases loaded yet.</ThemedText>
-            <Pressable accessibilityRole="button" onPress={refreshYoutube} style={styles.chipBtn}>
+              <Ionicons name="options-outline" size={14} color={Colors.textPrimary} />
               <ThemedText variant="caption" style={styles.chipBtnText}>
-                Load @raoprime feed
+                Mix Lab
               </ThemedText>
             </Pressable>
           </View>
-        ) : (
-          <View style={styles.videoList}>
-            {displayedVideos.map((vid) => (
-              <Pressable
-                key={vid.id}
-                accessibilityRole="button"
-                accessibilityLabel={`Watch ${vid.title}`}
-                onPress={() => openVideoUrl(vid.id)}
-                style={({ pressed }) => [styles.videoItem, pressed && { opacity: 0.85 }]}
-              >
-                <View style={styles.videoThumbWrap}>
-                  <Image
-                    source={{ uri: vid.thumbnail }}
-                    resizeMode="cover"
-                    style={[styles.videoThumb, { height: videoThumbHeight }]}
-                  />
-                  <View style={styles.durationBadge}>
-                    <ThemedText variant="caption" style={styles.durationText}>
-                      {vid.duration ?? (vid.views ? formatCompactViews(vid.views) : 'Studio Cut')}
-                    </ThemedText>
-                  </View>
-                </View>
 
-                <View style={styles.videoMetaRow}>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <ThemedText variant="cardTitle" numberOfLines={2}>
-                      {vid.title}
-                    </ThemedText>
-                    <ThemedText variant="caption">
-                      Raoprime · {vid.tag ?? formatCompactViews(vid.views)}
-                    </ThemedText>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.carouselRow}
+          >
+            {RAOPRIME_TRACKS.map((track, idx) => {
+              const active = currentTrackIndex === idx;
+              const art = BrandAssets.covers[track.slug] ?? BrandAssets.studioHero;
+              return (
+                <Pressable
+                  key={track.slug}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Play ${track.title}`}
+                  onPress={() => selectTrack(idx, true)}
+                  style={({ pressed }) => [styles.trackCard, pressed && { opacity: 0.85 }]}
+                >
+                  <View style={[styles.coverBox, active && styles.coverBoxActive]}>
+                    <Image source={art} style={styles.coverImg} />
+                    <View style={styles.playOverlayBadge}>
+                      <Ionicons
+                        name={active && isPlaying ? 'pause' : 'play'}
+                        size={15}
+                        color={Colors.textInverse}
+                      />
+                    </View>
                   </View>
-                  <Ionicons name="open-outline" size={16} color={Colors.textSecondary} />
+                  <ThemedText variant="cardTitle" numberOfLines={1} style={styles.trackName}>
+                    {track.title}
+                  </ThemedText>
+                  <ThemedText variant="caption" numberOfLines={1}>
+                    {track.genre}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {/* @raoprime Broadcast Feed */}
+      {showVideos ? (
+        <View style={styles.section}>
+          <View style={styles.ytChannelHeader}>
+            <View style={styles.ytIdentity}>
+              <Image source={BrandAssets.logo} style={styles.ytAvatar} />
+              <View style={{ flex: 1 }}>
+                <View style={styles.ytTitleRow}>
+                  <ThemedText variant="sectionTitle">Raoprime</ThemedText>
+                  <VerifiedBadge size={15} />
                 </View>
-              </Pressable>
-            ))}
+                <ThemedText variant="caption">
+                  {youtubeFeed?.channel?.subscribers ?? '5.95K+'} subscribers ·{' '}
+                  {youtubeFeed?.channel?.videoCount ?? '627+'} videos
+                </ThemedText>
+              </View>
+            </View>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Subscribe on YouTube"
+              onPress={openChannel}
+              style={({ pressed }) => [styles.ytSubBtn, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="logo-youtube" size={14} color={Colors.accentWhite} />
+              <ThemedText variant="caption" style={styles.ytSubText}>
+                YouTube
+              </ThemedText>
+            </Pressable>
           </View>
-        )}
-      </View>
+
+          <View style={styles.ytFilterRow}>
+            {(['featured', 'latest'] as const).map((tabKey) => {
+              const active = ytTab === tabKey;
+              return (
+                <Pressable
+                  key={tabKey}
+                  accessibilityRole="button"
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setYtTab(tabKey);
+                  }}
+                  style={[
+                    styles.filterChip,
+                    active ? styles.filterChipActive : styles.filterChipIdle,
+                  ]}
+                >
+                  <ThemedText
+                    variant="caption"
+                    style={{
+                      color: active ? Colors.textInverse : Colors.textPrimary,
+                      fontFamily: Fonts.bodyMedium,
+                    }}
+                  >
+                    {tabKey === 'featured' ? 'Featured' : 'Latest'}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {youtubeError ? (
+            <View style={styles.errorBanner}>
+              <ThemedText variant="caption" selectable style={{ flex: 1, color: Colors.textPrimary }}>
+                {youtubeFeed ? 'Showing saved feed. ' : ''}
+                {youtubeError}
+              </ThemedText>
+              <Pressable
+                accessibilityRole="button"
+                onPress={refreshYoutube}
+                style={styles.retryLink}
+              >
+                <ThemedText variant="caption" style={{ color: Colors.accentBlue }}>
+                  Retry
+                </ThemedText>
+              </Pressable>
+            </View>
+          ) : null}
+
+          {youtubeLoading && !youtubeFeed ? (
+            <View style={styles.skeletonList}>
+              {[0, 1].map((idx) => (
+                <View key={idx} style={styles.skeletonCard}>
+                  <View style={styles.skeletonThumb} />
+                  <View style={styles.skeletonLineWide} />
+                  <View style={styles.skeletonLineShort} />
+                </View>
+              ))}
+            </View>
+          ) : displayedVideos.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <ThemedText variant="subhead">No releases loaded yet.</ThemedText>
+              <Pressable accessibilityRole="button" onPress={refreshYoutube} style={styles.chipBtn}>
+                <ThemedText variant="caption" style={styles.chipBtnText}>
+                  Load @raoprime feed
+                </ThemedText>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.videoList}>
+              {displayedVideos.map((vid) => (
+                <Pressable
+                  key={vid.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Watch ${vid.title}`}
+                  onPress={() => openVideoUrl(vid.id)}
+                  style={({ pressed }) => [styles.videoItem, pressed && { opacity: 0.85 }]}
+                >
+                  <View style={styles.videoThumbWrap}>
+                    <Image
+                      source={{ uri: vid.thumbnail }}
+                      resizeMode="cover"
+                      style={[styles.videoThumb, { height: videoThumbHeight }]}
+                    />
+                    <View style={styles.durationBadge}>
+                      <ThemedText variant="caption" style={styles.durationText}>
+                        {vid.duration ?? (vid.views ? formatCompactViews(vid.views) : 'Studio Cut')}
+                      </ThemedText>
+                    </View>
+                  </View>
+
+                  <View style={styles.videoMetaRow}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <ThemedText variant="cardTitle" numberOfLines={2}>
+                        {vid.title}
+                      </ThemedText>
+                      <ThemedText variant="caption">
+                        Raoprime · {vid.tag ?? formatCompactViews(vid.views)}
+                      </ThemedText>
+                    </View>
+                    <Ionicons name="open-outline" size={16} color={Colors.textSecondary} />
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </View>
+      ) : null}
+
+      {/* Compact Non-Profit Charter & Metrics Footer */}
+      {showCharter ? (
+        <View style={styles.section}>
+          <View style={styles.charterBox}>
+            <ThemedText variant="sectionTitle">Baaki iska dil bada hai.</ThemedText>
+            <ThemedText variant="subhead">
+              Non-profit studio house · Artists keep 100% copyright &amp; ₹0 studio fees.
+            </ThemedText>
+
+            <View style={styles.metricsRow}>
+              <View style={styles.metricCell}>
+                <ThemedText variant="metric">100%</ThemedText>
+                <ThemedText variant="caption">Master rights</ThemedText>
+              </View>
+              <View style={styles.metricDivider} />
+              <View style={styles.metricCell}>
+                <ThemedText variant="metric">₹0</ThemedText>
+                <ThemedText variant="caption">Studio fee</ThemedText>
+              </View>
+              <View style={styles.metricDivider} />
+              <View style={styles.metricCell}>
+                <ThemedText variant="metric">4-Stem</ThemedText>
+                <ThemedText variant="caption">Lossless mix</ThemedText>
+              </View>
+            </View>
+          </View>
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -418,13 +432,30 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: {
-    paddingBottom: 120,
-    gap: Spacing.xxl,
+    paddingBottom: 148,
+    gap: Spacing.xl,
+  },
+  topFilterBar: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    gap: Spacing.sm,
+  },
+  topFilterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: Radii.sm,
+  },
+  topFilterChipActive: {
+    backgroundColor: Colors.accentWhite,
+  },
+  topFilterChipIdle: {
+    backgroundColor: Colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.borderSubtle,
   },
   heroSection: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.lg,
-    gap: Spacing.lg,
+    gap: Spacing.md,
   },
   heroFrame: {
     borderRadius: Radii.xl,
@@ -437,56 +468,56 @@ const styles = StyleSheet.create({
     width: '100%',
     aspectRatio: 16 / 9,
   },
-  heroOverlayTop: {
+  heroOverlayBottom: {
     position: 'absolute',
-    top: Spacing.md,
-    left: Spacing.md,
-    right: Spacing.md,
+    bottom: Spacing.sm,
+    left: Spacing.sm,
+    right: Spacing.sm,
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  studioTag: {
-    backgroundColor: 'rgba(15, 15, 15, 0.82)',
+  heroTagPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(15, 15, 17, 0.86)',
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: Radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: Colors.borderLight,
+  },
+  heroDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   studioTagText: {
     color: Colors.textPrimary,
     fontSize: 11,
   },
-  liveBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: Radii.pill,
-  },
-  liveBadgeText: {
-    color: Colors.accentWhite,
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11,
-  },
   heroCopy: {
-    gap: Spacing.md,
+    gap: Spacing.sm,
   },
-  kicker: {
-    letterSpacing: 1.1,
-    color: Colors.textMuted,
-    fontSize: 10.5,
+  compactHeadline: {
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 21,
+    lineHeight: 27,
+    letterSpacing: -0.35,
+    color: Colors.textPrimary,
   },
   heroActions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.sm,
-    paddingTop: Spacing.xs,
   },
   primaryPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: 6,
     backgroundColor: Colors.accentWhite,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 11,
+    paddingVertical: 10,
     borderRadius: Radii.pill,
   },
   primaryPillText: {
@@ -496,10 +527,10 @@ const styles = StyleSheet.create({
   secondaryPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
-    backgroundColor: Colors.surfaceElevated,
+    gap: 6,
+    backgroundColor: Colors.surface,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 11,
+    paddingVertical: 10,
     borderRadius: Radii.pill,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: Colors.borderLight,
@@ -512,11 +543,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
+    backgroundColor: Colors.surfaceElevated,
+    borderRadius: Radii.md,
     borderCurve: 'continuous',
     paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.sm,
     marginTop: Spacing.xs,
   },
   metricCell: {
