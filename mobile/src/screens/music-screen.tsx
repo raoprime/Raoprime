@@ -1,6 +1,7 @@
-import React from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { BrandAssets, STEMS_META } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
@@ -8,11 +9,12 @@ import { useArtistLibrary } from '../hooks/use-artist-library';
 import { Colors, Fonts, Radii, Spacing } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatDurationSeconds } from '../utils/message-helpers';
-import { ThemedText } from '../components/themed-text';
+import { StudioImage } from '../components/studio-image';
 
 /**
- * Clean, unified Music Soundstage screen: active preview player card with
- * inline 1-tap stem isolator pills, followed directly by studio master tracks.
+ * YouTube Music inspired Music & Stems Soundstage screen featuring an ambient
+ * LinearGradient canvas driven by currentTrack.ambientHex, interactive seekbar,
+ * 1-tap stem solo pills, and borderless studio track queue.
  */
 export function MusicScreen() {
   const { chatId, showToast } = useApp();
@@ -23,19 +25,25 @@ export function MusicScreen() {
     isPlaying,
     currentTimeSec,
     durationSec,
+    playbackRate,
     soloStem,
     selectTrack,
     togglePlayPause,
     playNextTrack,
     playPrevTrack,
+    seekTo,
+    cycleSpeed,
     setFullPlayerOpen,
     toggleStemSolo,
     resetMixer,
   } = useAudioStudio();
 
   const { savedTrackIds, toggleSavedTrack } = useArtistLibrary(chatId);
+  const [scrubWidth, setScrubWidth] = useState(1);
+
   const heroCover = BrandAssets.covers[currentTrack.slug] || BrandAssets.logo;
   const pct = durationSec > 0 ? Math.min(100, Math.max(0, (currentTimeSec / durationSec) * 100)) : 0;
+  const isCurrentSaved = savedTrackIds.includes(currentTrack.slug);
 
   return (
     <ScrollView
@@ -43,54 +51,97 @@ export function MusicScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <View style={styles.headerBlock}>
-        <ThemedText variant="sectionTitle" style={styles.pageTitle}>
-          Music &amp; Stems
-        </ThemedText>
-        <Text style={styles.pageSub}>
-          Play studio previews and isolate individual instruments with 1 tap.
-        </Text>
-      </View>
+      {/* Dynamic Ambient Showcase Stage */}
+      <LinearGradient
+        colors={[currentTrack.ambientHex || '#2C1B12', '#101015', Colors.background]}
+        style={styles.ambientStage}
+      >
+        <View style={styles.heroRow}>
+          <View style={styles.coverWrap}>
+            <StudioImage source={heroCover} style={styles.heroCover} />
+          </View>
 
-      {/* Unified Active Player & Inline Stem Isolator */}
-      <View style={styles.playerCard}>
-        <View style={styles.playerTop}>
-          <Image source={heroCover} style={styles.playerCover} />
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text style={styles.playerGenre} numberOfLines={1}>
+          <View style={styles.metaCol}>
+            <Text style={styles.genreLabel} numberOfLines={1}>
               {currentTrack.genre}
             </Text>
-            <Text style={styles.playerTitle} numberOfLines={1}>
+            <Text style={styles.trackTitle} numberOfLines={2}>
               {currentTrack.title}
             </Text>
-            <Text style={styles.playerArtist} numberOfLines={1}>
+            <Text style={styles.artistText} numberOfLines={1}>
               {currentTrack.artist}
             </Text>
           </View>
+        </View>
+
+        {/* Quick Console Row */}
+        <View style={styles.quickActionRow}>
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
               setFullPlayerOpen(true);
             }}
-            style={styles.mixConsoleBtn}
+            style={styles.consolePill}
             accessibilityRole="button"
             accessibilityLabel="Open full stem mixer"
           >
-            <Ionicons name="options-outline" size={16} color={Colors.textPrimary} />
-            <Text style={styles.mixConsoleText}>Mixer</Text>
+            <Ionicons name="options-outline" size={16} color={Colors.accentWhite} />
+            <Text style={styles.consoleText}>4-Stem Mixer</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              cycleSpeed();
+            }}
+            style={styles.smallPill}
+          >
+            <Text style={styles.smallPillText}>{playbackRate}x</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={async () => {
+              const saved = await toggleSavedTrack(currentTrack.slug);
+              showToast(saved ? `Saved ${currentTrack.title}` : `Removed ${currentTrack.title}`);
+            }}
+            style={styles.smallPill}
+            accessibilityRole="button"
+            accessibilityLabel={`Toggle save for ${currentTrack.title}`}
+          >
+            <Ionicons
+              name={isCurrentSaved ? 'heart' : 'heart-outline'}
+              size={17}
+              color={isCurrentSaved ? Colors.accentRed : Colors.textPrimary}
+            />
           </Pressable>
         </View>
 
-        <View style={styles.progressSection}>
-          <View style={styles.progressTrack}>
-            <View style={[styles.progressFill, { width: `${pct}%` }]} />
-          </View>
+        {/* Interactive Touch-Seekable Progress Scrubber */}
+        <View style={styles.scrubberBlock}>
+          <Pressable
+            onLayout={(e) => setScrubWidth(Math.max(1, e.nativeEvent.layout.width))}
+            onPress={(e) => {
+              if (durationSec <= 0) return;
+              const ratio = Math.min(1, Math.max(0, e.nativeEvent.locationX / scrubWidth));
+              seekTo(ratio * durationSec);
+            }}
+            style={styles.scrubberHit}
+            accessibilityRole="adjustable"
+            accessibilityLabel="Seek studio preview timeline"
+          >
+            <View style={styles.scrubberTrack}>
+              <View style={[styles.scrubberFill, { width: `${pct}%` }]} />
+              <View style={[styles.scrubberThumb, { left: `${pct}%` }]} />
+            </View>
+          </Pressable>
+
           <View style={styles.timeRow}>
             <Text style={styles.timeText}>{formatDurationSeconds(currentTimeSec)}</Text>
             <Text style={styles.timeText}>{formatDurationSeconds(durationSec)}</Text>
           </View>
         </View>
 
+        {/* Transport Controls */}
         <View style={styles.transportRow}>
           <Pressable
             onPress={playPrevTrack}
@@ -98,7 +149,7 @@ export function MusicScreen() {
             accessibilityRole="button"
             accessibilityLabel="Previous track"
           >
-            <Ionicons name="play-skip-back" size={19} color={Colors.textPrimary} />
+            <Ionicons name="play-skip-back" size={20} color={Colors.textPrimary} />
           </Pressable>
 
           <Pressable
@@ -109,9 +160,9 @@ export function MusicScreen() {
           >
             <Ionicons
               name={isPlaying ? 'pause' : 'play'}
-              size={20}
+              size={24}
               color={Colors.textInverse}
-              style={!isPlaying ? { marginLeft: 2 } : undefined}
+              style={!isPlaying ? { marginLeft: 2.5 } : undefined}
             />
           </Pressable>
 
@@ -121,102 +172,112 @@ export function MusicScreen() {
             accessibilityRole="button"
             accessibilityLabel="Next track"
           >
-            <Ionicons name="play-skip-forward" size={19} color={Colors.textPrimary} />
+            <Ionicons name="play-skip-forward" size={20} color={Colors.textPrimary} />
           </Pressable>
         </View>
 
-        {/* Inline 1-Tap Stem Isolator Pills */}
-        <View style={styles.stemSection}>
-          <Text style={styles.stemLabel}>HEAR BY INSTRUMENT (TAP TO SOLO)</Text>
-          <View style={styles.stemWrap}>
-            <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                resetMixer();
-              }}
-              style={[styles.stemChip, soloStem === null && styles.stemChipActive]}
-            >
-              <Text style={[styles.stemChipText, soloStem === null && { color: Colors.textInverse }]}>
-                Full Mix
-              </Text>
-            </Pressable>
+        {/* 1-Tap Stem Isolation Strip */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.stemScroll}
+        >
+          <Pressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              resetMixer();
+            }}
+            style={[styles.stemChip, soloStem === null && styles.stemChipActive]}
+          >
+            <Text style={[styles.stemChipText, soloStem === null && { color: Colors.textInverse }]}>
+              Full Mix
+            </Text>
+          </Pressable>
 
-            {STEMS_META.map((stem) => {
-              const active = soloStem === stem.key;
-              return (
-                <Pressable
-                  key={stem.key}
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    toggleStemSolo(stem.key);
-                  }}
-                  style={[styles.stemChip, active && styles.stemChipActive]}
-                >
-                  <Text style={[styles.stemChipText, active && { color: Colors.textInverse }]}>
-                    {stem.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      </View>
-
-      {/* Clean Track Queue */}
-      <View style={styles.listSection}>
-        <Text style={styles.sectionLabel}>ALL TRACKS ({tracks.length})</Text>
-        <View style={styles.listCard}>
-          {tracks.map((track, idx) => {
-            const active = idx === currentTrackIndex;
-            const saved = savedTrackIds.includes(track.slug);
-            const cover = BrandAssets.covers[track.slug] || BrandAssets.logo;
+          {STEMS_META.map((stem) => {
+            const active = soloStem === stem.key;
             return (
-              <View key={track.slug}>
-                <Pressable
-                  onPress={() => selectTrack(idx, true)}
-                  style={({ pressed }) => [
-                    styles.trackRow,
-                    active && styles.trackRowActive,
-                    pressed && { opacity: 0.85 },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Play ${track.title}`}
-                >
-                  <Image source={cover} style={styles.trackThumb} />
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text
-                      style={[styles.trackTitle, active && { color: Colors.accentBlue }]}
-                      numberOfLines={1}
-                    >
-                      {track.title}
-                    </Text>
-                    <Text style={styles.trackArtist} numberOfLines={1}>
-                      {track.artist}
-                    </Text>
-                  </View>
-                  <Text style={styles.trackDur}>{formatDurationSeconds(track.durationSec)}</Text>
-                  <Pressable
-                    onPress={async (e) => {
-                      e.stopPropagation();
-                      const nowSaved = await toggleSavedTrack(track.slug);
-                      showToast(nowSaved ? `Saved ${track.title}` : `Removed ${track.title}`);
-                    }}
-                    style={styles.heartBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Toggle save for ${track.title}`}
-                  >
-                    <Ionicons
-                      name={saved ? 'heart' : 'heart-outline'}
-                      size={18}
-                      color={saved ? Colors.accentRed : Colors.textMuted}
-                    />
-                  </Pressable>
-                </Pressable>
-                {idx < tracks.length - 1 ? <View style={styles.rowDivider} /> : null}
-              </View>
+              <Pressable
+                key={stem.key}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  toggleStemSolo(stem.key);
+                }}
+                style={[styles.stemChip, active && styles.stemChipActive]}
+              >
+                <Text style={[styles.stemChipText, active && { color: Colors.textInverse }]}>
+                  {stem.label}
+                </Text>
+              </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
+      </LinearGradient>
+
+      {/* Borderless Studio Track Queue */}
+      <View style={styles.queueBlock}>
+        <Text style={styles.queueHeading}>Studio Catalog</Text>
+
+        {tracks.map((track, idx) => {
+          const active = idx === currentTrackIndex;
+          const saved = savedTrackIds.includes(track.slug);
+          const cover = BrandAssets.covers[track.slug] || BrandAssets.logo;
+          return (
+            <Pressable
+              key={track.slug}
+              onPress={() => selectTrack(idx, true)}
+              style={({ pressed }) => [
+                styles.trackRow,
+                active && styles.trackRowActive,
+                pressed && { opacity: 0.84 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={`Play ${track.title}`}
+            >
+              <View style={styles.trackThumbWrap}>
+                <StudioImage source={cover} style={styles.trackThumb} />
+                {active ? (
+                  <View style={styles.playingOverlay}>
+                    <Ionicons
+                      name={isPlaying ? 'volume-high' : 'play'}
+                      size={15}
+                      color={Colors.accentWhite}
+                    />
+                  </View>
+                ) : null}
+              </View>
+
+              <View style={styles.trackMeta}>
+                <Text
+                  style={[styles.rowTitle, active && { color: Colors.accentBlue }]}
+                  numberOfLines={1}
+                >
+                  {track.title}
+                </Text>
+                <Text style={styles.rowSub} numberOfLines={1}>
+                  {track.artist} · {formatDurationSeconds(track.durationSec)}
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={async (e) => {
+                  e.stopPropagation();
+                  const nowSaved = await toggleSavedTrack(track.slug);
+                  showToast(nowSaved ? `Saved ${track.title}` : `Removed ${track.title}`);
+                }}
+                style={styles.heartBtn}
+                accessibilityRole="button"
+                accessibilityLabel={`Toggle save for ${track.title}`}
+              >
+                <Ionicons
+                  name={saved ? 'heart' : 'heart-outline'}
+                  size={19}
+                  color={saved ? Colors.accentRed : Colors.textMuted}
+                />
+              </Pressable>
+            </Pressable>
+          );
+        })}
       </View>
     </ScrollView>
   );
@@ -228,86 +289,110 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   content: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
     paddingBottom: Spacing.xxxl,
     gap: Spacing.lg,
   },
-  headerBlock: {
+  ambientStage: {
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.md,
+    gap: Spacing.md,
+  },
+  heroRow: {
+    paddingHorizontal: Spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+  },
+  coverWrap: {
+    width: 96,
+    height: 96,
+    borderRadius: Radii.lg,
+    overflow: 'hidden',
+    backgroundColor: Colors.surfaceElevated,
+  },
+  heroCover: {
+    width: '100%',
+    height: '100%',
+  },
+  metaCol: {
+    flex: 1,
     gap: 4,
   },
-  pageTitle: {
-    fontSize: 24,
-    lineHeight: 28,
-  },
-  pageSub: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 13,
-    color: Colors.textSecondary,
-    lineHeight: 19,
-  },
-  playerCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    padding: Spacing.lg,
-    gap: Spacing.md,
-  },
-  playerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  playerCover: {
-    width: 64,
-    height: 64,
-    borderRadius: Radii.md,
-  },
-  playerGenre: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 10.5,
-    letterSpacing: 0.6,
+  genreLabel: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
     color: Colors.accentBlue,
-    textTransform: 'uppercase',
   },
-  playerTitle: {
-    fontFamily: Fonts.displaySemiBold,
-    fontSize: 17,
+  trackTitle: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 21,
+    lineHeight: 26,
     color: Colors.textPrimary,
   },
-  playerArtist: {
+  artistText: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12.5,
-    color: Colors.textSecondary,
+    fontSize: 13,
+    color: 'rgba(244, 244, 245, 0.78)',
   },
-  mixConsoleBtn: {
+  quickActionRow: {
+    paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    gap: 8,
+  },
+  consolePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.chipSurface,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: Radii.pill,
   },
-  mixConsoleText: {
+  consoleText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 12.5,
+    color: Colors.textPrimary,
+  },
+  smallPill: {
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    backgroundColor: Colors.chipSurface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  smallPillText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12,
     color: Colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
-  progressSection: {
-    gap: 5,
+  scrubberBlock: {
+    paddingHorizontal: Spacing.lg,
+    gap: 4,
   },
-  progressTrack: {
+  scrubberHit: {
+    paddingVertical: 8,
+  },
+  scrubberTrack: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: Colors.surfaceHighest,
-    overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    justifyContent: 'center',
+    position: 'relative',
   },
-  progressFill: {
+  scrubberFill: {
     height: '100%',
+    borderRadius: 2,
+    backgroundColor: Colors.accentWhite,
+  },
+  scrubberThumb: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginLeft: -6,
     backgroundColor: Colors.accentWhite,
   },
   timeRow: {
@@ -317,123 +402,110 @@ const styles = StyleSheet.create({
   timeText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 11,
-    color: Colors.textMuted,
+    color: 'rgba(244,244,245,0.68)',
     fontVariant: ['tabular-nums'],
   },
   transportRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 24,
+    gap: 28,
   },
   secBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   playBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stemSection: {
-    borderTopWidth: 1,
-    borderTopColor: Colors.borderSubtle,
-    paddingTop: Spacing.md,
+  stemScroll: {
+    paddingHorizontal: Spacing.lg,
     gap: 8,
-  },
-  stemLabel: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 10.5,
-    letterSpacing: 0.9,
-    color: Colors.textMuted,
-  },
-  stemWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 7,
+    paddingTop: 4,
   },
   stemChip: {
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    paddingHorizontal: 11,
-    paddingVertical: 7,
+    backgroundColor: Colors.chipSurface,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: Radii.pill,
   },
   stemChipActive: {
     backgroundColor: Colors.accentWhite,
-    borderColor: Colors.accentWhite,
   },
   stemChipText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 12,
+    fontSize: 12.5,
     color: Colors.textPrimary,
   },
-  listSection: {
-    gap: Spacing.sm,
+  queueBlock: {
+    gap: Spacing.xs,
   },
-  sectionLabel: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11,
-    letterSpacing: 1,
-    color: Colors.textMuted,
-  },
-  listCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    overflow: 'hidden',
+  queueHeading: {
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.xs,
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 17.5,
+    color: Colors.textPrimary,
+    letterSpacing: -0.3,
   },
   trackRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 12,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 10,
   },
   trackRowActive: {
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+  },
+  trackThumbWrap: {
+    width: 52,
+    height: 52,
+    borderRadius: 8,
+    overflow: 'hidden',
+    position: 'relative',
   },
   trackThumb: {
-    width: 46,
-    height: 46,
-    borderRadius: 8,
+    width: '100%',
+    height: '100%',
   },
-  trackTitle: {
+  playingOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.52)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trackMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  rowTitle: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 14.5,
     color: Colors.textPrimary,
   },
-  trackArtist: {
+  rowSub: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 12,
     color: Colors.textSecondary,
   },
-  trackDur: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11.5,
-    color: Colors.textMuted,
-    fontVariant: ['tabular-nums'],
-  },
   heartBtn: {
-    width: 34,
-    height: 34,
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  rowDivider: {
-    height: 1,
-    backgroundColor: Colors.borderSubtle,
-    marginHorizontal: Spacing.md,
   },
 });

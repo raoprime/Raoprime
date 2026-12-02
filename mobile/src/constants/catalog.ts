@@ -123,10 +123,61 @@ export const DEMO_GENRES = [
   'Other',
 ] as const;
 
+export const DEMO_GENRE_OPTIONS: Array<{
+  label: (typeof DEMO_GENRES)[number];
+  icon: 'musical-notes-outline' | 'mic-outline' | 'sparkles-outline' | 'flame-outline' | 'headset-outline' | 'layers-outline';
+}> = [
+  { label: 'Indie Acoustic', icon: 'musical-notes-outline' },
+  { label: 'Hip-Hop / Rap', icon: 'mic-outline' },
+  { label: 'Sufi Classical', icon: 'sparkles-outline' },
+  { label: 'Haryanvi / Folk', icon: 'flame-outline' },
+  { label: 'Lofi Chill', icon: 'headset-outline' },
+  { label: 'Other', icon: 'layers-outline' },
+];
+
+export const CURATED_SHORTS_FALLBACK = [
+  {
+    id: 'FSpNsvLyInQ',
+    title: 'ANGAD 2 Pan India Film | Amit Saini Rohtakiya',
+    tag: 'SHORTS',
+    duration: 'Short',
+    views: 22,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/FSpNsvLyInQ/oar1.jpg',
+  },
+  {
+    id: 'mrwHyQo9D08',
+    title: 'ANGAD 2: THE KHAGAD | Amit Saini Rohtakiya',
+    tag: 'SHORTS',
+    duration: 'Short',
+    views: 14,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/mrwHyQo9D08/oar1.jpg',
+  },
+  {
+    id: 'TYPrn2GZXto',
+    title: 'Raja Gujjar Fan Moment #Shorts',
+    tag: 'SHORTS',
+    duration: 'Short',
+    views: 1100,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/TYPrn2GZXto/oar1.jpg',
+  },
+  {
+    id: 'YGtzhlbuAK0',
+    title: 'Africa Tak Pahuncha Haryanvi Song DON! #Shorts',
+    tag: 'SHORTS',
+    duration: 'Short',
+    views: 686,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/YGtzhlbuAK0/oar1.jpg',
+  },
+];
+
 export function getStemAudioUrl(baseUrl: string, slug: string, stem: StemMeta['key']): string {
   const cleanBase = baseUrl.replace(/\/+$/, '');
   return `${cleanBase}/assets/audio/${slug}_${stem}.wav`;
 }
 
-export const APP_VERSION = '1.5.0';
-export const APP_VERSION_CODE = 6;
+export const APP_VERSION = '2.0.0';
+export const APP_VERSION_CODE = 7;

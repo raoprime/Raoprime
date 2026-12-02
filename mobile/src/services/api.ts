@@ -337,6 +337,7 @@ export async function uploadChatFileChunked(
 export async function submitStudioDemo(
   baseUrl: string,
   payload: {
+    chatId?: string;
     artistName: string;
     trackTitle: string;
     genre: string;
@@ -354,6 +355,7 @@ export async function submitStudioDemo(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        chatId: payload.chatId?.trim() ?? '',
         artistName: payload.artistName.trim(),
         trackTitle: payload.trackTitle.trim(),
         genre: payload.genre,
@@ -365,6 +367,7 @@ export async function submitStudioDemo(
   }
 
   const form = new FormData();
+  if (payload.chatId?.trim()) form.append('chatId', payload.chatId.trim());
   form.append('artistName', payload.artistName.trim());
   form.append('trackTitle', payload.trackTitle.trim());
   form.append('genre', payload.genre);
@@ -387,4 +390,14 @@ export async function submitStudioDemo(
     method: 'POST',
     body: form,
   }, 60000);
+}
+
+export async function fetchArtistDemos(
+  baseUrl: string,
+  chatId: string,
+  signal?: AbortSignal,
+): Promise<{ success: boolean; demos: DemoSubmissionRecord[] }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  const url = `${clean}/api/demos/mine?chatId=${encodeURIComponent(chatId)}`;
+  return requestJson(url, { method: 'GET' }, 15000, signal);
 }

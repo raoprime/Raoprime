@@ -86,6 +86,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   soloRef.current = soloStem;
 
   const currentTrack = RAOPRIME_TRACKS[currentTrackIndex] ?? RAOPRIME_TRACKS[0];
+  const currentTrackIndexRef = useRef(currentTrackIndex);
+  currentTrackIndexRef.current = currentTrackIndex;
+  const selectTrackRef = useRef<(index: number, autoPlay?: boolean) => void>(() => {});
 
   // Configure background playback audio mode once
   useEffect(() => {
@@ -169,12 +172,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
               setDurationSec(status.duration);
             }
             if (status.didJustFinish) {
-              setIsPlaying(false);
-              setCurrentTimeSec(0);
-              for (const meta of STEMS_META) {
-                playersRef.current[meta.key]?.pause();
-                playersRef.current[meta.key]?.seekTo(0).catch(() => {});
-              }
+              const nextIdx = (currentTrackIndexRef.current + 1) % RAOPRIME_TRACKS.length;
+              setTimeout(() => {
+                selectTrackRef.current(nextIdx, true);
+              }, 120);
             }
           });
 
@@ -236,6 +237,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     },
     [ensurePlayersForTrack, pauseLoadedStems, playLoadedStems],
   );
+  selectTrackRef.current = selectTrack;
 
   const togglePlayPause = useCallback(() => {
     triggerImpactHaptic();

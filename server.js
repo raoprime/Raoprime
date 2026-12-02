@@ -155,13 +155,13 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Official Android APK Direct Download (must run before static middleware for strict MIME headers)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v1.5.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v2.0.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   if (!fs.existsSync(ANDROID_APK_PATH)) {
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v1.5.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v2.0.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -185,11 +185,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '1.5.0',
-    latestVersionCode: 6,
+    latestVersion: '2.0.0',
+    latestVersionCode: 7,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: '100% native YouTube-style Home feed, WhatsApp-style keyboard-safe Chat, and built-in Android APK auto-updater.'
+    releaseNotes: 'Full YouTube x Instagram native Android redesign: balanced Top Bar, frosted Bottom Bar, 9:16 Portrait Shorts, in-app Watch Sheet, Music ambient stems, and 10-second Submit.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -2453,6 +2453,7 @@ app.post('/api/demos/submit', async (req, res) => {
         const trackUrl = (fields.trackUrl || '').slice(0, 500);
         const contactInfo = (fields.contactInfo || '').slice(0, 160);
         const story = (fields.story || '').slice(0, 2000);
+        const demoChatId = (fields.chatId || '').trim().slice(0, 80);
 
         if (!artistName || !trackTitle) {
           return res.status(400).json({ success: false, error: 'Artist name and track title are required.' });
@@ -2463,6 +2464,7 @@ app.post('/api/demos/submit', async (req, res) => {
 
         const entry = {
           id: 'demo_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'),
+          chatId: demoChatId || null,
           artistName,
           trackTitle,
           genre,
@@ -2496,6 +2498,7 @@ app.post('/api/demos/submit', async (req, res) => {
     const trackUrl = String(req.body.trackUrl || '').trim().slice(0, 500);
     const contactInfo = String(req.body.contactInfo || '').trim().slice(0, 160);
     const story = String(req.body.story || '').trim().slice(0, 2000);
+    const demoChatId = String(req.body.chatId || '').trim().slice(0, 80);
 
     if (!artistName || !trackTitle) {
       return res.status(400).json({ success: false, error: 'Artist name and track title are required.' });
@@ -2506,6 +2509,7 @@ app.post('/api/demos/submit', async (req, res) => {
 
     const entry = {
       id: 'demo_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'),
+      chatId: demoChatId || null,
       artistName,
       trackTitle,
       genre,
@@ -2521,6 +2525,29 @@ app.post('/api/demos/submit', async (req, res) => {
   } catch (err) {
     res.status(500).json({ success: false, error: err.message });
   }
+});
+
+// Scoped artist demo status sync for Mobile & Notifications inbox
+app.get('/api/demos/mine', (req, res) => {
+  const room = String(req.query.chatId || '').trim().toLowerCase();
+  if (!room || room.length < 2) {
+    return res.json({ success: true, demos: [] });
+  }
+  const safeList = loadSubmissions()
+    .filter(d => String(d.chatId || '').trim().toLowerCase() === room)
+    .slice(0, 25)
+    .map(({ id, artistName, trackTitle, genre, trackUrl, file, status, submittedAt, reviewedAt }) => ({
+      id,
+      artistName,
+      trackTitle,
+      genre,
+      trackUrl: trackUrl || null,
+      file: file ? { originalName: file.originalName, storedName: file.storedName, formattedSize: file.formattedSize, mimeType: file.mimeType } : null,
+      status: status || 'pending',
+      submittedAt,
+      reviewedAt: reviewedAt || null
+    }));
+  res.json({ success: true, demos: safeList });
 });
 
 app.get('/api/demos/audio/:storedName', requireAdminAuth, (req, res) => {
@@ -2577,31 +2604,85 @@ const CURATED_YT_VIDEOS = [
     id: 'fWc-2UZcik4',
     title: 'Amit Saini Rohtakiya Live | Studio Live Session',
     tag: 'STUDIO LIVE',
-    duration: 'Live Session',
-    thumbnail: 'https://i.ytimg.com/vi/fWc-2UZcik4/mqdefault.jpg'
+    duration: '6:43',
+    views: 109,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/fWc-2UZcik4/hqdefault.jpg'
   },
   {
     id: 'M4WhzE6H8MA',
     title: 'Jai Ganesh Deva | Ganesh Bhajan Special',
     tag: 'DEVOTIONAL',
-    duration: 'Official Audio',
-    thumbnail: 'https://i.ytimg.com/vi/M4WhzE6H8MA/mqdefault.jpg'
+    duration: '3:10',
+    views: 38,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/M4WhzE6H8MA/hqdefault.jpg'
   },
   {
     id: 'YgBO2pRpBdQ',
     title: 'ROHTAK 4 (Official Video) | Amit Saini Rohtakiya',
     tag: 'OFFICIAL VIDEO',
-    duration: 'Music Video',
-    thumbnail: 'https://i.ytimg.com/vi/YgBO2pRpBdQ/mqdefault.jpg'
+    duration: '3:03',
+    views: 431,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/YgBO2pRpBdQ/hqdefault.jpg'
   },
   {
     id: '9N0Vyu7CbiY',
     title: 'Shiva Choudhary | Live Show Journey 2026',
     tag: 'STAGE LIVE',
     duration: 'Live Show',
-    thumbnail: 'https://i.ytimg.com/vi/9N0Vyu7CbiY/mqdefault.jpg'
+    views: 250,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/9N0Vyu7CbiY/hqdefault.jpg'
   }
 ];
+
+const CURATED_YT_SHORTS = [
+  {
+    id: 'FSpNsvLyInQ',
+    title: 'ANGAD 2 Pan India Film | Amit Saini Rohtakiya',
+    tag: 'SHORTS',
+    duration: 'Short',
+    views: 22,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/FSpNsvLyInQ/oar1.jpg'
+  },
+  {
+    id: 'mrwHyQo9D08',
+    title: 'ANGAD 2: THE KHAGAD | Amit Saini Rohtakiya',
+    tag: 'SHORTS',
+    duration: 'Short',
+    views: 14,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/mrwHyQo9D08/oar1.jpg'
+  },
+  {
+    id: 'TYPrn2GZXto',
+    title: 'Raja Gujjar Fan Moment #Shorts',
+    tag: 'SHORTS',
+    duration: 'Short',
+    views: 1100,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/TYPrn2GZXto/oar1.jpg'
+  },
+  {
+    id: 'YGtzhlbuAK0',
+    title: 'Africa Tak Pahuncha Haryanvi Song DON! #Shorts',
+    tag: 'SHORTS',
+    duration: 'Short',
+    views: 686,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/YGtzhlbuAK0/oar1.jpg'
+  }
+];
+
+function decodeYtEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
 
 let ytFeedCache = { fetchedAt: 0, payload: null };
 
@@ -2621,32 +2702,74 @@ app.get('/api/youtube/videos', async (req, res) => {
     clearTimeout(timer);
     if (rssRes.ok) {
       const xml = await rssRes.text();
-      latestFromRss = [...xml.matchAll(/<entry>.*?<yt:videoId>([^<]+)<\/yt:videoId>.*?<title>([^<]+)<\/title>.*?<published>([^<]+)<\/published>.*?<media:statistics views="([^"]+)"/gs)].map(m => ({
-        id: m[1],
-        title: m[2].replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'"),
-        published: m[3],
-        views: Number(m[4] || 0),
-        thumbnail: `https://i.ytimg.com/vi/${m[1]}/mqdefault.jpg`
-      })).slice(0, 8);
+      const blocks = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+      latestFromRss = blocks.map(entryXml => {
+        const id = (entryXml.match(/<yt:videoId>([^<]+)<\/yt:videoId>/) || [])[1] || '';
+        const rawTitle = (entryXml.match(/<title>([^<]+)<\/title>/) || [])[1] || '';
+        const href = (entryXml.match(/<link rel="alternate" href="([^"]+)"/) || [])[1] || '';
+        const published = (entryXml.match(/<published>([^<]+)<\/published>/) || [])[1] || '';
+        const views = Number((entryXml.match(/<media:statistics views="([^"]+)"/) || [])[1] || 0);
+        if (!id) return null;
+        const title = decodeYtEntities(rawTitle);
+        const isShort = /\/shorts\//i.test(href) || /#shorts?\b/i.test(title);
+        return {
+          id,
+          title,
+          published,
+          views,
+          isShort,
+          tag: isShort ? 'SHORTS' : 'NEW RELEASE',
+          duration: isShort ? 'Short' : undefined,
+          thumbnail: isShort
+            ? `https://i.ytimg.com/vi/${id}/oar1.jpg`
+            : `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+        };
+      }).filter(Boolean).slice(0, 15);
     }
   } catch (e) {
     // Fallback cleanly to curated @raoprime tracks
   }
 
+  const videoMap = new Map();
+  const shortMap = new Map();
+  for (const item of [...CURATED_YT_VIDEOS, ...latestFromRss.filter(v => !v.isShort)]) {
+    if (!videoMap.has(item.id)) videoMap.set(item.id, item);
+  }
+  for (const item of [...latestFromRss.filter(v => v.isShort), ...CURATED_YT_SHORTS]) {
+    if (!shortMap.has(item.id)) shortMap.set(item.id, item);
+  }
+
+  const videos = Array.from(videoMap.values());
+  const shorts = Array.from(shortMap.values());
   const payload = {
     success: true,
     channel: {
       handle: '@raoprime',
       name: 'Raoprime',
       url: 'https://www.youtube.com/@raoprime',
-      subscribers: '5.95K+',
-      videoCount: '627+'
+      subscribers: '5.96K+',
+      videoCount: '632+'
     },
     featured: CURATED_YT_VIDEOS,
-    latest: latestFromRss.length ? latestFromRss : CURATED_YT_VIDEOS
+    videos,
+    shorts,
+    latest: latestFromRss.length ? latestFromRss : [...CURATED_YT_VIDEOS, ...CURATED_YT_SHORTS]
   };
   ytFeedCache = { fetchedAt: now, payload };
   res.json(payload);
+});
+
+// Safe HTTPS YouTube player wrapper for Android In-App Watch & Shorts WebViews (prevents Error 150/153)
+app.get('/embed/:videoId', (req, res) => {
+  const videoId = String(req.params.videoId || '').trim();
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
+    return res.status(400).send('Invalid video ID');
+  }
+  const muted = req.query.mute === '1' ? '1' : '0';
+  const loop = req.query.loop === '1' ? `&loop=1&playlist=${videoId}` : '';
+  const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&mute=${muted}${loop}`;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  return res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:#09090B;overflow:hidden}iframe{width:100%;height:100%;border:0}</style></head><body><iframe src="${src}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>`);
 });
 
 // Dedicated Studio Collaboration Lounge Routes

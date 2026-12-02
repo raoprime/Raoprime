@@ -2,13 +2,17 @@
 import {
   appendUniqueMessage,
   formatCompactViews,
+  formatDemoStatusLabel,
   formatDurationSeconds,
   getAvatarInitial,
   getDisplayName,
+  isShortVideoItem,
   mergeChatMessages,
   parseRoomCodeInput,
+  searchMediaCatalog,
+  splitYoutubeFeed,
 } from './message-helpers';
-import type { ChatMessage, UserProfile } from '../types/raoprime';
+import type { ChatMessage, StudioTrack, UserProfile, YouTubeFeedResponse } from '../types/raoprime';
 
 describe('Raoprime Ecosystem Mobile Helpers', () => {
   test('extracts normalized room ID from Raoprime Web chat links and handles', () => {
@@ -104,5 +108,59 @@ describe('Raoprime Ecosystem Mobile Helpers', () => {
     expect(getAvatarInitial(p)).toBe('C');
     expect(getDisplayName({ ...p, name: 'Meera' })).toBe('Meera');
     expect(getAvatarInitial({ ...p, name: 'Meera' })).toBe('M');
+  });
+
+  test('separates portrait Shorts from landscape Studio Videos without duplication', () => {
+    const feed: YouTubeFeedResponse = {
+      success: true,
+      channel: {
+        handle: '@raoprime',
+        name: 'Raoprime',
+        url: 'https://www.youtube.com/@raoprime',
+        subscribers: '5.96K+',
+        videoCount: '632+',
+      },
+      featured: [
+        { id: 'vid1', title: 'Amit Saini Live Session', tag: 'STUDIO LIVE', thumbnail: 'https://i.ytimg.com/vi/vid1/hqdefault.jpg' },
+      ],
+      latest: [
+        { id: 'vid1', title: 'Amit Saini Live Session', thumbnail: 'https://i.ytimg.com/vi/vid1/hqdefault.jpg' },
+        { id: 'sh1', title: 'Raja Gujjar Moment #Shorts', thumbnail: 'https://i.ytimg.com/vi/sh1/oar1.jpg' },
+        { id: 'sh2', title: 'ANGAD 2 Promo', isShort: true, thumbnail: 'https://i.ytimg.com/vi/sh2/oar1.jpg' },
+      ],
+    };
+
+    expect(isShortVideoItem(feed.latest[1])).toBe(true);
+    expect(isShortVideoItem(feed.featured[0])).toBe(false);
+
+    const { videos, shorts } = splitYoutubeFeed(feed);
+    expect(videos.map((v) => v.id)).toEqual(['vid1']);
+    expect(shorts.map((s) => s.id)).toEqual(['sh1', 'sh2']);
+  });
+
+  test('searches videos, shorts, and studio stems accurately and maps demo status labels', () => {
+    const tracks: StudioTrack[] = [
+      {
+        slug: 'midnight-ragas',
+        title: 'Midnight Ragas',
+        artist: 'Raoprime Collective',
+        genre: 'Indie Sitar Fusion',
+        durationSec: 20,
+        ambientHex: '#2C1B12',
+        ytUrl: 'https://www.youtube.com/@raoprime',
+        thumbPath: '/assets/cover-acoustic.jpg',
+      },
+    ];
+    const hits = searchMediaCatalog(
+      'ragas',
+      [{ id: 'v1', title: 'Studio Session', thumbnail: 'https://i.ytimg.com/vi/v1/hqdefault.jpg' }],
+      [{ id: 's1', title: 'Short Clip', isShort: true, thumbnail: 'https://i.ytimg.com/vi/s1/oar1.jpg' }],
+      tracks,
+    );
+    expect(hits.tracks).toHaveLength(1);
+    expect(hits.videos).toHaveLength(0);
+    expect(formatDemoStatusLabel('shortlisted')).toBe('Shortlisted');
+    expect(formatDemoStatusLabel('reviewed')).toBe('Reviewed');
+    expect(formatDemoStatusLabel('pending')).toBe('In A&R Review');
   });
 });

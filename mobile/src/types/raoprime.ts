@@ -24,6 +24,7 @@ export interface YouTubeVideoItem {
   duration?: string;
   published?: string;
   views?: number;
+  isShort?: boolean;
   thumbnail: string;
 }
 
@@ -39,6 +40,8 @@ export interface YouTubeFeedResponse {
   success: boolean;
   channel: YouTubeChannelInfo;
   featured: YouTubeVideoItem[];
+  videos?: YouTubeVideoItem[];
+  shorts?: YouTubeVideoItem[];
   latest: YouTubeVideoItem[];
 }
 

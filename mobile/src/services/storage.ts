@@ -27,7 +27,7 @@ export interface StoredDemoEntry {
   releaseLink?: string;
   fileName?: string;
   submittedAt: string;
-  status: 'In A&R Review' | 'Queued';
+  status: string;
 }
 
 export function generateGuestRoomId(): string {

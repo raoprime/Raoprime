@@ -28,16 +28,15 @@ import * as WebBrowser from 'expo-web-browser';
 import { BrandAssets, STUDIO_HIGHLIGHTS } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
-import type { ChatMessage, ReplyQuote, StoryHighlight } from '../types/raoprime';
+import type { ChatMessage, ReplyQuote } from '../types/raoprime';
 import { triggerImpactHaptic, triggerSelectionHaptic } from '../utils/haptics';
 import { formatDurationSeconds, formatTimeShort } from '../utils/message-helpers';
-import { ThemedText } from '../components/themed-text';
 import { VerifiedBadge } from '../components/verified-badge';
 
 const QUICK_PROMPTS = [
-  { label: 'Mix feedback', text: 'Sharing a vocal take for studio mix feedback.' },
-  { label: 'Release charter', text: 'Tell me about your 100% artist ownership release charter.' },
-  { label: '@raoprime live', text: 'Interested in pitching a live studio session for @raoprime.' },
+  { label: 'Mix feedback', icon: 'options-outline' as const, text: 'Sharing a vocal take for studio mix feedback.' },
+  { label: 'Release charter', icon: 'shield-checkmark-outline' as const, text: 'Tell me about your 100% artist ownership release charter.' },
+  { label: '@raoprime live', icon: 'radio-outline' as const, text: 'Interested in pitching a live studio session for @raoprime.' },
 ];
 
 const QUICK_REACTIONS = ['❤️', '🔥', '👍', '🎧'];
@@ -78,7 +77,8 @@ export function ChatScreen() {
     isRoomEnded,
     wsStatus,
     isServerOnline,
-    setActiveTab,
+    popTabHistory,
+    setActiveStoryIndex,
     refreshChat,
     sendText,
     sendAttachment,
@@ -93,7 +93,6 @@ export function ChatScreen() {
   const [replyTo, setReplyTo] = useState<ReplyQuote | null>(null);
   const [editingMsg, setEditingMsg] = useState<ChatMessage | null>(null);
   const [actionMsg, setActionMsg] = useState<ChatMessage | null>(null);
-  const [activeStory, setActiveStory] = useState<StoryHighlight | null>(null);
   const [attachModalOpen, setAttachModalOpen] = useState(false);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
@@ -401,15 +400,24 @@ export function ChatScreen() {
 
                 {isAttachment ? (
                   <View style={styles.fileCard}>
-                    <Ionicons
-                      name={isAudioFile ? 'musical-notes' : 'document-attach'}
-                      size={18}
-                      color={Colors.accentWhite}
-                    />
-                    <View style={{ flex: 1 }}>
+                    <View style={styles.filePlayDot}>
+                      <Ionicons
+                        name={isAudioFile ? 'play' : 'document-attach'}
+                        size={15}
+                        color={Colors.textInverse}
+                      />
+                    </View>
+                    <View style={{ flex: 1, gap: 3 }}>
                       <Text style={styles.fileTitle} numberOfLines={1}>
                         {item.type === 'voice' ? 'Voice Note' : item.fileName || 'Attachment'}
                       </Text>
+                      {isAudioFile ? (
+                        <View style={styles.waveRow}>
+                          {[8, 14, 10, 18, 12, 16, 9, 15, 11, 13, 8, 14].map((h, i) => (
+                            <View key={i} style={[styles.waveBar, { height: h }]} />
+                          ))}
+                        </View>
+                      ) : null}
                       <Text style={styles.fileSub}>
                         {item.formattedSize || (isAudioFile ? 'Tap to listen' : 'Tap to view')}
                       </Text>
@@ -465,26 +473,28 @@ export function ChatScreen() {
         <VerifiedBadge size={15} color={Colors.accentBlue} />
       </View>
       <Text style={styles.bannerDesc}>
-        Room @{chatId} · Direct channel for stems, vocals &amp; A&amp;R feedback.
+        @{chatId} · Direct studio line for vocals &amp; mixes
       </Text>
 
-      {messages.length === 0 ? (
-        <View style={styles.starterChips}>
-          {QUICK_PROMPTS.map((p) => (
-            <Pressable
-              key={p.label}
-              onPress={() => {
-                triggerSelectionHaptic();
-                sendText(p.text);
-              }}
-              style={({ pressed }) => [styles.starterChip, pressed && { opacity: 0.8 }]}
-              accessibilityRole="button"
-            >
-              <Text style={styles.starterChipText}>{p.label}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.bannerStoriesRow}
+      >
+        {STUDIO_HIGHLIGHTS.map((h, idx) => (
+          <Pressable
+            key={h.id}
+            onPress={() => {
+              triggerSelectionHaptic();
+              setActiveStoryIndex(idx);
+            }}
+            style={styles.bannerStoryChip}
+          >
+            <View style={[styles.bannerStoryDot, { backgroundColor: h.ringColor }]} />
+            <Text style={styles.bannerStoryLabel}>{h.label}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
     </View>
   );
 
@@ -496,7 +506,7 @@ export function ChatScreen() {
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
-              setActiveTab('home');
+              popTabHistory();
             }}
             style={({ pressed }) => [styles.backBtn, pressed && { opacity: 0.7 }]}
             accessibilityRole="button"
@@ -508,7 +518,7 @@ export function ChatScreen() {
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
-              setActiveStory(STUDIO_HIGHLIGHTS[0]);
+              setActiveStoryIndex(0);
             }}
             style={styles.avatarWrap}
             accessibilityRole="button"
@@ -638,6 +648,31 @@ export function ChatScreen() {
           </View>
         ) : null}
 
+        {!messagesLoading && messages.length === 0 && !isRoomEnded ? (
+          <View style={styles.bottomStarterDock}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.bottomStarterScroll}
+            >
+              {QUICK_PROMPTS.map((p) => (
+                <Pressable
+                  key={p.label}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    sendText(p.text);
+                  }}
+                  style={({ pressed }) => [styles.starterCard, pressed && { opacity: 0.82 }]}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name={p.icon} size={15} color={Colors.accentBlue} />
+                  <Text style={styles.starterChipText}>{p.label}</Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
+
         {isRoomEnded ? (
           <View style={styles.endedNotice}>
             <Text style={styles.endedText}>Session archived. Switch handles in You tab.</Text>
@@ -757,37 +792,6 @@ export function ChatScreen() {
             </View>
           </Pressable>
         </Pressable>
-      </Modal>
-
-      {/* Story Modal */}
-      <Modal
-        visible={Boolean(activeStory)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setActiveStory(null)}
-      >
-        <View style={styles.storyOverlay}>
-          {activeStory ? (
-            <View style={styles.storyCard}>
-              <View style={styles.storyTopRow}>
-                <Text style={styles.storyBadgeText}>{activeStory.badgeText}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Close story"
-                  onPress={() => setActiveStory(null)}
-                >
-                  <Ionicons name="close" size={24} color={Colors.accentWhite} />
-                </Pressable>
-              </View>
-              <ThemedText variant="heroTitle" style={{ marginTop: Spacing.md }}>
-                {activeStory.title}
-              </ThemedText>
-              <ThemedText variant="body" style={{ color: Colors.textSecondary, marginTop: 8 }}>
-                {activeStory.subtitle}
-              </ThemedText>
-            </View>
-          ) : null}
-        </View>
       </Modal>
 
       {/* Message Actions Modal */}
@@ -1013,19 +1017,49 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: 'center',
   },
-  starterChips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
+  bannerStoriesRow: {
     gap: 8,
     marginTop: 10,
+    paddingHorizontal: 4,
   },
-  starterChip: {
-    backgroundColor: Colors.surface,
-    borderWidth: 1,
+  bannerStoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.chipSurface,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: Radii.pill,
+  },
+  bannerStoryDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+  },
+  bannerStoryLabel: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.textPrimary,
+  },
+  bottomStarterDock: {
+    paddingVertical: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.borderSubtle,
+    backgroundColor: Colors.background,
+  },
+  bottomStarterScroll: {
+    paddingHorizontal: Spacing.md,
+    gap: 8,
+  },
+  starterCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: Colors.borderLight,
     paddingHorizontal: 13,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: Radii.pill,
   },
   starterChipText: {
@@ -1122,10 +1156,29 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    backgroundColor: 'rgba(0,0,0,0.25)',
-    borderRadius: 10,
-    padding: 9,
-    minWidth: 180,
+    backgroundColor: 'rgba(0,0,0,0.28)',
+    borderRadius: 12,
+    padding: 10,
+    minWidth: 190,
+  },
+  filePlayDot: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.accentWhite,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  waveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 18,
+  },
+  waveBar: {
+    width: 3,
+    borderRadius: 1.5,
+    backgroundColor: 'rgba(255,255,255,0.75)',
   },
   fileTitle: {
     fontFamily: Fonts.bodySemiBold,
@@ -1399,29 +1452,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12.5,
     color: Colors.textPrimary,
-  },
-  storyOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.88)',
-    justifyContent: 'center',
-    padding: Spacing.lg,
-  },
-  storyCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.xl,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    padding: Spacing.xl,
-  },
-  storyTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  storyBadgeText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11.5,
-    color: Colors.accentBlue,
   },
   reactionRow: {
     flexDirection: 'row',

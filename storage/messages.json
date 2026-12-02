@@ -1380,8 +1380,9 @@
       "id": "msg_1793384301792_it4m",
       "text": "hamari job kha sakti h",
       "type": "text",
-      "status": "sent",
-      "timestamp": "2026-10-30T18:18:21.792Z"
+      "status": "seen",
+      "timestamp": "2026-10-30T18:18:21.792Z",
+      "seenAt": "2026-12-02T11:15:38.434Z"
     },
     {
       "chatId": "Affaque Ahmed",
@@ -1841,9 +1842,10 @@
       "sender": "Raoprime",
       "type": "text",
       "text": "batao",
-      "status": "sent",
+      "status": "seen",
       "timestamp": "2026-12-01T18:31:59.049Z",
-      "chatId": "Affaque Ahmed"
+      "chatId": "Affaque Ahmed",
+      "seenAt": "2026-12-02T11:30:26.015Z"
     }
   ]
 }

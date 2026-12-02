@@ -42,6 +42,7 @@ import type {
   ServerMode,
   UserProfile,
   YouTubeFeedResponse,
+  YouTubeVideoItem,
 } from '../types/raoprime';
 import {
   appendUniqueMessage,
@@ -54,6 +55,7 @@ interface AppContextValue {
   hydrated: boolean;
   activeTab: AppTabKey;
   setActiveTab: (tab: AppTabKey) => void;
+  popTabHistory: () => boolean;
   serverState: ServerEndpointState;
   switchServerMode: (mode: ServerMode, customUrl?: string) => Promise<void>;
   chatId: string;
@@ -94,6 +96,20 @@ interface AppContextValue {
   updateDownloadPct: number | null;
   isUpdateModalOpen: boolean;
   setUpdateModalOpen: (open: boolean) => void;
+  isSearchOpen: boolean;
+  setSearchOpen: (open: boolean) => void;
+  isNotificationsOpen: boolean;
+  setNotificationsOpen: (open: boolean) => void;
+  isProfileEditorOpen: boolean;
+  setProfileEditorOpen: (open: boolean) => void;
+  isWebSyncOpen: boolean;
+  setWebSyncOpen: (open: boolean) => void;
+  activeWatchVideo: YouTubeVideoItem | null;
+  setActiveWatchVideo: (vid: YouTubeVideoItem | null) => void;
+  activeShortIndex: number | null;
+  setActiveShortIndex: (idx: number | null) => void;
+  activeStoryIndex: number | null;
+  setActiveStoryIndex: (idx: number | null) => void;
   checkAppUpdate: (manual?: boolean) => Promise<void>;
   installAppUpdate: () => Promise<void>;
   toastMessage: string | null;
@@ -104,7 +120,9 @@ const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
-  const [activeTab, setActiveTab] = useState<AppTabKey>('home');
+  const [activeTab, setActiveTabState] = useState<AppTabKey>('home');
+  const tabHistoryRef = useRef<AppTabKey[]>([]);
+
   const [serverState, setServerState] = useState<ServerEndpointState>({
     mode: 'production',
     customUrl: DefaultServerConfig.localUrl,
@@ -135,10 +153,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [youtubeFeed, setYoutubeFeed] = useState<YouTubeFeedResponse | null>(null);
   const [youtubeLoading, setYoutubeLoading] = useState(true);
   const [youtubeError, setYoutubeError] = useState<string | null>(null);
+  const hasYoutubeFeedRef = useRef(false);
+
   const [updateInfo, setUpdateInfo] = useState<AppUpdateInfo | null>(null);
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
   const [updateDownloadPct, setUpdateDownloadPct] = useState<number | null>(null);
   const [isUpdateModalOpen, setUpdateModalOpen] = useState(false);
+
+  const [isSearchOpen, setSearchOpen] = useState(false);
+  const [isNotificationsOpen, setNotificationsOpen] = useState(false);
+  const [isProfileEditorOpen, setProfileEditorOpen] = useState(false);
+  const [isWebSyncOpen, setWebSyncOpen] = useState(false);
+  const [activeWatchVideo, setActiveWatchVideo] = useState<YouTubeVideoItem | null>(null);
+  const [activeShortIndex, setActiveShortIndex] = useState<number | null>(null);
+  const [activeStoryIndex, setActiveStoryIndex] = useState<number | null>(null);
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -148,6 +177,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const serverUrlRef = useRef(serverState.resolvedUrl);
   serverUrlRef.current = serverState.resolvedUrl;
 
+  const setActiveTab = useCallback((nextTab: AppTabKey) => {
+    setActiveTabState((prev) => {
+      if (prev === nextTab) return prev;
+      if (nextTab === 'home') {
+        tabHistoryRef.current = [];
+      } else {
+        const cleaned = tabHistoryRef.current.filter((t) => t !== prev && t !== nextTab);
+        tabHistoryRef.current = [...cleaned, prev].slice(-6);
+      }
+      return nextTab;
+    });
+  }, []);
+
+  const popTabHistory = useCallback((): boolean => {
+    const prev = tabHistoryRef.current.pop();
+    if (prev) {
+      setActiveTabState(prev);
+      return true;
+    }
+    if (activeTab !== 'home') {
+      setActiveTabState('home');
+      return true;
+    }
+    return false;
+  }, [activeTab]);
+
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -156,14 +211,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }, 3200);
   }, []);
 
+  // Stable callback ref avoids recreating & aborting chat fetches when YouTube feed hydrates
   const loadYoutube = useCallback(async (baseUrl: string, signal?: AbortSignal) => {
-    setYoutubeLoading((prev) => (youtubeFeed === null ? true : prev));
+    if (!hasYoutubeFeedRef.current) setYoutubeLoading(true);
     setYoutubeError(null);
     try {
       const data = await fetchYoutubeFeed(baseUrl, signal);
+      hasYoutubeFeedRef.current = true;
       setYoutubeFeed(data);
       await AppStorage.saveCachedYoutubeFeed(data);
     } catch (err) {
+      if (signal?.aborted) return;
       if (err instanceof Error && err.name === 'ApiError' && (err as { code?: string }).code === 'ABORTED') {
         return;
       }
@@ -171,7 +229,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setYoutubeLoading(false);
     }
-  }, [youtubeFeed]);
+  }, []);
 
   const loadRoomData = useCallback(
     async (baseUrl: string, roomId: string, signal?: AbortSignal) => {
@@ -223,7 +281,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  // Hydrate persistent state before painting screens (prevents cold-start flicker & misrouting)
+  // Hydrate persistent state before painting screens
   useEffect(() => {
     let active = true;
     const bootstrap = async () => {
@@ -237,7 +295,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         const paramTab = sp.get('tab');
         const paramApi = sp.get('api');
         if (paramRoom) initialUrlParams.chat = paramRoom;
-        if (paramTab === 'home' || paramTab === 'chat' || paramTab === 'demo' || paramTab === 'you') {
+        if (
+          paramTab === 'home' ||
+          paramTab === 'music' ||
+          paramTab === 'chat' ||
+          paramTab === 'demo' ||
+          paramTab === 'you'
+        ) {
           initialUrlParams.tab = paramTab;
         }
         if (paramApi) initialUrlParams.baseUrl = paramApi;
@@ -247,7 +311,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           const parsedRoom = parseRoomCodeInput(deepUrl);
           if (parsedRoom) initialUrlParams.chat = parsedRoom;
           if (deepUrl.includes('chat')) initialUrlParams.tab = 'chat';
-          else if (deepUrl.includes('demo')) initialUrlParams.tab = 'demo';
+          else if (deepUrl.includes('music') || deepUrl.includes('soundstage')) initialUrlParams.tab = 'music';
+          else if (deepUrl.includes('demo') || deepUrl.includes('submit')) initialUrlParams.tab = 'demo';
           else if (deepUrl.includes('you') || deepUrl.includes('profile')) initialUrlParams.tab = 'you';
         }
       }
@@ -275,9 +340,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setChatId(storedRoom);
       setProfile(storedProfile);
       setMessages(cachedMsgs);
-      if (cachedYt) setYoutubeFeed(cachedYt);
+      if (cachedYt) {
+        hasYoutubeFeedRef.current = true;
+        setYoutubeFeed(cachedYt);
+        setYoutubeLoading(false);
+      }
       if (cachedMsgs.length > 0) setMessagesLoading(false);
-      if (initialUrlParams.tab) setActiveTab(initialUrlParams.tab);
+      if (initialUrlParams.tab) setActiveTabState(initialUrlParams.tab);
       setHydrated(true);
     };
 
@@ -300,13 +369,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (url.includes('chat')) setActiveTab('chat');
       else if (url.includes('music') || url.includes('soundstage')) setActiveTab('music');
-      else if (url.includes('demo')) setActiveTab('demo');
+      else if (url.includes('demo') || url.includes('submit')) setActiveTab('demo');
       else if (url.includes('you') || url.includes('profile')) setActiveTab('you');
     });
     return () => sub.remove();
-  }, []);
+  }, [setActiveTab]);
 
-  // WebSocket & Initial Fetch Sync
+  // WebSocket inbound event handler
   const handleWsEvent = useCallback((payload: WsInboundEvent) => {
     switch (payload.event) {
       case 'chat:message': {
@@ -389,12 +458,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Separate effect for YouTube RSS so feed updates never cancel chat requests
+  useEffect(() => {
+    if (!hydrated) return;
+    const ac = new AbortController();
+    loadYoutube(serverState.resolvedUrl, ac.signal);
+    return () => ac.abort();
+  }, [hydrated, serverState.resolvedUrl, loadYoutube]);
+
+  // Chat room WebSocket & fallback polling lifecycle
   useEffect(() => {
     if (!hydrated || !chatId) return;
 
     const ac = new AbortController();
     loadRoomData(serverState.resolvedUrl, chatId, ac.signal);
-    loadYoutube(serverState.resolvedUrl, ac.signal);
 
     if (!wsClientRef.current) {
       wsClientRef.current = new RaoprimeSocketClient(handleWsEvent, setWsStatus);
@@ -403,7 +480,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     const hbTimer = setInterval(() => {
       sendChatHeartbeat(serverState.resolvedUrl, chatId);
-      // Fallback REST sync when WebSocket proxy is waking or throttled on mobile carrier
       if (!wsClientRef.current?.send('ping')) {
         loadRoomData(serverUrlRef.current, chatIdRef.current);
       }
@@ -421,7 +497,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       clearInterval(hbTimer);
       appStateSub.remove();
     };
-  }, [hydrated, chatId, serverState.resolvedUrl, handleWsEvent, loadRoomData, loadYoutube]);
+  }, [hydrated, chatId, serverState.resolvedUrl, handleWsEvent, loadRoomData]);
 
   useEffect(() => {
     return () => {
@@ -681,7 +757,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return;
       } catch {
         setUpdateDownloadPct(null);
-        // Fallback smoothly to system browser download if inline installer blocked by OS policy
       }
     }
 
@@ -709,6 +784,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       hydrated,
       activeTab,
       setActiveTab,
+      popTabHistory,
       serverState,
       switchServerMode,
       chatId,
@@ -739,6 +815,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateDownloadPct,
       isUpdateModalOpen,
       setUpdateModalOpen,
+      isSearchOpen,
+      setSearchOpen,
+      isNotificationsOpen,
+      setNotificationsOpen,
+      isProfileEditorOpen,
+      setProfileEditorOpen,
+      isWebSyncOpen,
+      setWebSyncOpen,
+      activeWatchVideo,
+      setActiveWatchVideo,
+      activeShortIndex,
+      setActiveShortIndex,
+      activeStoryIndex,
+      setActiveStoryIndex,
       checkAppUpdate,
       installAppUpdate,
       toastMessage,
@@ -747,6 +837,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [
       hydrated,
       activeTab,
+      setActiveTab,
+      popTabHistory,
       serverState,
       switchServerMode,
       chatId,
@@ -759,7 +851,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isProducerTyping,
       isRoomEnded,
       wsStatus,
-      isServerOnline,
+      effectiveServerOnline,
       refreshChat,
       sendText,
       sendAttachment,
@@ -776,6 +868,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isCheckingUpdate,
       updateDownloadPct,
       isUpdateModalOpen,
+      isSearchOpen,
+      isNotificationsOpen,
+      isProfileEditorOpen,
+      isWebSyncOpen,
+      activeWatchVideo,
+      activeShortIndex,
+      activeStoryIndex,
       checkAppUpdate,
       installAppUpdate,
       toastMessage,

@@ -1,5 +1,5 @@
-import React from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, BackHandler, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -17,22 +17,30 @@ import {
 import { BottomTabBar } from './src/components/bottom-tab-bar';
 import { FullPlayerSheet } from './src/components/full-player-sheet';
 import { MiniPlayerBar } from './src/components/mini-player-bar';
+import { NotificationsSheet } from './src/components/notifications-sheet';
+import { ProfileEditorModal } from './src/components/profile-editor-modal';
+import { SearchModal } from './src/components/search-modal';
+import { ShortsViewerModal } from './src/components/shorts-viewer-modal';
+import { StoryViewerModal } from './src/components/story-viewer-modal';
 import { ThemedText } from './src/components/themed-text';
 import { TopAppBar } from './src/components/top-app-bar';
+import { WatchSheetModal } from './src/components/watch-sheet-modal';
+import { WebSyncSheet } from './src/components/web-sync-sheet';
 import { APP_VERSION } from './src/constants/catalog';
 import { AppProvider, useApp } from './src/context/app-context';
-import { AudioProvider } from './src/context/audio-context';
+import { AudioProvider, useAudioStudio } from './src/context/audio-context';
 import { ChatScreen } from './src/screens/chat-screen';
 import { DemoScreen } from './src/screens/demo-screen';
 import { HomeScreen } from './src/screens/home-screen';
 import { MusicScreen } from './src/screens/music-screen';
 import { YouScreen } from './src/screens/you-screen';
-import { Colors, Fonts, Radii, Shadows, Spacing } from './src/theme';
+import { Colors, Fonts, Radii, Spacing } from './src/theme';
 
 function RaoprimeShell() {
   const {
     hydrated,
     activeTab,
+    popTabHistory,
     toastMessage,
     updateInfo,
     isUpdateAvailable,
@@ -40,9 +48,62 @@ function RaoprimeShell() {
     updateDownloadPct,
     isUpdateModalOpen,
     setUpdateModalOpen,
+    isSearchOpen,
+    setSearchOpen,
+    isNotificationsOpen,
+    setNotificationsOpen,
+    isProfileEditorOpen,
+    setProfileEditorOpen,
+    isWebSyncOpen,
+    setWebSyncOpen,
+    activeWatchVideo,
+    setActiveWatchVideo,
+    activeShortIndex,
+    setActiveShortIndex,
+    activeStoryIndex,
+    setActiveStoryIndex,
     checkAppUpdate,
     installAppUpdate,
   } = useApp();
+  const { isFullPlayerOpen, setFullPlayerOpen } = useAudioStudio();
+
+  // Native Android hardware Back button hierarchy matching YouTube & Instagram
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (isUpdateModalOpen) { setUpdateModalOpen(false); return true; }
+      if (isSearchOpen) { setSearchOpen(false); return true; }
+      if (isNotificationsOpen) { setNotificationsOpen(false); return true; }
+      if (isProfileEditorOpen) { setProfileEditorOpen(false); return true; }
+      if (isWebSyncOpen) { setWebSyncOpen(false); return true; }
+      if (activeStoryIndex !== null) { setActiveStoryIndex(null); return true; }
+      if (activeShortIndex !== null) { setActiveShortIndex(null); return true; }
+      if (activeWatchVideo) { setActiveWatchVideo(null); return true; }
+      if (isFullPlayerOpen) { setFullPlayerOpen(false); return true; }
+      return popTabHistory();
+    });
+    return () => sub.remove();
+  }, [
+    isUpdateModalOpen,
+    isSearchOpen,
+    isNotificationsOpen,
+    isProfileEditorOpen,
+    isWebSyncOpen,
+    activeStoryIndex,
+    activeShortIndex,
+    activeWatchVideo,
+    isFullPlayerOpen,
+    setUpdateModalOpen,
+    setSearchOpen,
+    setNotificationsOpen,
+    setProfileEditorOpen,
+    setWebSyncOpen,
+    setActiveStoryIndex,
+    setActiveShortIndex,
+    setActiveWatchVideo,
+    setFullPlayerOpen,
+    popTabHistory,
+  ]);
+
   if (!hydrated) {
     return (
       <View style={styles.splashLoading}>
@@ -97,9 +158,18 @@ function RaoprimeShell() {
         </View>
       </View>
 
-      {activeTab !== 'chat' ? <MiniPlayerBar /> : null}
+      {activeTab !== 'chat' && activeTab !== 'music' ? <MiniPlayerBar /> : null}
       <BottomTabBar />
+
+      {/* Full Native Media, Search, Story, Notifications & Account Modals */}
       <FullPlayerSheet />
+      <WatchSheetModal />
+      <ShortsViewerModal />
+      <StoryViewerModal />
+      <SearchModal />
+      <NotificationsSheet />
+      <ProfileEditorModal />
+      <WebSyncSheet />
 
       {/* Dedicated In-App Update & Version Modal */}
       <Modal

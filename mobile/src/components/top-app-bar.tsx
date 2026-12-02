@@ -1,27 +1,37 @@
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { BrandAssets } from '../constants/catalog';
 import { useApp } from '../context/app-context';
-import { Colors, Fonts, Radii, Spacing } from '../theme';
+import { useAudioStudio } from '../context/audio-context';
+import { useArtistLibrary } from '../hooks/use-artist-library';
+import { Colors, Fonts, Spacing } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
+import { StudioImage } from './studio-image';
 
 /**
- * Clean minimal header showing only Raoprime branding and an Update pill ONLY
- * when a newer APK release is available (no redundant chat/profile icons).
+ * Balanced YouTube × Instagram native Android header:
+ * Brand on the left; global Search, Activity Bell (updates + demo status),
+ * and contextual Mix Console / Settings on the right (zero bottom-bar duplication).
  */
 export function TopAppBar() {
   const {
     activeTab,
     setActiveTab,
+    chatId,
     isUpdateAvailable,
-    updateInfo,
-    setUpdateModalOpen,
+    setSearchOpen,
+    setNotificationsOpen,
+    setWebSyncOpen,
   } = useApp();
+  const { setFullPlayerOpen, isPlaying } = useAudioStudio();
+  const { submittedDemos } = useArtistLibrary(chatId);
 
   if (activeTab === 'chat') {
     return null;
   }
+
+  const hasNotificationDot = isUpdateAvailable || submittedDemos.length > 0;
 
   return (
     <View style={styles.wrap}>
@@ -31,28 +41,83 @@ export function TopAppBar() {
             triggerSelectionHaptic();
             setActiveTab('home');
           }}
-          style={({ pressed }) => [styles.brandPress, pressed && { opacity: 0.75 }]}
+          style={({ pressed }) => [styles.brandPress, pressed && { opacity: 0.78 }]}
           accessibilityRole="button"
           accessibilityLabel="Raoprime Home"
         >
-          <Image source={BrandAssets.logo} style={styles.logo} />
+          <View style={styles.logoWrap}>
+            <StudioImage source={BrandAssets.logo} style={styles.logo} contentFit="cover" />
+          </View>
           <Text style={styles.brandText}>Raoprime</Text>
         </Pressable>
 
-        {isUpdateAvailable && updateInfo ? (
+        <View style={styles.actionsRow}>
           <Pressable
             onPress={() => {
               triggerSelectionHaptic();
-              setUpdateModalOpen(true);
+              setSearchOpen(true);
             }}
-            style={({ pressed }) => [styles.updatePill, pressed && { opacity: 0.85 }]}
+            style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
             accessibilityRole="button"
-            accessibilityLabel="In-app updates"
+            accessibilityLabel="Search Raoprime videos and music"
           >
-            <Ionicons name="cloud-download-outline" size={14} color={Colors.accentBlue} />
-            <Text style={styles.updatePillText}>Update v{updateInfo.latestVersion}</Text>
+            <Ionicons name="search-outline" size={21} color={Colors.textPrimary} />
           </Pressable>
-        ) : null}
+
+          <Pressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              setNotificationsOpen(true);
+            }}
+            style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Studio activity and app updates"
+          >
+            <Ionicons name="notifications-outline" size={21} color={Colors.textPrimary} />
+            {hasNotificationDot ? (
+              <View
+                style={[
+                  styles.bellDot,
+                  { backgroundColor: isUpdateAvailable ? Colors.accentBlue : Colors.ytRed },
+                ]}
+              />
+            ) : null}
+          </Pressable>
+
+          {activeTab === 'you' ? (
+            <Pressable
+              onPress={() => {
+                triggerSelectionHaptic();
+                setWebSyncOpen(true);
+              }}
+              style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
+              accessibilityRole="button"
+              accessibilityLabel="Web sync and studio settings"
+            >
+              <Ionicons name="settings-outline" size={20} color={Colors.textPrimary} />
+            </Pressable>
+          ) : (
+            <Pressable
+              onPress={() => {
+                triggerSelectionHaptic();
+                setFullPlayerOpen(true);
+              }}
+              style={({ pressed }) => [
+                styles.iconBtn,
+                isPlaying && styles.mixerActiveBtn,
+                pressed && styles.iconBtnPressed,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Open 4-Stem Mix Console"
+            >
+              <Ionicons
+                name="options-outline"
+                size={20}
+                color={isPlaying ? Colors.accentBlue : Colors.textPrimary}
+              />
+            </Pressable>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -60,9 +125,9 @@ export function TopAppBar() {
 
 const styles = StyleSheet.create({
   wrap: {
-    backgroundColor: Colors.background,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderSubtle,
+    backgroundColor: Colors.surfaceGlass,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.tabBarRim,
   },
   row: {
     height: 52,
@@ -76,31 +141,49 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  logoWrap: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    overflow: 'hidden',
+  },
   logo: {
     width: 28,
     height: 28,
-    borderRadius: 7,
   },
   brandText: {
     fontFamily: Fonts.displayBold,
-    fontSize: 19,
-    letterSpacing: -0.5,
+    fontSize: 20,
+    letterSpacing: -0.6,
     color: Colors.textPrimary,
   },
-  updatePill: {
+  actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: Colors.accentBlueMuted,
-    borderWidth: 1,
-    borderColor: Colors.accentBlue,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: Radii.pill,
+    gap: 4,
   },
-  updatePillText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 11.5,
-    color: Colors.accentBlue,
+  iconBtn: {
+    position: 'relative',
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconBtnPressed: {
+    backgroundColor: Colors.surfacePressed,
+  },
+  mixerActiveBtn: {
+    backgroundColor: Colors.accentBlueMuted,
+  },
+  bellDot: {
+    position: 'absolute',
+    top: 8,
+    right: 9,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: Colors.background,
   },
 });
