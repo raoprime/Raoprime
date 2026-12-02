@@ -18,15 +18,19 @@ const htmlContent = `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <meta name="theme-color" content="#0F0F0F">
   <title>Raoprime — Open Music Collective</title>
   <meta name="description" content="Raoprime is an open non-profit music house. Free studio mixing, 4-stem releases, 100% artist ownership, and @raoprime YouTube.">
+  <link rel="icon" type="image/jpeg" href="/assets/rp-logo.jpg">
+  <link rel="apple-touch-icon" href="/assets/rp-logo.jpg">
+  <link rel="manifest" href="/manifest.json">
 
-  <!-- Authentic Google Fonts: Roboto (YouTube UI) + Outfit (Clean Google Product Display) -->
+  <!-- Flagship Google-Scale Typography: Plus Jakarta Sans (Display 400/500/600) + Inter (UI) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/assets/app.css">
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <style>
@@ -51,14 +55,16 @@ const htmlContent = `<!DOCTYPE html>
       padding: 0;
       background-color: var(--yt-bg-base);
       color: var(--yt-text-primary);
-      font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
       overflow-x: hidden;
     }
 
     .font-display {
-      font-family: 'Outfit', 'Roboto', sans-serif;
-      letter-spacing: -0.025em;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-weight: 500;
+      letter-spacing: -0.02em;
     }
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -101,33 +107,33 @@ const htmlContent = `<!DOCTYPE html>
 <body class="min-h-screen flex flex-col pb-20 md:pb-0 bg-[#0F0F0F] text-[#F1F1F1] selection:bg-[#3EA6FF] selection:text-[#0F0F0F]">
 
   <!-- ======================================================== -->
-  <!-- 1. AUTHENTIC YOUTUBE / GOOGLE TOP NAVIGATION BAR         -->
+  <!-- 1. CLEAN GOOGLE / YOUTUBE NAVIGATION BAR (ZERO PILL SPAM)-->
   <!-- ======================================================== -->
-  <header class="sticky top-0 z-50 w-full bg-[#0F0F0F]/92 backdrop-blur-xl">
+  <header class="sticky top-0 z-50 w-full bg-[#0F0F0F]/88 backdrop-blur-xl border-b border-white/[0.05]">
     <nav class="max-w-[1340px] mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
       
       <a href="#hero" class="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
         <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-8 h-8 rounded-full object-cover shrink-0">
-        <span class="font-display text-lg font-bold text-[#F1F1F1]">Raoprime</span>
+        <span class="font-display text-[17px] font-semibold text-[#F1F1F1]">Raoprime</span>
         ${VERIFIED_SVG}
       </a>
 
-      <!-- Clean YouTube Category Chips Row (No Container Borders) -->
-      <div class="hidden md:flex items-center gap-2">
-        <a href="#music" class="px-3.5 py-1.5 rounded-lg bg-[#272727] hover:bg-[#3F3F3F] text-xs font-medium text-[#F1F1F1] transition-colors whitespace-nowrap">Releases</a>
-        <a href="#mixer" class="px-3.5 py-1.5 rounded-lg bg-[#272727] hover:bg-[#3F3F3F] text-xs font-medium text-[#F1F1F1] transition-colors whitespace-nowrap">Mix Lab</a>
-        <a href="#manifesto" class="px-3.5 py-1.5 rounded-lg bg-[#272727] hover:bg-[#3F3F3F] text-xs font-medium text-[#F1F1F1] transition-colors whitespace-nowrap">Charter</a>
-        <a href="#youtube" class="px-3.5 py-1.5 rounded-lg bg-[#272727] hover:bg-[#3F3F3F] text-xs font-medium text-[#F1F1F1] transition-colors whitespace-nowrap">YouTube</a>
-        <a href="#demodrop" class="px-3.5 py-1.5 rounded-lg bg-[#272727] hover:bg-[#3F3F3F] text-xs font-medium text-[#F1F1F1] transition-colors whitespace-nowrap">Submit Demo</a>
+      <!-- Clean Borderless Text Links (Zero Pill Boxes) -->
+      <div class="hidden md:flex items-center gap-7">
+        <a href="#music" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">Releases</a>
+        <a href="#mixer" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">Mix Lab</a>
+        <a href="#manifesto" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">Charter</a>
+        <a href="#youtube" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">YouTube</a>
+        <a href="#demodrop" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">Submit Demo</a>
       </div>
 
-      <!-- Actions -->
-      <div class="flex items-center gap-2 shrink-0">
-        <a href="/chat" class="press-btn hidden sm:inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] text-xs font-medium whitespace-nowrap">
-          <span class="w-2 h-2 rounded-full bg-[#2BA640]"></span>
-          <span>Studio Chat</span>
+      <!-- Actions: Subtle Chat link + Primary Pill + Profile -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <a href="/chat" class="hidden sm:inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium text-[#E3E3E3] hover:text-white hover:bg-white/[0.06] transition-colors whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-[#2BA640]"></span>
+          <span>Chat</span>
         </a>
-        <a href="#demodrop" class="press-btn inline-flex items-center px-3.5 sm:px-4 py-1.5 sm:py-2 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-xs font-medium whitespace-nowrap">
+        <a href="#demodrop" class="press-btn inline-flex items-center px-4 py-1.5 sm:py-2 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-xs font-medium whitespace-nowrap">
           Drop Demo
         </a>
         <button type="button" id="navUserProfileBtn" onclick="openHomeProfileModal()" class="press-btn inline-flex items-center gap-2 pl-1 pr-1 sm:pr-3 py-1 rounded-full bg-[#212225] hover:bg-[#2E3035] border border-white/[0.08] text-xs font-medium text-[#F1F1F1] whitespace-nowrap cursor-pointer shrink-0" title="Your artist profile" aria-label="User Profile">
@@ -141,97 +147,82 @@ const htmlContent = `<!DOCTYPE html>
   </header>
 
   <!-- ======================================================== -->
-  <!-- 2. YOUTUBE MUSIC AMBIENT MODE HERO SPOTLIGHT             -->
+  <!-- 2. CINEMA HERO SPOTLIGHT (ZERO PLAYER DUPLICATION)       -->
   <!-- ======================================================== -->
-  <section id="hero" class="relative overflow-hidden pt-10 sm:pt-14 pb-16 sm:pb-24 px-4 sm:px-6 scroll-mt-16">
-    <!-- Cohesive Obsidian Ambient Scrim (Spills studio warmth softly into #0F0F0F) -->
+  <section id="hero" class="relative overflow-hidden pt-12 sm:pt-16 pb-20 sm:pb-28 px-4 sm:px-6 scroll-mt-16">
+    <!-- Cohesive Obsidian Ambient Scrim -->
     <div class="pointer-events-none absolute inset-0 overflow-hidden z-0">
       <img id="heroAmbientImg" src="/assets/studio-hero.jpg" alt="" aria-hidden="true" class="yt-ambient-backdrop w-full h-full object-cover opacity-35">
-      <div class="absolute inset-0 bg-gradient-to-b from-[#0F0F0F]/40 via-[#0F0F0F]/70 to-[#0F0F0F]"></div>
-      <div class="absolute inset-0 bg-gradient-to-r from-[#0F0F0F] via-[#0F0F0F]/50 to-transparent"></div>
+      <div class="absolute inset-0 bg-gradient-to-b from-[#0F0F0F]/45 via-[#0F0F0F]/75 to-[#0F0F0F]"></div>
+      <div class="absolute inset-0 bg-gradient-to-r from-[#0F0F0F] via-[#0F0F0F]/55 to-transparent"></div>
     </div>
 
-    <div class="max-w-[1340px] mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+    <div class="max-w-[1340px] mx-auto relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
       
-      <!-- Left 6 Columns: Editorial Pitch & Open Collective Facts -->
+      <!-- Left 6 Columns: Poised Editorial Type & Single Focal Actions -->
       <div class="lg:col-span-6 space-y-6 text-left">
-        <div class="inline-flex items-center gap-2 text-xs font-medium text-[#AAAAAA]">
-          <span class="w-2 h-2 rounded-full bg-[#FF0033]"></span>
-          <span>Raoprime Non-Profit Music House</span>
+        <div class="text-xs font-medium tracking-wider uppercase text-[#8E918F]">
+          Independent Non-Profit Music House
         </div>
 
-        <h1 class="font-display text-4xl sm:text-5xl lg:text-[64px] font-bold leading-[1.03] text-[#F1F1F1]">
+        <h1 class="font-display text-4xl sm:text-5xl lg:text-[62px] font-medium leading-[1.07] text-[#F1F1F1]">
           Music made with heart. Kept free for everyone.
         </h1>
 
-        <p class="text-sm sm:text-base text-[#CCCCCC] max-w-xl leading-relaxed font-normal">
-          Free mixing, lossless 4-stem releases, and an active @raoprime broadcast stage for independent artists — while creators keep 100% of their master rights.
+        <p class="text-sm sm:text-base text-[#AAAAAA] max-w-lg leading-relaxed font-normal">
+          Free mixing, lossless 4-stem masters, and direct producer collaboration — while independent artists retain 100% of their rights.
         </p>
 
-        <!-- Primary Action Pills -->
-        <div class="flex flex-wrap items-center gap-3">
-          <button type="button" id="heroPlayBtn" onclick="toggleMainPlayer()" class="press-btn px-6 py-2.5 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-sm font-medium inline-flex items-center gap-2 shadow-[0_8px_24px_rgba(255,255,255,0.12)] cursor-pointer">
+        <!-- Clean Primary + Ghost Actions -->
+        <div class="flex flex-wrap items-center gap-3 pt-1">
+          <button type="button" id="heroPlayBtn" onclick="toggleMainPlayer()" class="press-btn px-6 py-2.5 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-sm font-medium inline-flex items-center gap-2 shadow-[0_8px_24px_rgba(255,255,255,0.10)] cursor-pointer">
             <i id="heroPlayIcon" data-lucide="play" class="w-4 h-4 fill-current"></i>
             <i id="heroPauseIcon" data-lucide="pause" class="w-4 h-4 fill-current hidden"></i>
-            <span id="heroPlayText">Play showcase</span>
+            <span id="heroPlayText">Listen to preview</span>
           </button>
 
-          <a href="/chat" class="press-btn px-6 py-2.5 rounded-full bg-[#272729] hover:bg-[#35373B] border border-white/[0.08] text-[#F1F1F1] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap">
-            <span>Open Studio Chat</span>
-            <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
-          </a>
-
-          <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="press-btn px-4 py-2.5 rounded-full bg-white/[0.07] hover:bg-white/[0.13] border border-white/[0.06] text-[#F1F1F1] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap">
+          <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="press-btn px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.06] text-[#F1F1F1] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap">
             <span class="text-[#FF0033]">${YT_ICON_SVG}</span>
             <span>@raoprime</span>
           </a>
         </div>
 
         <!-- Clean Typographic Facts Row -->
-        <div class="flex flex-wrap items-center gap-8 sm:gap-12 pt-5 border-t border-white/[0.09]">
+        <div class="flex flex-wrap items-center gap-10 sm:gap-14 pt-6 border-t border-white/[0.08]">
           <div>
-            <div class="font-display text-2xl sm:text-3xl font-bold text-[#F1F1F1] tabular-nums">100%</div>
-            <div class="text-xs text-[#AAAAAA]">Artist master rights</div>
+            <div class="font-display text-2xl sm:text-[28px] font-medium text-[#F1F1F1] tabular-nums">100%</div>
+            <div class="text-xs text-[#8E918F] mt-0.5">Artist master rights</div>
           </div>
           <div>
-            <div class="font-display text-2xl sm:text-3xl font-bold text-[#F1F1F1] tabular-nums">₹0</div>
-            <div class="text-xs text-[#AAAAAA]">Studio &amp; mix fee</div>
+            <div class="font-display text-2xl sm:text-[28px] font-medium text-[#F1F1F1] tabular-nums">₹0</div>
+            <div class="text-xs text-[#8E918F] mt-0.5">Studio &amp; mix fee</div>
           </div>
           <div>
-            <div id="heroYtMetricVal" class="font-display text-2xl sm:text-3xl font-bold text-[#F1F1F1] tabular-nums">5.95K+</div>
-            <div id="heroYtMetricSub" class="text-xs text-[#AAAAAA]">627+ YouTube videos</div>
+            <div id="heroYtMetricVal" class="font-display text-2xl sm:text-[28px] font-medium text-[#F1F1F1] tabular-nums">5.95K+</div>
+            <div id="heroYtMetricSub" class="text-xs text-[#8E918F] mt-0.5">627+ YouTube videos</div>
           </div>
         </div>
       </div>
 
-      <!-- Right 6 Columns: Flagship Architectural Mastering Suite Showcase (Zero Duplication) -->
+      <!-- Right 6 Columns: Uncluttered Architectural Mastering Room Photography -->
       <div class="lg:col-span-6">
-        <div class="relative aspect-video w-full rounded-2xl overflow-hidden bg-black ring-1 ring-white/[0.10] shadow-[0_28px_70px_-15px_rgba(0,0,0,0.88)]">
+        <div class="relative aspect-video w-full rounded-2xl overflow-hidden bg-black ring-1 ring-white/[0.09] shadow-[0_32px_80px_-20px_rgba(0,0,0,0.9)]">
           <img id="heroFeatureCover" src="/assets/studio-hero.jpg" alt="Raoprime Obsidian Mastering Suite" class="w-full h-full object-cover">
-          <div class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent"></div>
 
           <div class="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
-            <span class="px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/[0.08] text-[11px] font-medium text-[#F1F1F1]">
+            <span class="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/[0.08] text-[11px] font-medium text-[#E3E3E3]">
               Studio A · Mastering Suite
             </span>
-            <span id="heroSessionStatusPill" class="px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md border border-white/[0.08] text-[11px] font-medium text-[#CCCCCC]">
+            <span id="heroSessionStatusPill" class="px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/[0.08] text-[11px] font-medium text-[#CCCCCC]">
               Ready
             </span>
           </div>
 
-          <div class="absolute bottom-3.5 left-3.5 right-3.5 flex items-center justify-between gap-3 rounded-xl bg-[#0F0F0F]/72 backdrop-blur-xl border border-white/[0.09] px-3.5 py-2.5">
-            <div class="flex items-center gap-3 min-w-0">
-              <img id="heroMiniCover" src="/assets/cover-acoustic.jpg" alt="Active studio master" class="w-10 h-10 rounded-lg object-cover shrink-0 ring-1 ring-white/[0.12]">
-              <div class="min-w-0">
-                <div id="heroActiveTrackTitle" class="text-sm font-bold text-[#F1F1F1] truncate">Midnight Ragas (Indie Fusion)</div>
-                <div id="heroActiveTrackMeta" class="text-xs text-[#AAAAAA] truncate">4-Stem WAV Preview · Scroll below to solo</div>
-              </div>
-            </div>
-            <button type="button" onclick="toggleMainPlayer()" class="press-btn w-10 h-10 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] flex items-center justify-center shrink-0 shadow-lg cursor-pointer" aria-label="Toggle studio preview">
-              <i id="heroDockPlayIcon" data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
-              <i id="heroDockPauseIcon" data-lucide="pause" class="w-4 h-4 fill-current hidden"></i>
-            </button>
-          </div>
+          <button type="button" onclick="toggleMainPlayer()" class="press-btn absolute bottom-4 right-4 w-11 h-11 rounded-full bg-[#F1F1F1]/95 hover:bg-white text-[#0F0F0F] flex items-center justify-center shadow-2xl cursor-pointer" aria-label="Toggle studio preview">
+            <i id="heroDockPlayIcon" data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
+            <i id="heroDockPauseIcon" data-lucide="pause" class="w-4 h-4 fill-current hidden"></i>
+          </button>
         </div>
       </div>
 
@@ -241,14 +232,14 @@ const htmlContent = `<!DOCTYPE html>
   <!-- ======================================================== -->
   <!-- 3. RELEASES SHELF & BORDERLESS SOUNDSTAGE (YT MUSIC)     -->
   <!-- ======================================================== -->
-  <section id="music" class="py-12 sm:py-16 px-4 sm:px-6 border-t border-[#272727] scroll-mt-16">
+  <section id="music" class="py-16 sm:py-24 px-4 sm:px-6 border-t border-white/[0.04] scroll-mt-16">
     <div id="soundtrack" class="sr-only"></div>
 
     <div class="max-w-[1340px] mx-auto space-y-8">
       
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h2 class="font-display text-2xl sm:text-3xl font-bold text-[#F1F1F1]">
+          <h2 class="font-display text-2xl sm:text-3xl font-medium text-[#F1F1F1]">
             Releases & 4-Stem Soundstage
           </h2>
           <p class="text-sm text-[#AAAAAA] mt-1">
@@ -325,11 +316,11 @@ const htmlContent = `<!DOCTYPE html>
             <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#F1F1F1] text-[#0F0F0F] flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
               <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
             </span>
-            <span class="absolute bottom-2.5 left-2.5 px-1.5 py-0.5 rounded bg-black/80 text-[11px] font-medium text-[#F1F1F1] tabular-nums">0:20</span>
+            <span class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md text-[10.5px] font-medium text-[#E3E3E3]">4 Stems · Preview</span>
           </div>
           <div>
-            <h4 class="text-sm font-bold text-[#F1F1F1] truncate">Midnight Ragas</h4>
-            <p class="text-xs text-[#AAAAAA] truncate">Indie Sitar Fusion · 4 Stems</p>
+            <h4 class="text-sm font-medium text-[#F1F1F1] truncate">Midnight Ragas</h4>
+            <p class="text-xs text-[#8E918F] truncate">Indie Sitar Fusion</p>
           </div>
         </button>
 
@@ -339,11 +330,11 @@ const htmlContent = `<!DOCTYPE html>
             <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#F1F1F1] text-[#0F0F0F] flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
               <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
             </span>
-            <span class="absolute bottom-2.5 left-2.5 px-1.5 py-0.5 rounded bg-black/80 text-[11px] font-medium text-[#F1F1F1] tabular-nums">0:20</span>
+            <span class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md text-[10.5px] font-medium text-[#E3E3E3]">4 Stems · Preview</span>
           </div>
           <div>
-            <h4 class="text-sm font-bold text-[#F1F1F1] truncate">Dil Se Awaz</h4>
-            <p class="text-xs text-[#AAAAAA] truncate">Acoustic Soul · 4 Stems</p>
+            <h4 class="text-sm font-medium text-[#F1F1F1] truncate">Dil Se Awaz</h4>
+            <p class="text-xs text-[#8E918F] truncate">Acoustic Soul</p>
           </div>
         </button>
 
@@ -353,11 +344,11 @@ const htmlContent = `<!DOCTYPE html>
             <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#F1F1F1] text-[#0F0F0F] flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
               <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
             </span>
-            <span class="absolute bottom-2.5 left-2.5 px-1.5 py-0.5 rounded bg-black/80 text-[11px] font-medium text-[#F1F1F1] tabular-nums">0:20</span>
+            <span class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md text-[10.5px] font-medium text-[#E3E3E3]">4 Stems · Preview</span>
           </div>
           <div>
-            <h4 class="text-sm font-bold text-[#F1F1F1] truncate">Underground Frequency</h4>
-            <p class="text-xs text-[#AAAAAA] truncate">Spoken Hip-Hop · 4 Stems</p>
+            <h4 class="text-sm font-medium text-[#F1F1F1] truncate">Underground Frequency</h4>
+            <p class="text-xs text-[#8E918F] truncate">Spoken Hip-Hop</p>
           </div>
         </button>
 
@@ -367,21 +358,21 @@ const htmlContent = `<!DOCTYPE html>
             <span class="absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#F1F1F1] text-[#0F0F0F] flex items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200">
               <i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i>
             </span>
-            <span class="absolute bottom-2.5 left-2.5 px-1.5 py-0.5 rounded bg-black/80 text-[11px] font-medium text-[#F1F1F1] tabular-nums">0:20</span>
+            <span class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-full bg-black/75 backdrop-blur-md text-[10.5px] font-medium text-[#E3E3E3]">4 Stems · Preview</span>
           </div>
           <div>
-            <h4 class="text-sm font-bold text-[#F1F1F1] truncate">Lofi Chai Beats</h4>
-            <p class="text-xs text-[#AAAAAA] truncate">Royalty-Free Lofi · 4 Stems</p>
+            <h4 class="text-sm font-medium text-[#F1F1F1] truncate">Lofi Chai Beats</h4>
+            <p class="text-xs text-[#8E918F] truncate">Royalty-Free Lofi</p>
           </div>
         </button>
 
       </div>
 
       <!-- Mix Lab (Machined Console Channel Strips — Custom Precision Hardware Faders) -->
-      <div id="mixer" class="pt-6 border-t border-[#272727] space-y-4 scroll-mt-20">
+      <div id="mixer" class="pt-8 border-t border-white/[0.05] space-y-4 scroll-mt-20">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 class="font-display text-xl font-bold text-[#F1F1F1]">Mix Lab — 4-Stem Console</h3>
+            <h3 class="font-display text-xl font-medium text-[#F1F1F1]">Mix Lab — 4-Stem Console</h3>
             <p class="text-xs text-[#AAAAAA]">Balance lead melody, chords, bass &amp; drums, or room vinyl foley in real time.</p>
           </div>
           <button type="button" onclick="resetMixerFaders()" class="press-btn px-4 py-1.5 rounded-full bg-[#272729] hover:bg-[#35373B] border border-white/[0.07] text-xs font-medium text-[#F1F1F1] cursor-pointer self-start sm:self-auto">
@@ -478,45 +469,45 @@ const htmlContent = `<!DOCTYPE html>
   </section>
 
   <!-- ======================================================== -->
-  <!-- 4. NON-PROFIT CHARTER ("BAAKI ISKA DIL BADA HAI")        -->
+  <!-- 4. CENTERED EDITORIAL CHARTER ("BAAKI ISKA DIL BADA HAI")-->
   <!-- ======================================================== -->
-  <section id="manifesto" class="py-12 sm:py-16 px-4 sm:px-6 border-t border-[#272727] scroll-mt-16">
+  <section id="manifesto" class="py-20 sm:py-28 px-4 sm:px-6 bg-gradient-to-b from-[#0F0F0F] via-[#141416] to-[#0F0F0F] scroll-mt-16">
     <div id="mission" class="sr-only"></div>
 
-    <div class="max-w-[1340px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+    <div class="max-w-4xl mx-auto space-y-12">
       
-      <div class="lg:col-span-5 space-y-5">
-        <h2 class="font-display text-3xl sm:text-4xl font-bold text-[#F1F1F1]">
+      <div class="text-center space-y-4">
+        <div class="text-xs font-medium tracking-wider uppercase text-[#8E918F]">Open Charter</div>
+        <h2 class="font-display text-3xl sm:text-5xl font-medium text-[#F1F1F1]">
           Baaki iska dil bada hai.
         </h2>
-        <p class="text-sm sm:text-base text-[#AAAAAA] leading-relaxed">
-          Traditional commercial labels claim up to 80% of streaming payouts and lock up copyright forever. Raoprime operates as an open non-profit house so independent artists keep full masters.
+        <p class="text-sm sm:text-base text-[#AAAAAA] max-w-2xl mx-auto leading-relaxed">
+          Traditional commercial labels claim up to 80% of streaming payouts and lock up copyright forever. Raoprime operates cleanly as a non-profit house — you keep every right and rupee.
         </p>
 
-        <!-- Clean Hairline Divider Rows (No Boxes) -->
-        <dl class="divide-y divide-[#272727] border-t border-b border-[#272727] text-sm">
-          <div class="py-3.5 flex items-center justify-between gap-4">
-            <dt class="font-medium text-[#F1F1F1]">Master ownership</dt>
-            <dd class="text-xs font-medium text-[#2BA640]">100% Artist owned</dd>
+        <div class="pt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto text-left">
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
+            <div class="text-xs font-medium text-[#2BA640]">100% Artist Owned</div>
+            <div class="text-sm font-medium text-[#F1F1F1] mt-1">Master rights</div>
           </div>
-          <div class="py-3.5 flex items-center justify-between gap-4">
-            <dt class="font-medium text-[#F1F1F1]">Studio mixing</dt>
-            <dd class="text-xs text-[#AAAAAA]">Free cleanup & mastering</dd>
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
+            <div class="text-xs font-medium text-[#3EA6FF]">Free Studio Desk</div>
+            <div class="text-sm font-medium text-[#F1F1F1] mt-1">Cleanup &amp; mastering</div>
           </div>
-          <div class="py-3.5 flex items-center justify-between gap-4">
-            <dt class="font-medium text-[#F1F1F1]">Regional voices</dt>
-            <dd class="text-xs text-[#AAAAAA]">Every genre welcome</dd>
+          <div class="p-4 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
+            <div class="text-xs font-medium text-[#AAAAAA]">All Genres</div>
+            <div class="text-sm font-medium text-[#F1F1F1] mt-1">Indie &amp; regional voices</div>
           </div>
-        </dl>
+        </div>
       </div>
 
-      <div class="lg:col-span-7 yt-surface-card rounded-2xl p-6 sm:p-8 space-y-6">
+      <div class="yt-surface-card rounded-2xl p-6 sm:p-8 space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h3 class="font-display text-lg font-bold text-[#F1F1F1]">Royalty Comparison</h3>
-            <p class="text-xs text-[#AAAAAA]">Compare typical label splits against Raoprime's 0% fee model.</p>
+            <h3 class="font-display text-lg font-medium text-[#F1F1F1]">Royalty Comparison</h3>
+            <p class="text-xs text-[#AAAAAA]">Drag to compare commercial 80/20 splits against Raoprime's 0% fee model.</p>
           </div>
-          <span id="calcStreamsText" class="text-lg font-bold text-[#F1F1F1] tabular-nums shrink-0">250,000 Streams</span>
+          <span id="calcStreamsText" class="text-lg font-medium text-[#F1F1F1] tabular-nums shrink-0">250,000 Streams</span>
         </div>
 
         <div class="relative h-8 flex items-center select-none">
@@ -527,11 +518,11 @@ const htmlContent = `<!DOCTYPE html>
           <input id="royaltyStreamSlider" type="range" min="10000" max="2000000" step="10000" value="250000" oninput="updateRoyaltyCalc(this.value)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10" aria-label="Estimated monthly streams">
         </div>
 
-        <div class="space-y-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="yt-recessed-well p-4 rounded-xl space-y-2.5">
             <div class="flex items-center justify-between text-xs">
-              <span class="text-[#AAAAAA]">Typical commercial label (80/20 split)</span>
-              <span id="calcLabelCut" class="font-bold text-[#F1F1F1] text-sm">You keep ₹25,000</span>
+              <span class="text-[#AAAAAA]">Commercial label (80/20)</span>
+              <span id="calcLabelCut" class="font-medium text-[#F1F1F1] text-sm">You keep ₹25,000</span>
             </div>
             <div class="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden">
               <div class="h-full bg-[#606060] rounded-full" style="width: 20%"></div>
@@ -541,8 +532,8 @@ const htmlContent = `<!DOCTYPE html>
 
           <div class="yt-recessed-well p-4 rounded-xl space-y-2.5">
             <div class="flex items-center justify-between text-xs">
-              <span class="text-[#F1F1F1]">Raoprime collective (0% cut)</span>
-              <span id="calcArtistKeep" class="font-bold text-[#3EA6FF] text-base">You keep ₹1,25,000</span>
+              <span class="text-[#F1F1F1]">Raoprime (0% cut)</span>
+              <span id="calcArtistKeep" class="font-medium text-[#3EA6FF] text-base">You keep ₹1,25,000</span>
             </div>
             <div class="w-full h-2 rounded-full bg-white/[0.08] overflow-hidden">
               <div class="h-full bg-[#3EA6FF] rounded-full" style="width: 100%"></div>
@@ -558,7 +549,7 @@ const htmlContent = `<!DOCTYPE html>
   <!-- ======================================================== -->
   <!-- 5. NATIVE YOUTUBE CHANNEL SHELF (@raoprime)              -->
   <!-- ======================================================== -->
-  <section id="youtube" class="py-12 sm:py-16 px-4 sm:px-6 border-t border-[#272727] scroll-mt-16">
+  <section id="youtube" class="py-16 sm:py-24 px-4 sm:px-6 scroll-mt-16">
     <div id="community_yt_anchor" class="sr-only"></div>
 
     <div class="max-w-[1340px] mx-auto space-y-6">
@@ -569,7 +560,7 @@ const htmlContent = `<!DOCTYPE html>
           <img src="/assets/rp-logo.jpg" alt="@raoprime" class="w-16 h-16 sm:w-[72px] sm:h-[72px] rounded-full object-cover shrink-0">
           <div class="min-w-0 space-y-1">
             <div class="flex items-center gap-2">
-              <h2 class="font-display text-2xl sm:text-3xl font-bold text-[#F1F1F1] truncate">Raoprime</h2>
+              <h2 class="font-display text-2xl sm:text-3xl font-medium text-[#F1F1F1] truncate">Raoprime</h2>
               ${VERIFIED_SVG}
             </div>
             <p id="ytChannelStatsBadge" class="text-xs sm:text-sm text-[#AAAAAA] truncate">@raoprime · 5.95K+ subscribers · 627+ videos</p>
@@ -665,13 +656,13 @@ const htmlContent = `<!DOCTYPE html>
   <!-- ======================================================== -->
   <!-- 6. ARTIST DEMO SUBMISSION DESK                           -->
   <!-- ======================================================== -->
-  <section id="demodrop" class="py-12 sm:py-16 px-4 sm:px-6 border-t border-[#272727] scroll-mt-16">
+  <section id="demodrop" class="py-16 sm:py-24 px-4 sm:px-6 border-t border-white/[0.04] scroll-mt-16">
     <div id="submit" class="sr-only"></div>
 
     <div class="max-w-[1340px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
       
       <div class="lg:col-span-5 space-y-5">
-        <h2 class="font-display text-3xl sm:text-4xl font-bold text-[#F1F1F1]">
+        <h2 class="font-display text-3xl sm:text-4xl font-medium text-[#F1F1F1]">
           Submit a demo for studio review.
         </h2>
         <p class="text-sm sm:text-base text-[#AAAAAA] leading-relaxed">
@@ -761,36 +752,28 @@ const htmlContent = `<!DOCTYPE html>
   </section>
 
   <!-- ======================================================== -->
-  <!-- 7. DEDICATED STUDIO CHAT INVITATION (LINKS TO /chat)     -->
+  <!-- 7. QUIET FULL-BLEED DIRECT CHAT INVITATION               -->
   <!-- ======================================================== -->
-  <section id="lounge-cta" class="py-12 sm:py-16 px-4 sm:px-6 border-t border-[#272727]">
-    <div class="yt-surface-card max-w-[1340px] mx-auto rounded-2xl p-6 sm:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-      <div class="space-y-3 max-w-2xl">
-        <div class="flex items-center gap-3">
-          <div class="flex -space-x-2">
-            <img src="/assets/rp-logo.jpg" alt="Raoprime Desk" class="w-8 h-8 rounded-full object-cover ring-2 ring-[#1E1F20]">
-            <img src="/assets/cover-vocal.jpg" alt="Audio Producer" class="w-8 h-8 rounded-full object-cover ring-2 ring-[#1E1F20]">
-          </div>
-          <span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#2BA640]">
-            <span class="w-2 h-2 rounded-full bg-[#2BA640]"></span>
-            <span>Studio Chat · Producers Online</span>
-          </span>
-        </div>
-
-        <h2 class="font-display text-2xl sm:text-4xl font-bold text-[#F1F1F1]">
-          Collaborate live on Raoprime Chat.
-        </h2>
-        <p class="text-sm text-[#AAAAAA] leading-relaxed">
-          Full-screen messaging suite to exchange lossless stems, record instant voice notes, and message our producers with zero login required.
-        </p>
+  <section id="lounge-cta" class="py-20 sm:py-28 px-4 sm:px-6 bg-gradient-to-b from-[#0F0F0F] via-[#13161E] to-[#0F0F0F]">
+    <div class="max-w-3xl mx-auto text-center space-y-5">
+      <div class="inline-flex items-center gap-2 text-xs font-medium text-[#81C995]">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#2BA640]"></span>
+        <span>Producers Online · Direct Messaging</span>
       </div>
 
-      <div class="flex flex-wrap items-center gap-3 shrink-0">
-        <a href="/chat" class="press-btn px-7 py-3 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-sm font-medium inline-flex items-center gap-2 shadow-[0_8px_24px_rgba(255,255,255,0.12)] whitespace-nowrap">
-          <span>Open Studio Chat</span>
+      <h2 class="font-display text-3xl sm:text-5xl font-medium text-[#F1F1F1]">
+        Collaborate live on Raoprime Chat.
+      </h2>
+      <p class="text-sm sm:text-base text-[#AAAAAA] leading-relaxed max-w-xl mx-auto">
+        Full-screen messaging suite to exchange lossless stems, record voice notes, and talk directly with our producers with zero login barriers.
+      </p>
+
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <a href="/chat" class="press-btn px-7 py-3 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-sm font-medium inline-flex items-center gap-2 shadow-[0_10px_30px_rgba(255,255,255,0.12)] whitespace-nowrap">
+          <span>Open Chat</span>
           <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
         </a>
-        <a href="#demodrop" class="press-btn px-5 py-3 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] border border-white/[0.06] text-[#F1F1F1] text-sm font-medium whitespace-nowrap">
+        <a href="#demodrop" class="press-btn px-5 py-3 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-[#F1F1F1] text-sm font-medium whitespace-nowrap">
           Drop formal demo
         </a>
       </div>
@@ -804,7 +787,7 @@ const htmlContent = `<!DOCTYPE html>
     <div class="pointer-events-auto bg-[#212123]/95 backdrop-blur-2xl border border-white/[0.08] rounded-full px-3.5 py-2 flex items-center gap-3 shadow-2xl max-w-full">
       <img id="dockThumb" src="/assets/cover-acoustic.jpg" alt="Now playing sleeve" class="w-8 h-8 rounded-full object-cover shrink-0">
       <div class="flex flex-col min-w-0 max-w-[130px] sm:max-w-[175px]">
-        <span id="dockTitle" class="text-xs font-bold text-[#F1F1F1] truncate">Midnight Ragas</span>
+        <span id="dockTitle" class="text-xs font-medium text-[#F1F1F1] truncate">Midnight Ragas</span>
         <span id="dockArtist" class="text-[10px] text-[#AAAAAA] truncate">Raoprime</span>
       </div>
       <div class="flex items-center gap-1 shrink-0">
@@ -823,28 +806,53 @@ const htmlContent = `<!DOCTYPE html>
   </div>
 
   <!-- ======================================================== -->
-  <!-- 9. CLEAN PRODUCT FOOTER                                  -->
+  <!-- 9. STRUCTURED COMPANY FOOTER                             -->
   <!-- ======================================================== -->
-  <footer class="border-t border-[#272727] py-8 px-4 sm:px-6 bg-[#0F0F0F]">
-    <div class="max-w-[1340px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-      <div class="flex items-center gap-3">
-        <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-8 h-8 rounded-full object-cover">
-        <div>
-          <div class="text-sm font-bold text-[#F1F1F1] inline-flex items-center gap-1.5">
-            <span>Raoprime Foundation</span>
+  <footer class="border-t border-white/[0.07] py-14 px-4 sm:px-6 bg-[#0F0F0F]">
+    <div class="max-w-[1340px] mx-auto space-y-10">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-12">
+        <div class="md:col-span-5 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-8 h-8 rounded-full object-cover">
+            <span class="font-display text-base font-medium text-[#F1F1F1]">Raoprime</span>
             ${VERIFIED_SVG}
           </div>
-          <p class="text-xs text-[#AAAAAA]">Non-profit independent music house · Open to everyone</p>
+          <p class="text-xs text-[#8E918F] leading-relaxed max-w-sm">
+            An open non-profit music collective dedicated to free mixing, lossless stem education, and 100% artist-owned independent releases.
+          </p>
+        </div>
+
+        <div class="md:col-span-2 space-y-3">
+          <div class="text-xs font-medium text-[#F1F1F1]">Music</div>
+          <ul class="space-y-2 text-xs text-[#8E918F]">
+            <li><a href="#music" class="hover:text-[#F1F1F1] transition-colors">4-Stem Soundstage</a></li>
+            <li><a href="#mixer" class="hover:text-[#F1F1F1] transition-colors">Mix Lab Console</a></li>
+            <li><a href="#youtube" class="hover:text-[#F1F1F1] transition-colors">@raoprime YouTube</a></li>
+          </ul>
+        </div>
+
+        <div class="md:col-span-2 space-y-3">
+          <div class="text-xs font-medium text-[#F1F1F1]">Artists</div>
+          <ul class="space-y-2 text-xs text-[#8E918F]">
+            <li><a href="#manifesto" class="hover:text-[#F1F1F1] transition-colors">100% Rights Charter</a></li>
+            <li><a href="#demodrop" class="hover:text-[#F1F1F1] transition-colors">Submit a Demo</a></li>
+            <li><a href="/chat" class="hover:text-[#F1F1F1] transition-colors">Direct Chat</a></li>
+          </ul>
+        </div>
+
+        <div class="md:col-span-3 space-y-3">
+          <div class="text-xs font-medium text-[#F1F1F1]">Studio Operations</div>
+          <ul class="space-y-2 text-xs text-[#8E918F]">
+            <li><a href="/admin" class="hover:text-[#F1F1F1] transition-colors">Producer Desk Login</a></li>
+            <li><a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="hover:text-[#F1F1F1] transition-colors">Watch Live Sessions</a></li>
+            <li><a href="#hero" class="hover:text-[#F1F1F1] transition-colors">Back to Top</a></li>
+          </ul>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-5 text-xs font-medium text-[#AAAAAA]">
-        <a href="#music" class="hover:text-[#F1F1F1] transition-colors">Releases</a>
-        <a href="#manifesto" class="hover:text-[#F1F1F1] transition-colors">Charter</a>
-        <a href="#demodrop" class="hover:text-[#F1F1F1] transition-colors">Submit Demo</a>
-        <a href="/chat" class="hover:text-[#F1F1F1] transition-colors">Studio Chat</a>
-        <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="hover:text-[#F1F1F1] transition-colors">YouTube</a>
-        <a href="/admin" class="hover:text-[#F1F1F1] transition-colors">Producer Desk</a>
+      <div class="pt-6 border-t border-white/[0.06] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[11px] text-[#71717A]">
+        <span>© Raoprime Foundation · Independent Non-Profit Music Collective</span>
+        <span>0% Label Commission · 100% Creator Copyright</span>
       </div>
     </div>
   </footer>
@@ -1446,6 +1454,9 @@ const htmlContent = `<!DOCTYPE html>
           const hSub = document.getElementById('heroYtMetricSub');
           if (hVal && data.channel) hVal.textContent = data.channel.subscribers;
           if (hSub && data.channel) hSub.textContent = data.channel.videoCount + ' YouTube videos';
+          if (Array.isArray(data.featured) && data.featured.length) {
+            switchYoutubeTab('featured');
+          }
         }
       } catch (e) {}
     }

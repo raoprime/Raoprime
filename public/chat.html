@@ -3,14 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-  <title>Direct Studio Chat — Raoprime Music Collective</title>
+  <meta name="theme-color" content="#131314">
+  <title>Direct Chat — Raoprime</title>
   <meta name="description" content="Direct Material Design 3 messaging workspace for Raoprime artists: real-time chat, voice memos, lossless stems, and shared files vault.">
+  <link rel="icon" type="image/jpeg" href="/assets/rp-logo.jpg">
+  <link rel="apple-touch-icon" href="/assets/rp-logo.jpg">
+  <link rel="manifest" href="/manifest.json">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="/assets/app.css">
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="/chat-app.js" defer></script>
 
@@ -35,13 +39,14 @@
       overflow: hidden;
       background-color: var(--md-surface);
       color: var(--md-on-surface);
-      font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
 
     .font-display {
-      font-family: 'Outfit', 'Roboto', sans-serif;
-      letter-spacing: -0.025em;
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-weight: 500;
+      letter-spacing: -0.02em;
     }
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -157,17 +162,17 @@
         <span class="text-xs font-medium text-[#AAAAAA]">Direct conversation</span>
       </div>
 
-      <!-- Active Selected Thread Pill (M3 Active Container #282A2C) -->
+      <!-- Active Selected Thread Pill (Clean Workspace Thread Label without Repeating Red Badge) -->
       <div class="inbox-item p-3 rounded-2xl bg-[#282A2C] flex items-center gap-3 cursor-pointer" data-label="raoprime direct desk" onclick="document.getElementById('messageInput')?.focus()">
-        <div class="relative shrink-0">
-          <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-11 h-11 rounded-full object-cover">
-          <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#2BA640] border-2 border-[#282A2C]"></span>
+        <div class="relative w-10 h-10 rounded-xl bg-[#131314] border border-white/[0.08] text-[#A8C7FA] flex items-center justify-center shrink-0">
+          <i data-lucide="headphones" class="w-4 h-4"></i>
+          <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#2BA640] border-2 border-[#282A2C]"></span>
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-xs font-medium text-[#F1F1F1] truncate">Raoprime <svg class="w-4 h-4 text-[#A8C7FA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg></span>
+            <span class="text-xs font-medium text-[#F1F1F1] truncate">Producer Desk</span>
           </div>
-          <p id="inboxLastSnippet" class="text-[11px] text-[#AAAAAA] truncate mt-0.5">Active now · Zero login room</p>
+          <p id="inboxLastSnippet" class="text-[11px] text-[#AAAAAA] truncate mt-0.5">Active · Zero login room</p>
         </div>
       </div>
 
@@ -258,11 +263,7 @@
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <span class="hidden"><span id="roleText">Client</span></span>
-
-        <div id="headerProfileBtn" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1E1F20] text-xs font-medium text-[#E3E3E3]">
-          <span class="w-2 h-2 rounded-full bg-[#2BA640]"></span>
-          <span>Studio online</span>
-        </div>
+        <span id="headerProfileBtn" class="sr-only">Studio online</span>
 
         <button type="button" onclick="copyClientChatLink()" class="w-9 h-9 rounded-full hover:bg-[#1E1F20] text-[#AAAAAA] hover:text-[#F1F1F1] flex items-center justify-center transition-colors cursor-pointer" title="Copy room link" aria-label="Copy link">
           <i data-lucide="link-2" class="w-4 h-4"></i>
@@ -503,16 +504,17 @@
     </div>
 
     <div class="px-5 pb-5 space-y-6">
-      <div class="text-center space-y-2 pb-5 border-b border-white/[0.08]">
-        <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-16 h-16 rounded-full object-cover mx-auto">
-        <div class="inline-flex items-center gap-1 text-sm font-bold text-[#F1F1F1]">
-          <span>Raoprime</span>
-          <svg class="w-4 h-4 text-[#A8C7FA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg>
+      <div class="space-y-3 pb-5 border-b border-white/[0.08]">
+        <div class="aspect-video w-full rounded-2xl overflow-hidden bg-black ring-1 ring-white/[0.08]">
+          <img src="/assets/studio-hero.jpg" alt="Workspace environment" class="w-full h-full object-cover">
         </div>
-        <p class="text-xs text-[#AAAAAA]">Open Non-Profit Collective · Response &lt;48h</p>
-        <div class="flex items-center justify-center gap-2 pt-1">
-          <a href="/#demodrop" class="px-3.5 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-xs font-medium text-[#F1F1F1]">Demo Desk</a>
-          <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-xs font-medium text-[#F1F1F1] inline-flex items-center gap-1.5">
+        <div class="space-y-1">
+          <div class="text-xs font-medium text-[#F1F1F1]">Direct Broadcast &amp; Mixing</div>
+          <p class="text-[11px] text-[#AAAAAA] leading-relaxed">Response &lt;48h · 100% artist ownership · Lossless stems &amp; demo review</p>
+        </div>
+        <div class="flex items-center gap-2 pt-0.5">
+          <a href="/#demodrop" class="flex-1 text-center px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-xs font-medium text-[#F1F1F1]">Demo Desk</a>
+          <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="flex-1 px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-xs font-medium text-[#F1F1F1] inline-flex items-center justify-center gap-1.5">
             <span class="text-[#FF0033]"><svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></span>
             <span>@raoprime</span>
           </a>
