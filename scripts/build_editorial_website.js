@@ -958,6 +958,14 @@ const htmlContent = `<!DOCTYPE html>
           </div>
         </div>
 
+        <div class="p-3 rounded-xl bg-[#131314] border border-white/[0.06] flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="text-xs font-medium text-[#F1F1F1]">Sync Mobile App</div>
+            <div id="homeSyncRoomCode" class="text-[11px] text-[#AAAAAA] truncate">@studio</div>
+          </div>
+          <button type="button" onclick="copyHomeSyncRoomCode()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#3EA6FF] cursor-pointer shrink-0">Copy Room ID</button>
+        </div>
+
         <div class="pt-1 flex items-center justify-between gap-2">
           <a href="/chat" class="text-xs font-medium text-[#3EA6FF] hover:underline">Open Studio Chat →</a>
           <div class="flex items-center gap-2">
@@ -1743,9 +1751,11 @@ const htmlContent = `<!DOCTYPE html>
 
       const prevName = document.getElementById('homePreviewName');
       const prevHandle = document.getElementById('homePreviewHandle');
+      const syncCodeEl = document.getElementById('homeSyncRoomCode');
       const rmBtn = document.getElementById('homeRemovePhotoBtn');
       if (prevName) prevName.textContent = displayName;
       if (prevHandle) prevHandle.textContent = (homeProfileState.role && homeProfileState.name) ? (homeProfileState.role + ' · @' + roomId) : ('@' + roomId);
+      if (syncCodeEl) syncCodeEl.textContent = '@' + roomId + ' · Paste in Raoprime App → You';
       if (rmBtn) rmBtn.classList.toggle('hidden', !activePhoto);
 
       // Prefill Demo Drop desk if fields are blank
@@ -1826,6 +1836,15 @@ const htmlContent = `<!DOCTYPE html>
     function removeHomeProfilePhoto() {
       homeAvatarDraft = null;
       applyHomeProfileUI();
+    }
+
+    function copyHomeSyncRoomCode() {
+      const roomId = getOrInitVisitorRoomId();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(roomId).then(() => {
+          showToast('Room ID @' + roomId + ' copied for Mobile App sync');
+        }).catch(() => {});
+      }
     }
 
     async function saveHomeProfile(e) {

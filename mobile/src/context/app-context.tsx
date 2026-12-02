@@ -1,0 +1,668 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { AppState, type AppStateStatus, Linking, Platform } from 'react-native';
+import {
+  deleteChatMessage,
+  editChatMessage,
+  fetchChatMessages,
+  fetchYoutubeFeed,
+  type PickedUploadFile,
+  reactToMessage,
+  sendChatHeartbeat,
+  sendChatMessage,
+  sendTypingStatus,
+  updateArtistProfile,
+  uploadChatFileChunked,
+} from '../services/api';
+import { AppStorage } from '../services/storage';
+import {
+  RaoprimeSocketClient,
+  type WsConnectionStatus,
+  type WsInboundEvent,
+} from '../services/ws-client';
+import { DefaultServerConfig } from '../theme';
+import type {
+  AppTabKey,
+  ChatMessage,
+  ReplyQuote,
+  ServerEndpointState,
+  ServerMode,
+  UserProfile,
+  YouTubeFeedResponse,
+} from '../types/raoprime';
+import {
+  appendUniqueMessage,
+  mergeChatMessages,
+  parseRoomCodeInput,
+} from '../utils/message-helpers';
+import { triggerSuccessHaptic } from '../utils/haptics';
+
+interface AppContextValue {
+  hydrated: boolean;
+  activeTab: AppTabKey;
+  setActiveTab: (tab: AppTabKey) => void;
+  serverState: ServerEndpointState;
+  switchServerMode: (mode: ServerMode, customUrl?: string) => Promise<void>;
+  chatId: string;
+  switchRoom: (rawRoomInput: string) => Promise<{ ok: boolean; error?: string; chatId?: string }>;
+  profile: UserProfile;
+  saveProfile: (patch: {
+    name: string;
+    role: string;
+    bio: string;
+    phoneNumber: string;
+    email: string;
+    photoUrl?: string | null;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  messages: ChatMessage[];
+  messagesLoading: boolean;
+  messagesError: string | null;
+  isProducerTyping: boolean;
+  isRoomEnded: boolean;
+  wsStatus: WsConnectionStatus;
+  refreshChat: () => Promise<void>;
+  sendText: (text: string, replyTo?: ReplyQuote) => Promise<{ ok: boolean; error?: string }>;
+  sendAttachment: (
+    file: PickedUploadFile,
+    onProgress?: (fraction: number) => void,
+  ) => Promise<{ ok: boolean; error?: string }>;
+  toggleReaction: (messageId: string, emoji: string) => Promise<void>;
+  editMessage: (messageId: string, text: string) => Promise<{ ok: boolean; error?: string }>;
+  deleteMessage: (messageId: string) => Promise<void>;
+  notifyTyping: (isTyping: boolean) => void;
+  youtubeFeed: YouTubeFeedResponse | null;
+  youtubeLoading: boolean;
+  youtubeError: string | null;
+  refreshYoutube: () => Promise<void>;
+  toastMessage: string | null;
+  showToast: (msg: string) => void;
+}
+
+const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [hydrated, setHydrated] = useState(false);
+  const [activeTab, setActiveTab] = useState<AppTabKey>('home');
+  const [serverState, setServerState] = useState<ServerEndpointState>({
+    mode: 'production',
+    customUrl: DefaultServerConfig.localUrl,
+    resolvedUrl: DefaultServerConfig.productionUrl,
+  });
+  const [chatId, setChatId] = useState<string>('');
+  const [profile, setProfile] = useState<UserProfile>({
+    chatId: '',
+    verified: false,
+    status: 'guest',
+    provider: 'direct',
+    photoUrl: null,
+    email: null,
+    name: null,
+    phoneNumber: null,
+    role: 'Indie Vocalist',
+    bio: null,
+  });
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messagesLoading, setMessagesLoading] = useState(true);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
+  const [isProducerTyping, setIsProducerTyping] = useState(false);
+  const [isRoomEnded, setIsRoomEnded] = useState(false);
+  const [wsStatus, setWsStatus] = useState<WsConnectionStatus>('connecting');
+
+  const [youtubeFeed, setYoutubeFeed] = useState<YouTubeFeedResponse | null>(null);
+  const [youtubeLoading, setYoutubeLoading] = useState(true);
+  const [youtubeError, setYoutubeError] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wsClientRef = useRef<RaoprimeSocketClient | null>(null);
+  const chatIdRef = useRef(chatId);
+  chatIdRef.current = chatId;
+  const serverUrlRef = useRef(serverState.resolvedUrl);
+  serverUrlRef.current = serverState.resolvedUrl;
+
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+    }, 3200);
+  }, []);
+
+  const loadYoutube = useCallback(async (baseUrl: string, signal?: AbortSignal) => {
+    setYoutubeLoading((prev) => (youtubeFeed === null ? true : prev));
+    setYoutubeError(null);
+    try {
+      const data = await fetchYoutubeFeed(baseUrl, signal);
+      setYoutubeFeed(data);
+      await AppStorage.saveCachedYoutubeFeed(data);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'ApiError' && (err as { code?: string }).code === 'ABORTED') {
+        return;
+      }
+      setYoutubeError(err instanceof Error ? err.message : 'Could not refresh channel feed');
+    } finally {
+      setYoutubeLoading(false);
+    }
+  }, [youtubeFeed]);
+
+  const loadRoomData = useCallback(
+    async (baseUrl: string, roomId: string, signal?: AbortSignal) => {
+      if (!roomId) return;
+      setMessagesError(null);
+      try {
+        const res = await fetchChatMessages(baseUrl, roomId, signal);
+        setMessages((prev) => {
+          const merged = mergeChatMessages(prev, res.messages || []);
+          AppStorage.saveCachedMessages(roomId, merged);
+          return merged;
+        });
+        setIsRoomEnded(Boolean(res.isEnded));
+        setIsProducerTyping(Boolean(res.typing?.Raoprime || res.typing?.RP));
+
+        if (res.verification) {
+          setProfile((prev) => {
+            const next: UserProfile = {
+              ...prev,
+              chatId: roomId,
+              verified: Boolean(res.verification.verified),
+              status: res.verification.status ?? prev.status,
+              provider: res.verification.provider ?? prev.provider,
+              photoUrl: res.verification.photoUrl ?? prev.photoUrl,
+              email: res.verification.email ?? prev.email,
+              name: res.verification.name ?? prev.name,
+              phoneNumber: res.verification.phoneNumber ?? prev.phoneNumber,
+              role: res.verification.role ?? prev.role,
+              bio: res.verification.bio ?? prev.bio,
+            };
+            AppStorage.saveProfile(next);
+            return next;
+          });
+        }
+      } catch (err) {
+        if (err instanceof Error && (err as { code?: string }).code === 'ABORTED') return;
+        setMessagesError(err instanceof Error ? err.message : 'Unable to reach studio server');
+      } finally {
+        setMessagesLoading(false);
+      }
+    },
+    [],
+  );
+
+  // Hydrate persistent state before painting screens (prevents cold-start flicker & misrouting)
+  useEffect(() => {
+    let active = true;
+    const bootstrap = async () => {
+      let initialUrlParams: { chat?: string; tab?: AppTabKey; baseUrl?: string } = {};
+
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        const sp = new URLSearchParams(window.location.search);
+        const paramRoom = parseRoomCodeInput(
+          sp.get('chat') || sp.get('chatId') || sp.get('room') || '',
+        );
+        const paramTab = sp.get('tab');
+        const paramApi = sp.get('api');
+        if (paramRoom) initialUrlParams.chat = paramRoom;
+        if (paramTab === 'home' || paramTab === 'chat' || paramTab === 'demo' || paramTab === 'you') {
+          initialUrlParams.tab = paramTab;
+        }
+        if (paramApi) initialUrlParams.baseUrl = paramApi;
+      } else {
+        const deepUrl = await Linking.getInitialURL().catch(() => null);
+        if (deepUrl) {
+          const parsedRoom = parseRoomCodeInput(deepUrl);
+          if (parsedRoom) initialUrlParams.chat = parsedRoom;
+          if (deepUrl.includes('chat')) initialUrlParams.tab = 'chat';
+          else if (deepUrl.includes('demo')) initialUrlParams.tab = 'demo';
+          else if (deepUrl.includes('you') || deepUrl.includes('profile')) initialUrlParams.tab = 'you';
+        }
+      }
+
+      const [storedSrv, storedRoom, cachedYt] = await Promise.all([
+        AppStorage.loadServerState(),
+        initialUrlParams.chat
+          ? AppStorage.setChatId(initialUrlParams.chat)
+          : AppStorage.loadOrCreateChatId(),
+        AppStorage.loadCachedYoutubeFeed(),
+      ]);
+
+      const resolvedSrv = initialUrlParams.baseUrl
+        ? await AppStorage.saveServerState('custom', initialUrlParams.baseUrl)
+        : storedSrv;
+
+      const [storedProfile, cachedMsgs] = await Promise.all([
+        AppStorage.loadProfile(storedRoom),
+        AppStorage.loadCachedMessages(storedRoom),
+      ]);
+
+      if (!active) return;
+
+      setServerState(resolvedSrv);
+      setChatId(storedRoom);
+      setProfile(storedProfile);
+      setMessages(cachedMsgs);
+      if (cachedYt) setYoutubeFeed(cachedYt);
+      if (cachedMsgs.length > 0) setMessagesLoading(false);
+      if (initialUrlParams.tab) setActiveTab(initialUrlParams.tab);
+      setHydrated(true);
+    };
+
+    bootstrap();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Listen for runtime deep links (raoprime://chat?chat=...)
+  useEffect(() => {
+    const sub = Linking.addEventListener('url', ({ url }) => {
+      const nextRoom = parseRoomCodeInput(url);
+      if (nextRoom && nextRoom !== chatIdRef.current) {
+        AppStorage.setChatId(nextRoom).then((saved) => {
+          setChatId(saved);
+          setMessages([]);
+          setMessagesLoading(true);
+        });
+      }
+      if (url.includes('chat')) setActiveTab('chat');
+      else if (url.includes('demo')) setActiveTab('demo');
+      else if (url.includes('you') || url.includes('profile')) setActiveTab('you');
+    });
+    return () => sub.remove();
+  }, []);
+
+  // WebSocket & Initial Fetch Sync
+  const handleWsEvent = useCallback((payload: WsInboundEvent) => {
+    switch (payload.event) {
+      case 'chat:message': {
+        const msg = payload.message;
+        if (!msg) return;
+        setMessages((prev) => {
+          const next = appendUniqueMessage(prev, msg);
+          AppStorage.saveCachedMessages(chatIdRef.current, next);
+          return next;
+        });
+        if (msg.sender === 'Raoprime' || msg.sender === 'RP') {
+          setIsProducerTyping(false);
+        }
+        break;
+      }
+      case 'chat:typing': {
+        if (payload.sender === 'Raoprime' || payload.sender === 'RP') {
+          setIsProducerTyping(Boolean(payload.isTyping));
+        }
+        break;
+      }
+      case 'chat:read': {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.sender === 'Client' && m.status !== 'seen' ? { ...m, status: 'seen' } : m,
+          ),
+        );
+        break;
+      }
+      case 'chat:reaction': {
+        if (!payload.messageId) return;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === payload.messageId ? { ...m, reactions: payload.reactions ?? {} } : m,
+          ),
+        );
+        break;
+      }
+      case 'chat:edit':
+      case 'chat:edited': {
+        if (!payload.messageId || !payload.text) return;
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === payload.messageId
+              ? { ...m, text: payload.text, isEdited: true, editedAt: payload.editedAt }
+              : m,
+          ),
+        );
+        break;
+      }
+      case 'chat:deleted': {
+        if (!payload.messageId) return;
+        setMessages((prev) => prev.filter((m) => m.id !== payload.messageId));
+        break;
+      }
+      case 'chat:ended': {
+        setIsRoomEnded(Boolean(payload.isEnded));
+        break;
+      }
+      case 'chat:verification-updated': {
+        setProfile((prev) => {
+          const next: UserProfile = {
+            ...prev,
+            verified: payload.verified ?? prev.verified,
+            status: payload.status ?? prev.status,
+            provider: payload.provider ?? prev.provider,
+            photoUrl: payload.photoUrl !== undefined ? payload.photoUrl : prev.photoUrl,
+            email: payload.email !== undefined ? payload.email : prev.email,
+            name: payload.name !== undefined ? payload.name : prev.name,
+            phoneNumber:
+              payload.phoneNumber !== undefined ? payload.phoneNumber : prev.phoneNumber,
+            role: payload.role !== undefined ? payload.role : prev.role,
+            bio: payload.bio !== undefined ? payload.bio : prev.bio,
+          };
+          AppStorage.saveProfile(next);
+          return next;
+        });
+        break;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || !chatId) return;
+
+    const ac = new AbortController();
+    loadRoomData(serverState.resolvedUrl, chatId, ac.signal);
+    loadYoutube(serverState.resolvedUrl, ac.signal);
+
+    if (!wsClientRef.current) {
+      wsClientRef.current = new RaoprimeSocketClient(handleWsEvent, setWsStatus);
+    }
+    wsClientRef.current.connect(serverState.resolvedUrl, chatId);
+
+    const hbTimer = setInterval(() => {
+      sendChatHeartbeat(serverState.resolvedUrl, chatId);
+    }, 10000);
+
+    const appStateSub = AppState.addEventListener('change', (state: AppStateStatus) => {
+      if (state === 'active') {
+        wsClientRef.current?.connect(serverUrlRef.current, chatIdRef.current);
+        loadRoomData(serverUrlRef.current, chatIdRef.current);
+      }
+    });
+
+    return () => {
+      ac.abort();
+      clearInterval(hbTimer);
+      appStateSub.remove();
+    };
+  }, [hydrated, chatId, serverState.resolvedUrl, handleWsEvent, loadRoomData, loadYoutube]);
+
+  useEffect(() => {
+    return () => {
+      wsClientRef.current?.disconnect(true);
+    };
+  }, []);
+
+  const switchServerMode = useCallback(
+    async (mode: ServerMode, customUrl?: string) => {
+      const next = await AppStorage.saveServerState(mode, customUrl ?? serverState.customUrl);
+      setServerState(next);
+      showToast(`Connected target: ${next.resolvedUrl.replace(/^https?:\/\//, '')}`);
+    },
+    [serverState.customUrl, showToast],
+  );
+
+  const switchRoom = useCallback(
+    async (
+      rawRoomInput: string,
+    ): Promise<{ ok: boolean; error?: string; chatId?: string }> => {
+      const parsed = parseRoomCodeInput(rawRoomInput);
+      if (!parsed) {
+        return { ok: false, error: 'Enter a valid room handle (e.g. client_abc12) or Raoprime chat URL.' };
+      }
+      const saved = await AppStorage.setChatId(parsed);
+      const [cachedMsgs, cachedProf] = await Promise.all([
+        AppStorage.loadCachedMessages(saved),
+        AppStorage.loadProfile(saved),
+      ]);
+      setMessages(cachedMsgs);
+      setMessagesLoading(cachedMsgs.length === 0);
+      setProfile(cachedProf);
+      setIsRoomEnded(false);
+      setChatId(saved);
+      triggerSuccessHaptic();
+      showToast(`Synced studio room @${saved}`);
+      return { ok: true, chatId: saved };
+    },
+    [showToast],
+  );
+
+  const saveProfile = useCallback(
+    async (patch: {
+      name: string;
+      role: string;
+      bio: string;
+      phoneNumber: string;
+      email: string;
+      photoUrl?: string | null;
+    }): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await updateArtistProfile(serverState.resolvedUrl, {
+          chatId,
+          name: patch.name,
+          role: patch.role,
+          bio: patch.bio,
+          phoneNumber: patch.phoneNumber,
+          email: patch.email,
+          photoUrl: patch.photoUrl,
+        });
+        const merged: UserProfile = {
+          ...profile,
+          ...res.profile,
+          chatId,
+        };
+        setProfile(merged);
+        await AppStorage.saveProfile(merged);
+        triggerSuccessHaptic();
+        showToast('Artist profile synced across Web & Mobile');
+        return { ok: true };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Profile update failed';
+        return { ok: false, error: msg };
+      }
+    },
+    [chatId, profile, serverState.resolvedUrl, showToast],
+  );
+
+  const sendText = useCallback(
+    async (text: string, replyTo?: ReplyQuote): Promise<{ ok: boolean; error?: string }> => {
+      const clean = text.trim();
+      if (!clean) return { ok: false, error: 'Message cannot be empty' };
+      if (isRoomEnded) return { ok: false, error: 'Conversation has ended' };
+
+      const tempId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const optimistic: ChatMessage = {
+        id: tempId,
+        sender: 'Client',
+        type: 'text',
+        text: clean,
+        status: 'sending',
+        timestamp: new Date().toISOString(),
+        replyTo,
+        pendingLocal: true,
+      };
+      setMessages((prev) => [...prev, optimistic]);
+
+      try {
+        const res = await sendChatMessage(serverState.resolvedUrl, {
+          chatId,
+          text: clean,
+          id: tempId,
+          replyTo,
+        });
+        setMessages((prev) => {
+          const next = appendUniqueMessage(prev, res.message);
+          AppStorage.saveCachedMessages(chatId, next);
+          return next;
+        });
+        return { ok: true };
+      } catch (err) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === tempId ? { ...m, status: 'failed' } : m)),
+        );
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Failed to send message',
+        };
+      }
+    },
+    [chatId, isRoomEnded, serverState.resolvedUrl],
+  );
+
+  const sendAttachment = useCallback(
+    async (
+      file: PickedUploadFile,
+      onProgress?: (fraction: number) => void,
+    ): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await uploadChatFileChunked(serverState.resolvedUrl, chatId, file, onProgress);
+        if (res.message) {
+          setMessages((prev) => {
+            const next = appendUniqueMessage(prev, res.message!);
+            AppStorage.saveCachedMessages(chatId, next);
+            return next;
+          });
+        } else {
+          await loadRoomData(serverState.resolvedUrl, chatId);
+        }
+        triggerSuccessHaptic();
+        showToast(`Uploaded ${file.name}`);
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Upload failed',
+        };
+      }
+    },
+    [chatId, loadRoomData, serverState.resolvedUrl, showToast],
+  );
+
+  const toggleReaction = useCallback(
+    async (messageId: string, emoji: string) => {
+      try {
+        await reactToMessage(serverState.resolvedUrl, chatId, messageId, emoji);
+      } catch {}
+    },
+    [chatId, serverState.resolvedUrl],
+  );
+
+  const editMessage = useCallback(
+    async (messageId: string, text: string): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        await editChatMessage(serverState.resolvedUrl, chatId, messageId, text);
+        setMessages((prev) =>
+          prev.map((m) => (m.id === messageId ? { ...m, text: text.trim(), isEdited: true } : m)),
+        );
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Edit failed' };
+      }
+    },
+    [chatId, serverState.resolvedUrl],
+  );
+
+  const deleteMessage = useCallback(
+    async (messageId: string) => {
+      try {
+        await deleteChatMessage(serverState.resolvedUrl, chatId, messageId);
+        setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not delete message');
+      }
+    },
+    [chatId, serverState.resolvedUrl, showToast],
+  );
+
+  const notifyTyping = useCallback(
+    (isTyping: boolean) => {
+      const sent = wsClientRef.current?.send('chat:typing', { isTyping });
+      if (!sent) {
+        sendTypingStatus(serverState.resolvedUrl, chatId, isTyping);
+      }
+    },
+    [chatId, serverState.resolvedUrl],
+  );
+
+  const refreshChat = useCallback(async () => {
+    await loadRoomData(serverState.resolvedUrl, chatId);
+  }, [chatId, loadRoomData, serverState.resolvedUrl]);
+
+  const refreshYoutube = useCallback(async () => {
+    await loadYoutube(serverState.resolvedUrl);
+  }, [loadYoutube, serverState.resolvedUrl]);
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      hydrated,
+      activeTab,
+      setActiveTab,
+      serverState,
+      switchServerMode,
+      chatId,
+      switchRoom,
+      profile,
+      saveProfile,
+      messages,
+      messagesLoading,
+      messagesError,
+      isProducerTyping,
+      isRoomEnded,
+      wsStatus,
+      refreshChat,
+      sendText,
+      sendAttachment,
+      toggleReaction,
+      editMessage,
+      deleteMessage,
+      notifyTyping,
+      youtubeFeed,
+      youtubeLoading,
+      youtubeError,
+      refreshYoutube,
+      toastMessage,
+      showToast,
+    }),
+    [
+      hydrated,
+      activeTab,
+      serverState,
+      switchServerMode,
+      chatId,
+      switchRoom,
+      profile,
+      saveProfile,
+      messages,
+      messagesLoading,
+      messagesError,
+      isProducerTyping,
+      isRoomEnded,
+      wsStatus,
+      refreshChat,
+      sendText,
+      sendAttachment,
+      toggleReaction,
+      editMessage,
+      deleteMessage,
+      notifyTyping,
+      youtubeFeed,
+      youtubeLoading,
+      youtubeError,
+      refreshYoutube,
+      toastMessage,
+      showToast,
+    ],
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp(): AppContextValue {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
+}

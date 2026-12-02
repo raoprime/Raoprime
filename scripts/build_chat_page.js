@@ -79,27 +79,29 @@ const html = `<!DOCTYPE html>
     }
     .press-btn:active { transform: scale(0.96); }
 
-    /* Flagship Google Sapphire & Material 3 Tonal Bubbles (Specular Depth) */
+    /* Refined Obsidian Studio Bubbles (Calm Tonal Depth, Zero Neon Glare) */
     .bubble-out, .bubble-client-out {
-      background: linear-gradient(180deg, #1B6EF3 0%, #0B57D0 100%);
-      color: #FFFFFF;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 16px rgba(0, 0, 0, 0.34);
-      border-radius: 20px 20px 6px 20px;
-      min-width: 90px;
+      background: #1A2536;
+      color: #F3F6FA;
+      border: 1px solid rgba(138, 180, 248, 0.22);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+      border-radius: 18px 18px 4px 18px;
+      min-width: 84px;
       width: fit-content;
-      max-width: min(78%, 520px);
+      max-width: min(76%, 540px);
       word-break: normal;
       overflow-wrap: break-word;
     }
 
     .bubble-in, .bubble-admin-in {
-      background: #1E1F20;
-      color: #E3E3E3;
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 14px rgba(0, 0, 0, 0.28);
-      border-radius: 20px 20px 20px 6px;
-      min-width: 90px;
+      background: #18191D;
+      color: #ECEEF2;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+      border-radius: 18px 18px 18px 4px;
+      min-width: 84px;
       width: fit-content;
-      max-width: min(78%, 520px);
+      max-width: min(76%, 540px);
       word-break: normal;
       overflow-wrap: break-word;
     }
@@ -251,12 +253,12 @@ const html = `<!DOCTYPE html>
   </aside>
 
   <!-- ======================================================== -->
-  <!-- 2. CENTER WORKSPACE STAGE (#131314 SMOOTH GOOGLE SURFACE)-->
+  <!-- 2. CENTER WORKSPACE STAGE (#0F0F11 ULTRA-CLEAN SURFACE)  -->
   <!-- ======================================================== -->
-  <main id="chatContainer" class="flex-1 min-w-0 h-full flex flex-col bg-[#131314] relative">
+  <main id="chatContainer" class="flex-1 min-w-0 h-[100dvh] flex flex-col bg-[#0F0F11] relative overflow-hidden">
 
     <!-- Seamless Top Header -->
-    <header class="h-16 px-4 sm:px-5 bg-[#131314] flex items-center justify-between gap-2 shrink-0 z-20">
+    <header class="h-16 px-4 sm:px-6 bg-[#0F0F11]/95 backdrop-blur-xl border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0 z-20">
       <div class="flex items-center gap-3 min-w-0">
         <a href="/" class="md:hidden w-8 h-8 rounded-full hover:bg-[#1E1F20] flex items-center justify-center text-[#E3E3E3] shrink-0" aria-label="Back to website">
           <i data-lucide="arrow-left" class="w-4 h-4"></i>
@@ -312,48 +314,32 @@ const html = `<!DOCTYPE html>
       </div>
     </div>
 
-    <!-- Seamless Story Highlights Shelf -->
-    <div id="storyHighlightsBar" class="px-4 sm:px-6 pt-1 pb-3 border-b border-white/[0.06] flex items-center gap-5 overflow-x-auto no-scrollbar shrink-0">
-      <button type="button" onclick="openStoryViewerModal('official')" class="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group">
-        <div class="w-12 h-12 rounded-full p-[2px] bg-[#8AB4F8]/80 group-hover:scale-105 transition-transform">
-          <div class="w-full h-full rounded-full bg-[#131314] p-[2px]">
-            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-full h-full object-cover rounded-full">
-          </div>
-        </div>
-        <span class="text-[11px] text-[#AAAAAA] group-hover:text-[#E3E3E3]">Raoprime</span>
+    <!-- Sleek Frosted Studio Context Ribbon (2026 Quick Actions, Replaces Dated Circle Rings) -->
+    <div id="storyHighlightsBar" class="px-4 sm:px-6 py-2 bg-[#0F0F11] border-b border-white/[0.05] flex items-center gap-2 overflow-x-auto no-scrollbar shrink-0">
+      <button type="button" onclick="openStoryViewerModal('official')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#18191D] hover:bg-[#22242A] border border-white/[0.07] text-xs font-medium text-[#E3E3E3] shrink-0 cursor-pointer transition-colors">
+        <span class="w-2 h-2 rounded-full bg-[#3EA6FF]"></span>
+        <span>Raoprime</span>
       </button>
 
-      <button type="button" onclick="openStoryViewerModal('vault')" class="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group">
-        <div class="w-12 h-12 rounded-full p-[2px] bg-white/[0.16] group-hover:scale-105 transition-transform">
-          <div class="w-full h-full rounded-full bg-[#131314] p-[2px]">
-            <img src="/assets/cover-underground.jpg" alt="Stems" class="w-full h-full object-cover rounded-full">
-          </div>
-        </div>
-        <span class="text-[11px] text-[#AAAAAA] group-hover:text-[#E3E3E3]">Stems Vault</span>
+      <button type="button" onclick="openStoryViewerModal('vault')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#18191D] hover:bg-[#22242A] border border-white/[0.07] text-xs font-medium text-[#D1D5DB] shrink-0 cursor-pointer transition-colors">
+        <img src="/assets/cover-underground.jpg" alt="Stems" class="w-4 h-4 rounded-full object-cover">
+        <span>Stems Vault</span>
       </button>
 
-      <button type="button" onclick="openStoryViewerModal('audio')" class="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group">
-        <div class="w-12 h-12 rounded-full p-[2px] bg-white/[0.16] group-hover:scale-105 transition-transform">
-          <div class="w-full h-full rounded-full bg-[#131314] p-[2px]">
-            <img src="/assets/cover-acoustic.jpg" alt="Voice Notes" class="w-full h-full object-cover rounded-full">
-          </div>
-        </div>
-        <span class="text-[11px] text-[#AAAAAA] group-hover:text-[#E3E3E3]">Voice Notes</span>
+      <button type="button" onclick="openStoryViewerModal('audio')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#18191D] hover:bg-[#22242A] border border-white/[0.07] text-xs font-medium text-[#D1D5DB] shrink-0 cursor-pointer transition-colors">
+        <img src="/assets/cover-acoustic.jpg" alt="Voice Notes" class="w-4 h-4 rounded-full object-cover">
+        <span>Voice Notes</span>
       </button>
 
-      <button type="button" onclick="openStoryViewerModal('security')" class="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group">
-        <div class="w-12 h-12 rounded-full p-[2px] bg-[#2BA640]/70 group-hover:scale-105 transition-transform">
-          <div class="w-full h-full rounded-full bg-[#131314] p-[2px]">
-            <img src="/assets/studio-hero.jpg" alt="Charter" class="w-full h-full object-cover rounded-full">
-          </div>
-        </div>
-        <span class="text-[11px] text-[#AAAAAA] group-hover:text-[#E3E3E3]">Dil Bada</span>
+      <button type="button" onclick="openStoryViewerModal('security')" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#18191D] hover:bg-[#22242A] border border-white/[0.07] text-xs font-medium text-[#D1D5DB] shrink-0 cursor-pointer transition-colors">
+        <span class="w-2 h-2 rounded-full bg-[#2BA640]"></span>
+        <span>Dil Bada</span>
       </button>
     </div>
 
-    <!-- Scrollable Smooth Message Stream (#131314 Clean Surface) -->
-    <div id="chatStream" class="flex-1 min-h-0 overflow-y-auto studio-scroll px-4 sm:px-6 py-4 bg-[#131314]">
-      <div class="max-w-3xl mx-auto w-full flex flex-col justify-start min-h-full">
+    <!-- Scrollable Isolated Message Stream (Strictly Clipped Above Docked Composer) -->
+    <div id="chatStream" class="flex-1 min-h-0 overflow-y-auto overscroll-contain studio-scroll px-4 sm:px-6 pt-4 pb-8 bg-[#0F0F11]">
+      <div class="max-w-3xl mx-auto w-full flex flex-col justify-start min-h-full pb-2">
         
         <div id="messagesList" class="w-full flex flex-col">
           <!-- Gemini / Google Studio Intro Card -->
@@ -420,8 +406,8 @@ const html = `<!DOCTYPE html>
       </button>
     </div>
 
-    <!-- Floating Material Design 3 Prompt Pill (#282A2C) -->
-    <footer id="messageComposerContainer" class="px-4 sm:px-6 pb-4 pt-2 bg-[#131314] shrink-0">
+    <!-- Docked Obsidian Composer Stage (Cleanly Separated Above Stream) -->
+    <footer id="messageComposerContainer" class="relative z-30 px-3 sm:px-6 pt-2.5 pb-4 bg-[#0F0F11]/95 backdrop-blur-xl border-t border-white/[0.06] shrink-0">
       <div class="max-w-3xl mx-auto w-full relative space-y-2">
         
         <div id="replyBanner" class="hidden px-4 py-2 bg-[#1E1F20] rounded-2xl flex items-center justify-between gap-2">
@@ -483,24 +469,24 @@ const html = `<!DOCTYPE html>
           </button>
         </div>
 
-        <!-- Google Gemini / Messages Rounded Pill (#282A2C Subtle Specular Elevation) -->
-        <div id="composerInputRow" class="flex items-center gap-2 bg-[#232528] border border-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_10px_28px_rgba(0,0,0,0.45)] focus-within:border-[#8AB4F8]/80 rounded-[28px] px-3 py-1.5 transition-colors">
-          <button type="button" onclick="toggleEmojiPopover()" class="w-8 h-8 rounded-full hover:bg-white/[0.08] text-[#AAAAAA] hover:text-[#F1F1F1] flex items-center justify-center cursor-pointer shrink-0" title="Emoji" aria-label="Emoji picker">
-            <i data-lucide="smile" class="w-5 h-5"></i>
+        <!-- Unified Flagship Input Pill (Self-Contained Multiline Scroll) -->
+        <div id="composerInputRow" class="flex items-end gap-1.5 bg-[#18191D] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_8px_24px_rgba(0,0,0,0.4)] focus-within:border-[#3EA6FF]/60 rounded-[26px] px-2.5 py-1.5 transition-colors">
+          <button type="button" onclick="toggleEmojiPopover()" class="w-9 h-9 rounded-full hover:bg-white/[0.08] text-[#9CA3AF] hover:text-[#F1F1F1] flex items-center justify-center cursor-pointer shrink-0" title="Emoji" aria-label="Emoji picker">
+            <i data-lucide="smile" class="w-4 h-4"></i>
           </button>
 
-          <textarea id="messageInput" rows="1" placeholder="Message Raoprime..." class="flex-1 bg-transparent py-1.5 text-sm text-[#E3E3E3] placeholder-[#AAAAAA] focus:outline-none resize-none no-scrollbar"></textarea>
+          <textarea id="messageInput" rows="1" placeholder="Message Raoprime..." class="flex-1 min-w-0 max-h-28 overflow-y-auto bg-transparent py-2 px-1 text-sm leading-5 text-[#F1F1F1] placeholder-[#71717A] focus:outline-none resize-none no-scrollbar"></textarea>
 
-          <button type="button" id="voiceNoteMicBtn" onclick="startVoiceNoteRecording()" class="w-8 h-8 rounded-full hover:bg-white/[0.08] text-[#AAAAAA] hover:text-[#F1F1F1] flex items-center justify-center cursor-pointer shrink-0" title="Record voice memo" aria-label="Record Voice Memo">
-            <i data-lucide="mic" class="w-5 h-5"></i>
+          <button type="button" id="voiceNoteMicBtn" onclick="startVoiceNoteRecording()" class="w-9 h-9 rounded-full hover:bg-white/[0.08] text-[#9CA3AF] hover:text-[#F1F1F1] flex items-center justify-center cursor-pointer shrink-0" title="Record voice memo" aria-label="Record Voice Memo">
+            <i data-lucide="mic" class="w-4 h-4"></i>
           </button>
 
-          <button type="button" id="chatAttachBtn" onclick="toggleAttachmentDrawer()" class="w-8 h-8 rounded-full hover:bg-white/[0.08] text-[#AAAAAA] hover:text-[#F1F1F1] flex items-center justify-center cursor-pointer shrink-0" title="Attach audio, cover, or document" aria-label="Attach File">
-            <i id="attachmentToggleIcon" data-lucide="image" class="w-5 h-5 transition-transform"></i>
+          <button type="button" id="chatAttachBtn" onclick="toggleAttachmentDrawer()" class="w-9 h-9 rounded-full hover:bg-white/[0.08] text-[#9CA3AF] hover:text-[#F1F1F1] flex items-center justify-center cursor-pointer shrink-0" title="Attach audio, cover, or document" aria-label="Attach File">
+            <i id="attachmentToggleIcon" data-lucide="paperclip" class="w-4 h-4 transition-transform"></i>
           </button>
 
           <button type="button" id="sendBtn" onclick="sendTextMessage()" class="press-btn w-9 h-9 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] flex items-center justify-center cursor-pointer shrink-0" title="Send message" aria-label="Send Message">
-            <i data-lucide="send" class="w-4 h-4"></i>
+            <i data-lucide="arrow-up" class="w-4 h-4 stroke-[2.25]"></i>
           </button>
         </div>
 
@@ -755,6 +741,7 @@ const html = `<!DOCTYPE html>
 
           <div class="flex flex-wrap items-center gap-2">
             <button type="button" onclick="copyClientChatLink()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-[11px] font-medium text-[#E3E3E3] cursor-pointer">Copy room link</button>
+            <button type="button" onclick="copyMobileSyncCode()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-[11px] font-medium text-[#8AB4F8] cursor-pointer">Sync Mobile App</button>
             <button type="button" onclick="exportChatTranscript()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-[11px] font-medium text-[#E3E3E3] cursor-pointer">Export transcript (.txt)</button>
             <button type="button" onclick="startFreshNewChat()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-[11px] font-medium text-[#F2B8B5] cursor-pointer">New room</button>
           </div>
@@ -772,6 +759,15 @@ const html = `<!DOCTYPE html>
   <div id="toast" class="fixed bottom-6 right-4 sm:right-6 z-[70] bg-[#282A2C] text-[#F1F1F1] text-xs font-medium px-4 py-2.5 rounded-full shadow-2xl hidden transition-opacity pointer-events-none max-w-[88vw]"></div>
 
   <script>
+    function copyMobileSyncCode() {
+      const id = window.currentChatId || localStorage.getItem('raoprime_client') || '';
+      if (id && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(id).then(() => {
+          if (typeof showToast === 'function') showToast('Copied @' + id + ' for Raoprime Mobile App');
+        }).catch(() => {});
+      }
+    }
+
     function useQuickPrompt(text) {
       const input = document.getElementById('messageInput');
       if (!input) return;

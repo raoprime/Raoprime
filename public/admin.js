@@ -1069,10 +1069,12 @@ function renderAdminSingleMessageHtml(msg, index, messages) {
       if (dateFormatted === yesterday.toDateString()) label = 'Yesterday';
 
       dateDividerHtml = `
-        <div class="flex justify-center my-3 select-none">
-          <span class="px-3.5 py-1 rounded-full bg-[#111520]/90 border border-white/10 text-[10.5px] font-semibold text-slate-400 tracking-wider uppercase backdrop-blur-md shadow-sm">
+        <div class="flex items-center gap-3 my-4 select-none">
+          <div class="flex-1 h-px bg-white/[0.06]"></div>
+          <span class="text-[11px] font-medium text-zinc-500 tracking-wide">
             ${label}
           </span>
+          <div class="flex-1 h-px bg-white/[0.06]"></div>
         </div>
       `;
     }
@@ -1088,19 +1090,21 @@ function renderAdminSingleMessageHtml(msg, index, messages) {
     const canEdit = Boolean(msg && msg.type === 'text');
     const isEditingThis = adminEditingMessageId === msg.id;
 
-    // WhatsApp Quoted Reply card
+    // Quoted Reply card
     const quotedReplyHtml = msg.replyTo ? `
-      <div class="mb-1.5 p-2 rounded-xl bg-black/25 border-l-[3.5px] border-[#d4af37] text-xs select-none">
-        <div class="font-bold text-[#d4af37] text-[11px] leading-tight">${escapeHtml(msg.replyTo.sender)}</div>
+      <div class="mb-1.5 p-2 rounded-xl bg-black/25 border-l-[3px] border-[#8AB4F8]/80 text-xs select-none">
+        <div class="font-semibold text-[#8AB4F8] text-[11px] leading-tight">${escapeHtml(msg.replyTo.sender)}</div>
         <div class="text-slate-300 truncate text-[12px] mt-0.5 leading-snug">${escapeHtml(msg.replyTo.text)}</div>
       </div>
     ` : '';
 
-    // WhatsApp Reaction pill
+    // Non-overlapping reaction row below bubble
     const reactionEntries = Object.entries(msg.reactions || {});
     const reactionBadgeHtml = reactionEntries.length ? `
-      <div class="absolute -bottom-2.5 ${isRaoprime ? 'right-2.5' : 'left-2.5'} z-10 flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#111520] border border-white/20 text-xs shadow-md select-none hover:scale-105 transition-transform" title="Reactions: ${reactionEntries.map(([s, e]) => `${s}: ${e}`).join(', ')}">
-        ${Array.from(new Set(reactionEntries.map(([, e]) => e))).map(e => `<span>${e}</span>`).join('')}
+      <div class="mt-1 flex ${isRaoprime ? 'justify-end' : 'justify-start'} select-none" title="Reactions: ${reactionEntries.map(([s, e]) => `${s}: ${e}`).join(', ')}">
+        <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#18191D] border border-white/10 text-[11px] shadow-sm">
+          ${Array.from(new Set(reactionEntries.map(([, e]) => e))).map(e => `<span>${e}</span>`).join('')}
+        </div>
       </div>
     ` : '';
 
@@ -1279,28 +1283,30 @@ function renderAdminSingleMessageHtml(msg, index, messages) {
     const showSenderLabel = !isRaoprime && !isSameSenderAsPrev;
     const clientName = document.getElementById('activeClientName')?.textContent || msg.sender || 'Client';
     const senderHeaderHtml = showSenderLabel ? `
-      <div class="text-[11px] font-semibold text-[#d4af37]/90 mb-1 px-1.5 select-none flex items-center gap-1">
+      <div class="text-[11px] font-medium text-zinc-400 mb-1 px-1.5 select-none flex items-center gap-1">
         <span>${escapeHtml(clientName)}</span>
       </div>
     ` : '';
 
     return `
       ${dateDividerHtml}
-      <div class="admin-message-row flex flex-col ${isRaoprime ? 'items-end' : 'items-start'} ${topSpacing} ${reactionEntries.length ? 'mb-2' : ''} group relative" data-msg-id="${msg.id}" data-msg-sender="${msg.sender}">
+      <div class="admin-message-row flex flex-col ${isRaoprime ? 'items-end' : 'items-start'} ${topSpacing} group relative" data-msg-id="${msg.id}" data-msg-sender="${msg.sender}">
         ${senderHeaderHtml}
 
         <div class="relative flex items-center gap-1.5 ${isRaoprime ? 'flex-row-reverse' : 'flex-row'} max-w-full">
-          <!-- Main Bubble -->
-          <div class="${isRaoprime ? 'bubble-admin-out' : 'bubble-admin-in'} ${midClass} shadow-md cursor-pointer select-text relative group/bubble ${isEditingThis ? 'ring-2 ring-rose-400 shadow-rose-500/30' : ''}">
-            ${bubbleContent}
-            ${reactionBadgeHtml}
+          <div class="flex flex-col ${isRaoprime ? 'items-end' : 'items-start'} max-w-[82%] min-w-0">
+            <!-- Main Bubble -->
+            <div class="${isRaoprime ? 'bubble-admin-out' : 'bubble-admin-in'} ${midClass} cursor-pointer select-text relative group/bubble ${isEditingThis ? 'ring-2 ring-[#8AB4F8]/70' : ''}">
+              ${bubbleContent}
 
-            <!-- WhatsApp Bubble Chevron Button (Desktop Hover Only) -->
-            <button type="button" onclick="openAdminMessageContextMenuById('${msg.id}', event)" class="message-action-btn absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/40 hover:bg-black/70 text-slate-300 hover:text-white opacity-0 sm:group-hover/bubble:opacity-100 flex items-center justify-center transition-all shadow-sm cursor-pointer z-10" title="Options">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </button>
+              <!-- Bubble Chevron Button (Desktop Hover Only) -->
+              <button type="button" onclick="openAdminMessageContextMenuById('${msg.id}', event)" class="message-action-btn absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/40 hover:bg-black/70 text-slate-300 hover:text-white opacity-0 sm:group-hover/bubble:opacity-100 flex items-center justify-center transition-all shadow-sm cursor-pointer z-10" title="Options">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+            </div>
+            ${reactionBadgeHtml}
           </div>
 
           <!-- Desktop Quick Actions Pill (1-Click Copy, Edit, Reply, React) -->

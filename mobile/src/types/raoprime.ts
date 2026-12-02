@@ -1,0 +1,138 @@
+export type StemName = 'melody' | 'chords' | 'bass' | 'foley';
+
+export interface StemMeta {
+  key: StemName;
+  label: string;
+  defaultVolume: number;
+}
+
+export interface StudioTrack {
+  slug: string;
+  title: string;
+  artist: string;
+  genre: string;
+  durationSec: number;
+  ambientHex: string;
+  ytUrl: string;
+  thumbPath: string;
+}
+
+export interface YouTubeVideoItem {
+  id: string;
+  title: string;
+  tag?: string;
+  duration?: string;
+  published?: string;
+  views?: number;
+  thumbnail: string;
+}
+
+export interface YouTubeChannelInfo {
+  handle: string;
+  name: string;
+  url: string;
+  subscribers: string;
+  videoCount: string;
+}
+
+export interface YouTubeFeedResponse {
+  success: boolean;
+  channel: YouTubeChannelInfo;
+  featured: YouTubeVideoItem[];
+  latest: YouTubeVideoItem[];
+}
+
+export interface ReplyQuote {
+  id: string;
+  sender: string;
+  text: string;
+}
+
+export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'seen' | 'failed';
+
+export interface ChatMessage {
+  id: string;
+  sender: string;
+  type: 'text' | 'file' | 'voice' | 'system';
+  text?: string;
+  fileName?: string;
+  fileSize?: number;
+  formattedSize?: string;
+  fileType?: string;
+  storedName?: string;
+  downloadUrl?: string;
+  timestamp: string;
+  status?: MessageStatus;
+  reactions?: Record<string, string>;
+  replyTo?: ReplyQuote;
+  isEdited?: boolean;
+  editedAt?: string;
+  pendingLocal?: boolean;
+}
+
+export interface UserProfile {
+  chatId: string;
+  verified: boolean;
+  status: string;
+  provider: string;
+  photoUrl: string | null;
+  email: string | null;
+  name: string | null;
+  phoneNumber: string | null;
+  role: string | null;
+  bio: string | null;
+  isRequested?: boolean;
+  updatedAt?: string;
+}
+
+export interface ChatMessagesResponse {
+  success: boolean;
+  chatId: string;
+  canonicalChatId: string;
+  messages: ChatMessage[];
+  typing: Record<string, boolean>;
+  online: {
+    Client: boolean;
+    Raoprime: boolean;
+  };
+  isEnded: boolean;
+  verification: Omit<UserProfile, 'chatId'>;
+}
+
+export interface DemoSubmissionRecord {
+  id: string;
+  artistName: string;
+  trackTitle: string;
+  genre: string;
+  trackUrl: string | null;
+  contactInfo: string | null;
+  story: string;
+  status: 'pending' | 'shortlisted' | 'reviewed' | string;
+  submittedAt: string;
+  file?: {
+    originalName: string;
+    storedName: string;
+    formattedSize: string;
+    mimeType: string;
+  } | null;
+}
+
+export type ServerMode = 'production' | 'local' | 'custom';
+
+export interface ServerEndpointState {
+  mode: ServerMode;
+  customUrl: string;
+  resolvedUrl: string;
+}
+
+export type AppTabKey = 'home' | 'chat' | 'demo' | 'you';
+
+export interface StoryHighlight {
+  id: string;
+  label: string;
+  title: string;
+  subtitle: string;
+  thumbPath: string;
+  ringColor: string;
+  badgeText: string;
+}

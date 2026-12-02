@@ -940,10 +940,10 @@ function renderSingleMessageHtml(msg, index, messages) {
       if (dateFormatted === yesterday.toDateString()) label = 'Yesterday';
 
       dateDividerHtml = `
-        <div class="flex justify-center my-3 select-none">
-          <span class="px-3.5 py-1 rounded-full bg-[#111520]/90 border border-white/10 text-[10.5px] font-semibold text-slate-400 tracking-wider uppercase backdrop-blur-md shadow-sm">
-            ${label}
-          </span>
+        <div class="flex items-center gap-3 my-4 px-2 select-none">
+          <div class="h-px flex-1 bg-white/[0.06]"></div>
+          <span class="text-[11px] font-medium text-[#71717A] tracking-wide">${label}</span>
+          <div class="h-px flex-1 bg-white/[0.06]"></div>
         </div>
       `;
     }
@@ -967,11 +967,13 @@ function renderSingleMessageHtml(msg, index, messages) {
       </div>
     ` : '';
 
-    // WhatsApp Reaction pill
+    // Reaction chip cleanly seated below bubble (never collides with timestamp)
     const reactionEntries = Object.entries(msg.reactions || {});
     const reactionBadgeHtml = reactionEntries.length ? `
-      <div class="absolute -bottom-2.5 ${isOut ? 'right-2.5' : 'left-2.5'} z-10 flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#111520] border border-white/20 text-xs shadow-md select-none hover:scale-105 transition-transform" title="Reactions: ${reactionEntries.map(([s, e]) => `${s}: ${e}`).join(', ')}">
-        ${Array.from(new Set(reactionEntries.map(([, e]) => e))).map(e => `<span>${e}</span>`).join('')}
+      <div class="mt-1 flex items-center gap-1 ${isOut ? 'justify-end' : 'justify-start'} select-none">
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1C1D22] border border-white/[0.08] text-xs" title="Reactions: ${reactionEntries.map(([s, e]) => `${s}: ${e}`).join(', ')}">
+          ${Array.from(new Set(reactionEntries.map(([, e]) => e))).map(e => `<span>${e}</span>`).join('')}
+        </span>
       </div>
     ` : '';
 
@@ -1149,33 +1151,34 @@ function renderSingleMessageHtml(msg, index, messages) {
     // For incoming messages, only show the sender name if this is the start of a cluster.
     const showSenderLabel = !isOut && !isSameSenderAsPrev;
     const senderHeaderHtml = showSenderLabel ? `
-      <div class="text-[11px] font-medium text-[#A8C7FA]/90 mb-1 px-1.5 select-none flex items-center gap-1.5">
-        <img src="/assets/rp-logo.jpg" alt="" class="w-4 h-4 rounded-full object-cover">
-        <span>${escapeHtml(msg.sender || 'Raoprime')}</span>
+      <div class="text-[11px] font-medium text-[#8E918F] mb-1 px-1 select-none">
+        ${escapeHtml(msg.sender || 'Raoprime')}
       </div>
     ` : '';
 
     return `
       ${dateDividerHtml}
-      <div class="message-row flex flex-col ${isOut ? 'items-end' : 'items-start'} ${topSpacing} ${reactionEntries.length ? 'mb-2' : ''} group relative" data-msg-id="${msg.id}" data-msg-sender="${msg.sender}">
+      <div class="message-row flex flex-col ${isOut ? 'items-end' : 'items-start'} ${topSpacing} group relative" data-msg-id="${msg.id}" data-msg-sender="${msg.sender}">
         ${senderHeaderHtml}
         
         <div class="relative flex items-center gap-1.5 ${isOut ? 'flex-row-reverse' : 'flex-row'} max-w-full">
-          <!-- Main Bubble (Instagram Double-Tap to Heart) -->
-          <div class="${isOut ? 'bubble-out' : 'bubble-in'} ${midClass} shadow-md cursor-pointer select-text relative group/bubble ${isEditingThis ? 'ring-2 ring-white/40 shadow-black/50' : ''}" ondblclick="handleMessageDoubleTap('${msg.id}', event)" ontouchstart="handleMessageTouchStart('${msg.id}', event)">
-            ${bubbleContent}
-            ${reactionBadgeHtml}
+          <!-- Main Bubble -->
+          <div class="flex flex-col ${isOut ? 'items-end' : 'items-start'} max-w-full">
+            <div class="${isOut ? 'bubble-out' : 'bubble-in'} ${midClass} cursor-pointer select-text relative group/bubble ${isEditingThis ? 'ring-2 ring-[#3EA6FF]/50' : ''}" ondblclick="handleMessageDoubleTap('${msg.id}', event)" ontouchstart="handleMessageTouchStart('${msg.id}', event)">
+              ${bubbleContent}
 
-            <!-- WhatsApp Bubble Chevron Button (Desktop Hover Only) -->
-            <button type="button" onclick="openMessageContextMenuById('${msg.id}', event)" class="message-action-btn absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/40 hover:bg-black/70 text-[#CCCCCC] hover:text-white opacity-0 sm:group-hover/bubble:opacity-100 flex items-center justify-center transition-all shadow-sm cursor-pointer z-10" title="Options">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
-              </svg>
-            </button>
+              <!-- Bubble Menu Button (Desktop Hover Only) -->
+              <button type="button" onclick="openMessageContextMenuById('${msg.id}', event)" class="message-action-btn absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/50 hover:bg-black/75 text-[#CCCCCC] hover:text-white opacity-0 sm:group-hover/bubble:opacity-100 flex items-center justify-center transition-all cursor-pointer z-10" title="Options">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+            </div>
+            ${reactionBadgeHtml}
           </div>
 
-          <!-- Desktop Quick Actions Pill (Google M3 Floating Action Bar) -->
-          <div class="hidden sm:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity select-none z-10 px-1 py-0.5 rounded-full bg-[#282A2C]/95 border border-white/[0.08] backdrop-blur-md shadow-xl shrink-0">
+            <!-- Desktop Quick Actions Pill (Google M3 Floating Action Bar) -->
+          <div class="hidden sm:flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity select-none z-10 px-1 py-0.5 rounded-full bg-[#1C1D22]/95 border border-white/[0.08] backdrop-blur-md shadow-xl shrink-0">
             <button type="button" onclick="quickReactMessage('${msg.id}', '👍', event)" class="p-1 hover:scale-125 transition-transform text-xs" title="React 👍">👍</button>
             <button type="button" onclick="quickCopyMessage('${msg.id}', event)" class="p-1.5 text-[#AAAAAA] hover:text-[#A8C7FA] hover:bg-white/10 rounded-full transition-colors cursor-pointer" title="Copy Text">
               <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
