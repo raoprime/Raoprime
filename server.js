@@ -52,6 +52,7 @@ const DEMOS_DIR = path.join(BASE_STORAGE, 'demos');
 const ASSETS_DIR = path.join(ROOT_DIR, 'public', 'assets');
 const MESSAGES_FILE = path.join(BASE_STORAGE, 'messages.json');
 const SUBMISSIONS_FILE = path.join(BASE_STORAGE, 'submissions.json');
+const SUPPORT_TICKETS_FILE = path.join(BASE_STORAGE, 'support_tickets.json');
 const VERIFICATIONS_FILE = path.join(BASE_STORAGE, 'verifications.json');
 
 function loadVerifications() {
@@ -155,13 +156,13 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Official Android APK Direct Download (must run before static middleware for strict MIME headers)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v3.0.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v3.1.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   if (!fs.existsSync(ANDROID_APK_PATH)) {
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v3.0.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v3.1.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -185,11 +186,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '3.0.0',
-    latestVersionCode: 8,
+    latestVersion: '3.1.0',
+    latestVersionCode: 9,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v3.0.0: architectural obsidian minimalism with 0.5px hairlines, refined symbols, fluid springs & draggable audio scrubbers, clean portrait media without text clutter, and Android gesture-bar stability.'
+    releaseNotes: 'Raoprime Studio v3.1.0: High-level Studio Support & Concierge Hub (live diagnostics, priority ticket tracking & direct producer escalation) plus a completely decluttered obsidian Profile experience.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -2757,6 +2758,245 @@ app.get('/api/youtube/videos', async (req, res) => {
   };
   ytFeedCache = { fetchedAt: now, payload };
   res.json(payload);
+});
+
+// ──────────────────────────────────────────────────────────────
+// Studio Support Concierge & Priority Ticket Engine
+// ──────────────────────────────────────────────────────────────
+const ALLOWED_SUPPORT_CATEGORIES = new Set([
+  'Audio & Stems',
+  'Demo Upload',
+  'Room Sync & Chat',
+  'Account & Verification',
+  'Bug Report',
+]);
+const ALLOWED_SUPPORT_PRIORITIES = new Set(['standard', 'urgent']);
+const ALLOWED_SUPPORT_STATUSES = new Set(['open', 'in_progress', 'resolved']);
+
+function loadSupportTickets() {
+  try {
+    if (fs.existsSync(SUPPORT_TICKETS_FILE)) {
+      const raw = JSON.parse(fs.readFileSync(SUPPORT_TICKETS_FILE, 'utf8'));
+      return Array.isArray(raw) ? raw : [];
+    }
+  } catch (e) {
+    console.warn('Notice reading support tickets:', e.message);
+  }
+  return [];
+}
+
+function saveSupportTickets(list) {
+  try {
+    fs.writeFileSync(SUPPORT_TICKETS_FILE, JSON.stringify(list, null, 2), 'utf8');
+  } catch (e) {
+    console.warn('Notice saving support tickets:', e.message);
+  }
+}
+
+async function persistSupportTicket(ticket) {
+  const list = loadSupportTickets();
+  const idx = list.findIndex((t) => t.id === ticket.id);
+  if (idx >= 0) {
+    list[idx] = ticket;
+  } else {
+    list.unshift(ticket);
+  }
+  saveSupportTickets(list);
+
+  initFirebase();
+  if (isFirebaseConnected && firebaseDb) {
+    try {
+      await firebaseDb.collection('raoprime_support_tickets').doc(ticket.id).set(ticket, { merge: true });
+    } catch (fbErr) {
+      console.warn('Firebase support ticket notice:', fbErr.message);
+    }
+  }
+
+  for (const [ws, meta] of wsClients.entries()) {
+    if (ws.readyState === WebSocket.OPEN && !isClientMeta(meta)) {
+      try { ws.send(JSON.stringify({ event: 'support:ticket-updated', ticket })); } catch (e) {}
+    }
+  }
+}
+
+app.get('/api/support/diagnostics', (req, res) => {
+  let manifest = { latestVersion: '3.1.0', latestVersionCode: 9 };
+  try {
+    if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
+      manifest = { ...manifest, ...JSON.parse(fs.readFileSync(RELEASE_MANIFEST_PATH, 'utf8')) };
+    }
+  } catch {}
+  initFirebase();
+  const ytPayload = ytFeedCache.payload;
+  const videosCount = Array.isArray(ytPayload?.videos) ? ytPayload.videos.length : CURATED_YT_VIDEOS.length;
+  const shortsCount = Array.isArray(ytPayload?.shorts) ? ytPayload.shorts.length : CURATED_YT_SHORTS.length;
+
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json({
+    success: true,
+    status: 'operational',
+    service: 'raoprime-studio',
+    uptimeSec: Math.round(process.uptime()),
+    deskOnline: true,
+    responseSla: 'Under 2 hrs',
+    latestAppVersion: manifest.latestVersion,
+    latestVersionCode: manifest.latestVersionCode,
+    maxDemoSizeMb: 50,
+    youtubeCacheReady: Boolean(ytPayload),
+    youtubeCounts: { videos: videosCount, shorts: shortsCount },
+    firestoreEnabled: Boolean(isFirebaseConnected && firebaseDb),
+    wsClientsActive: wsClients.size,
+    checkedAt: new Date().toISOString(),
+  });
+});
+
+app.get('/api/support/tickets', async (req, res) => {
+  const rawRoom = String(req.query.chatId || '').trim();
+  const normRoom = rawRoom ? normalizeChatId(rawRoom) : '';
+  const adminToken = req.headers['x-admin-token'];
+  const isAdmin = adminToken && activeAdminSessions.has(adminToken);
+
+  if (!isAdmin && (!normRoom || normRoom.length < 2)) {
+    return res.json({ success: true, tickets: [] });
+  }
+
+  let list = loadSupportTickets();
+  if (list.length === 0) {
+    initFirebase();
+    if (isFirebaseConnected && firebaseDb) {
+      try {
+        const snap = await firebaseDb.collection('raoprime_support_tickets').get();
+        if (!snap.empty) {
+          list = snap.docs.map((d) => d.data()).filter(Boolean);
+          list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+          saveSupportTickets(list);
+        }
+      } catch (fbErr) {
+        console.warn('Firebase support read notice:', fbErr.message);
+      }
+    }
+  }
+
+  const scoped = isAdmin
+    ? list
+    : list.filter((t) => normalizeChatId(t.chatId || '') === normRoom);
+
+  res.setHeader('Cache-Control', 'no-cache');
+  res.json({
+    success: true,
+    tickets: scoped.slice(0, 30),
+  });
+});
+
+app.post('/api/support/tickets', async (req, res) => {
+  try {
+    const rawRoom = String(req.body.chatId || '').trim();
+    const chatId = rawRoom ? normalizeChatId(rawRoom) : 'studio';
+    const rawCat = String(req.body.category || 'Audio & Stems').trim();
+    const category = ALLOWED_SUPPORT_CATEGORIES.has(rawCat) ? rawCat : 'Audio & Stems';
+    const rawPriority = String(req.body.priority || 'standard').toLowerCase().trim();
+    const priority = ALLOWED_SUPPORT_PRIORITIES.has(rawPriority) ? rawPriority : 'standard';
+    const subject = String(req.body.subject || '').trim().slice(0, 140);
+    const description = String(req.body.description || '').trim().slice(0, 2000);
+    const contact = String(req.body.contact || '').trim().slice(0, 140);
+    const escalateToChat = req.body.escalateToChat !== false;
+    const rawDiag = req.body.diagnostics && typeof req.body.diagnostics === 'object' ? req.body.diagnostics : {};
+    const diagnostics = {
+      platform: String(rawDiag.platform || 'unknown').slice(0, 24),
+      appVersion: String(rawDiag.appVersion || '3.1.0').slice(0, 24),
+      serverMode: String(rawDiag.serverMode || 'production').slice(0, 24),
+      wsStatus: String(rawDiag.wsStatus || 'unknown').slice(0, 24),
+    };
+
+    if (subject.length < 3 || description.length < 6) {
+      return res.status(400).json({
+        success: false,
+        error: 'Please enter a concise subject (3+ chars) and issue description (6+ chars).',
+      });
+    }
+
+    const nowIso = new Date().toISOString();
+    const ticketCode = 'RP-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+    const ticket = {
+      id: 'sup_' + Date.now() + '_' + crypto.randomBytes(2).toString('hex'),
+      ticketCode,
+      chatId,
+      category,
+      priority,
+      subject,
+      description,
+      contact: contact || null,
+      diagnostics,
+      escalateToChat,
+      status: 'open',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      timeline: [
+        { event: 'Support ticket logged', by: 'Artist', at: nowIso },
+        ...(escalateToChat && rawRoom ? [{ event: 'Escalated to Producer Desk chat', by: 'System', at: nowIso }] : []),
+      ],
+    };
+
+    await persistSupportTicket(ticket);
+
+    if (escalateToChat && rawRoom && !endedChatsSet.has(chatId)) {
+      const priorityLabel = priority === 'urgent' ? 'URGENT' : 'STANDARD';
+      const msgText =
+        `[Studio Support · #${ticketCode}] (${priorityLabel} · ${category})\n` +
+        `${subject}\n${description}` +
+        (contact ? `\nContact: ${contact}` : '');
+      const chatMsg = {
+        id: 'msg_sup_' + Date.now() + '_' + crypto.randomBytes(2).toString('hex'),
+        sender: 'Client',
+        type: 'text',
+        text: msgText.slice(0, 2000),
+        status: 'delivered',
+        timestamp: nowIso,
+      };
+      await saveChatMessage(chatId, chatMsg);
+    }
+
+    return res.json({ success: true, ticket });
+  } catch (err) {
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.all('/api/support/tickets/:id/status', async (req, res) => {
+  if (req.method !== 'PATCH' && req.method !== 'POST') {
+    return res.status(405).json({ success: false, error: 'Method not allowed' });
+  }
+  const id = String(req.params.id || '').trim();
+  const nextStatus = String(req.body.status || '').toLowerCase().trim();
+  const rawRoom = String(req.body.chatId || '').trim();
+  const adminToken = req.headers['x-admin-token'];
+  const isAdmin = adminToken && activeAdminSessions.has(adminToken);
+
+  if (!ALLOWED_SUPPORT_STATUSES.has(nextStatus)) {
+    return res.status(400).json({ success: false, error: 'Invalid ticket status' });
+  }
+
+  const list = loadSupportTickets();
+  const target = list.find((t) => t.id === id);
+  if (!target) {
+    return res.status(404).json({ success: false, error: 'Support ticket not found' });
+  }
+  if (!isAdmin && (!rawRoom || normalizeChatId(rawRoom) !== normalizeChatId(target.chatId || ''))) {
+    return res.status(403).json({ success: false, error: 'Unauthorized for this support ticket' });
+  }
+
+  const nowIso = new Date().toISOString();
+  target.status = nextStatus;
+  target.updatedAt = nowIso;
+  if (!Array.isArray(target.timeline)) target.timeline = [];
+  target.timeline.push({
+    event: nextStatus === 'resolved' ? 'Marked as resolved' : nextStatus === 'in_progress' ? 'Producer reviewing ticket' : 'Reopened ticket',
+    by: isAdmin ? 'Producer' : 'Artist',
+    at: nowIso,
+  });
+
+  await persistSupportTicket(target);
+  return res.json({ success: true, ticket: target });
 });
 
 // Safe HTTPS YouTube player wrapper for Android In-App Watch & Shorts WebViews (prevents Error 150/153)

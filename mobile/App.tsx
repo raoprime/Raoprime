@@ -34,6 +34,7 @@ import { ProfileEditorModal } from './src/components/profile-editor-modal';
 import { SearchModal } from './src/components/search-modal';
 import { ShortsViewerModal } from './src/components/shorts-viewer-modal';
 import { StoryViewerModal } from './src/components/story-viewer-modal';
+import { SupportHubModal } from './src/components/support-hub-modal';
 import { ThemedText } from './src/components/themed-text';
 import { TopAppBar } from './src/components/top-app-bar';
 import { DeviceInsetsProvider, ModalSafeContainer } from './src/components/ui-primitives';
@@ -74,6 +75,8 @@ function RaoprimeShell() {
     setProfileEditorOpen,
     isWebSyncOpen,
     setWebSyncOpen,
+    isSupportOpen,
+    setSupportOpen,
     activeWatchVideo,
     setActiveWatchVideo,
     activeShortIndex,
@@ -139,6 +142,7 @@ function RaoprimeShell() {
     isNotificationsOpen,
     isProfileEditorOpen,
     isWebSyncOpen,
+    isSupportOpen,
     activeStoryIndex,
     activeShortIndex,
     activeWatchVideo,
@@ -148,6 +152,7 @@ function RaoprimeShell() {
     setNotificationsOpen,
     setProfileEditorOpen,
     setWebSyncOpen,
+    setSupportOpen,
     setActiveStoryIndex,
     setActiveShortIndex,
     setActiveWatchVideo,
@@ -160,6 +165,7 @@ function RaoprimeShell() {
     isNotificationsOpen,
     isProfileEditorOpen,
     isWebSyncOpen,
+    isSupportOpen,
     activeStoryIndex,
     activeShortIndex,
     activeWatchVideo,
@@ -169,6 +175,7 @@ function RaoprimeShell() {
     setNotificationsOpen,
     setProfileEditorOpen,
     setWebSyncOpen,
+    setSupportOpen,
     setActiveStoryIndex,
     setActiveShortIndex,
     setActiveWatchVideo,
@@ -179,6 +186,7 @@ function RaoprimeShell() {
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       const s = backStateRef.current;
+      if (s.isSupportOpen) { s.setSupportOpen(false); return true; }
       if (s.isUpdateModalOpen) { s.setUpdateModalOpen(false); return true; }
       if (s.isSearchOpen) { s.setSearchOpen(false); return true; }
       if (s.isNotificationsOpen) { s.setNotificationsOpen(false); return true; }
@@ -270,6 +278,7 @@ function RaoprimeShell() {
         <NotificationsSheet />
         <ProfileEditorModal />
         <WebSyncSheet />
+        <SupportHubModal />
 
         {/* Dedicated In-App Update & Version Dialog */}
         <Modal

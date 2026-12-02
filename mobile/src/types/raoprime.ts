@@ -149,3 +149,52 @@ export interface AppUpdateInfo {
   releaseNotes: string;
   sizeBytes?: number;
 }
+
+export type SupportCategory =
+  | 'Audio & Stems'
+  | 'Demo Upload'
+  | 'Room Sync & Chat'
+  | 'Account & Verification'
+  | 'Bug Report';
+
+export type SupportPriority = 'standard' | 'urgent';
+export type SupportTicketStatus = 'open' | 'in_progress' | 'resolved';
+
+export interface SupportDiagnosticsPayload {
+  success: boolean;
+  status: string;
+  service: string;
+  uptimeSec: number;
+  deskOnline: boolean;
+  responseSla: string;
+  latestAppVersion: string;
+  latestVersionCode: number;
+  maxDemoSizeMb: number;
+  youtubeCacheReady: boolean;
+  youtubeCounts: { videos: number; shorts: number };
+  firestoreEnabled: boolean;
+  wsClientsActive: number;
+  checkedAt: string;
+}
+
+export interface SupportTicketRecord {
+  id: string;
+  ticketCode: string;
+  chatId: string;
+  category: SupportCategory | string;
+  priority: SupportPriority | string;
+  subject: string;
+  description: string;
+  contact: string | null;
+  diagnostics?: {
+    platform?: string;
+    appVersion?: string;
+    serverMode?: string;
+    wsStatus?: string;
+  };
+  escalateToChat: boolean;
+  status: SupportTicketStatus | string;
+  createdAt: string;
+  updatedAt: string;
+  timeline?: Array<{ event: string; by: string; at: string }>;
+}

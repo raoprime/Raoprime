@@ -65,8 +65,17 @@ export function TactilePressable({
   children: React.ReactNode;
 }) {
   const scaleAnim = useRef(new Animated.Value(1)).current;
-  const flatStyle = StyleSheet.flatten(style);
-  const outerFlex = flatStyle?.flex !== undefined ? { flex: flatStyle.flex } : undefined;
+  const flatStyle = StyleSheet.flatten(style) || {};
+  const { flex, flexGrow, flexShrink, flexBasis, ...innerStyle } = flatStyle as ViewStyle;
+  const outerFlex: ViewStyle | undefined =
+    flex !== undefined || flexGrow !== undefined || flexShrink !== undefined || flexBasis !== undefined
+      ? {
+          ...(flex !== undefined ? { flex } : {}),
+          ...(flexGrow !== undefined ? { flexGrow } : {}),
+          ...(flexShrink !== undefined ? { flexShrink } : {}),
+          ...(flexBasis !== undefined ? { flexBasis } : {}),
+        }
+      : undefined;
 
   const animateTo = (target: number) => {
     Animated.spring(scaleAnim, {
@@ -91,7 +100,7 @@ export function TactilePressable({
       style={[outerFlex, containerStyle]}
       {...rest}
     >
-      <Animated.View style={[style, { transform: [{ scale: scaleAnim }] }]}>
+      <Animated.View style={[innerStyle, { transform: [{ scale: scaleAnim }] }]}>
         {children}
       </Animated.View>
     </Pressable>

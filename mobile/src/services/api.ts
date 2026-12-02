@@ -5,6 +5,8 @@ import type {
   ChatMessagesResponse,
   DemoSubmissionRecord,
   ReplyQuote,
+  SupportDiagnosticsPayload,
+  SupportTicketRecord,
   UserProfile,
   YouTubeFeedResponse,
 } from '../types/raoprime';
@@ -400,4 +402,79 @@ export async function fetchArtistDemos(
   const clean = baseUrl.replace(/\/+$/, '');
   const url = `${clean}/api/demos/mine?chatId=${encodeURIComponent(chatId)}`;
   return requestJson(url, { method: 'GET' }, 15000, signal);
+}
+
+export async function fetchSupportDiagnostics(
+  baseUrl: string,
+  signal?: AbortSignal,
+): Promise<{ diagnostics: SupportDiagnosticsPayload; latencyMs: number }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  const t0 = Date.now();
+  const diagnostics = await requestJson<SupportDiagnosticsPayload>(
+    `${clean}/api/support/diagnostics`,
+    { method: 'GET' },
+    15000,
+    signal,
+  );
+  return {
+    diagnostics,
+    latencyMs: Math.max(1, Date.now() - t0),
+  };
+}
+
+export async function fetchSupportTickets(
+  baseUrl: string,
+  chatId: string,
+  signal?: AbortSignal,
+): Promise<{ success: boolean; tickets: SupportTicketRecord[] }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/support/tickets?chatId=${encodeURIComponent(chatId)}`,
+    { method: 'GET' },
+    15000,
+    signal,
+  );
+}
+
+export async function submitSupportTicket(
+  baseUrl: string,
+  payload: {
+    chatId: string;
+    category: string;
+    priority: 'standard' | 'urgent';
+    subject: string;
+    description: string;
+    contact?: string;
+    escalateToChat?: boolean;
+    diagnostics?: Record<string, string>;
+  },
+): Promise<{ success: boolean; ticket: SupportTicketRecord }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/support/tickets`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    18000,
+  );
+}
+
+export async function updateSupportTicketStatus(
+  baseUrl: string,
+  ticketId: string,
+  chatId: string,
+  status: 'open' | 'resolved',
+): Promise<{ success: boolean; ticket: SupportTicketRecord }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/support/tickets/${encodeURIComponent(ticketId)}/status`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId, status }),
+    },
+    15000,
+  );
 }

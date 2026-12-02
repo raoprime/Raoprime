@@ -234,7 +234,7 @@ const html = `<!DOCTYPE html>
         <div class="flex items-center gap-2.5 min-w-0">
           <div class="relative shrink-0">
             <img id="sidebarUserAvatarImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Profile avatar" class="w-9 h-9 rounded-full object-cover hidden">
-            <div id="sidebarUserAvatarInitial" class="w-9 h-9 rounded-full bg-gradient-to-br from-[#1B6EF3] to-[#0B57D0] text-white text-xs font-bold flex items-center justify-center shadow-inner">G</div>
+            <div id="sidebarUserAvatarInitial" class="w-9 h-9 rounded-full bg-[#18181E] border border-white/20 text-[#F4F4F6] text-xs font-semibold flex items-center justify-center">G</div>
             <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#2BA640] border-2 border-[#1E1F20]"></span>
           </div>
           <div class="min-w-0">
@@ -654,16 +654,16 @@ const html = `<!DOCTYPE html>
   <!-- User Profile Modal (Google Material Design 3 Sheet) -->
   <div id="userProfileModal" onclick="if(event.target === this) closeUserProfileModal()" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div class="w-full max-w-lg rounded-3xl bg-[#1E1F20] border border-white/[0.08] shadow-[0_28px_70px_rgba(0,0,0,0.85)] overflow-hidden flex flex-col max-h-[90dvh]">
-      <!-- Top Specular Profile Hero -->
-      <div class="relative px-5 sm:px-6 pt-5 pb-4 bg-gradient-to-r from-[#0B57D0]/20 via-[#1E1F20] to-[#282A2C]/60 border-b border-white/[0.07] shrink-0">
+      <!-- Top Obsidian Profile Hero -->
+      <div class="relative px-5 sm:px-6 pt-5 pb-4 bg-[#16161B] border-b border-white/[0.07] shrink-0">
         <button type="button" onclick="closeUserProfileModal()" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/[0.07] hover:bg-white/[0.15] text-[#CCCCCC] hover:text-white flex items-center justify-center cursor-pointer transition-colors" aria-label="Close profile">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
 
         <div class="flex items-center gap-4 pr-8">
           <div class="relative shrink-0 group">
-            <img id="upModalAvatarImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Profile Avatar" class="w-[72px] h-[72px] rounded-full object-cover ring-2 ring-white/20 hidden">
-            <div id="upModalAvatarInitial" class="w-[72px] h-[72px] rounded-full bg-gradient-to-br from-[#1B6EF3] to-[#0B57D0] text-white text-2xl font-bold flex items-center justify-center ring-2 ring-white/15 shadow-lg">G</div>
+            <img id="upModalAvatarImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Profile Avatar" class="w-[72px] h-[72px] rounded-full object-cover ring-1 ring-white/20 hidden">
+            <div id="upModalAvatarInitial" class="w-[72px] h-[72px] rounded-full bg-[#1E1E26] border border-white/20 text-[#F4F4F6] text-2xl font-semibold flex items-center justify-center">G</div>
             <label for="upAvatarFileInput" class="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] shadow-lg flex items-center justify-center cursor-pointer transition-transform active:scale-95" title="Upload photo">
               <i data-lucide="camera" class="w-3.5 h-3.5"></i>
             </label>
@@ -740,7 +740,7 @@ const html = `<!DOCTYPE html>
           </label>
 
           <div class="flex flex-wrap items-center gap-2">
-            <a href="/download/android" download="Raoprime-v3.0.0.apk" class="px-3 py-1.5 rounded-full bg-white hover:bg-zinc-200 text-[11px] font-semibold text-[#0F0F0F]">Android APK</a>
+            <a href="/download/android" download="Raoprime-v3.1.0.apk" class="px-3 py-1.5 rounded-full bg-white hover:bg-zinc-200 text-[11px] font-semibold text-[#0F0F0F]">Android APK</a>
             <button type="button" onclick="copyClientChatLink()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-[11px] font-medium text-[#E3E3E3] cursor-pointer">Copy room link</button>
             <button type="button" onclick="copyMobileSyncCode()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-[11px] font-medium text-[#8AB4F8] cursor-pointer">Sync Mobile App</button>
             <button type="button" onclick="exportChatTranscript()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-[11px] font-medium text-[#E3E3E3] cursor-pointer">Export transcript (.txt)</button>

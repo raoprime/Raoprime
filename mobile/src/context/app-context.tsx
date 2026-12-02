@@ -11,19 +11,22 @@ import { AppState, type AppStateStatus, Linking, Platform } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
 import * as WebBrowser from 'expo-web-browser';
-import { APP_VERSION_CODE } from '../constants/catalog';
+import { APP_VERSION, APP_VERSION_CODE } from '../constants/catalog';
 import {
   deleteChatMessage,
   editChatMessage,
   fetchAppUpdateInfo,
   fetchChatMessages,
+  fetchSupportTickets,
   fetchYoutubeFeed,
   type PickedUploadFile,
   reactToMessage,
   sendChatHeartbeat,
   sendChatMessage,
   sendTypingStatus,
+  submitSupportTicket,
   updateArtistProfile,
+  updateSupportTicketStatus,
   uploadChatFileChunked,
 } from '../services/api';
 import { AppStorage } from '../services/storage';
@@ -40,6 +43,7 @@ import type {
   ReplyQuote,
   ServerEndpointState,
   ServerMode,
+  SupportTicketRecord,
   UserProfile,
   YouTubeFeedResponse,
   YouTubeVideoItem,
@@ -104,6 +108,24 @@ interface AppContextValue {
   setProfileEditorOpen: (open: boolean) => void;
   isWebSyncOpen: boolean;
   setWebSyncOpen: (open: boolean) => void;
+  isSupportOpen: boolean;
+  setSupportOpen: (open: boolean) => void;
+  supportInitialTopic: string | null;
+  openSupportCenter: (topic?: string) => void;
+  supportTickets: SupportTicketRecord[];
+  refreshSupportTickets: () => Promise<void>;
+  createSupportTicket: (payload: {
+    category: string;
+    priority: 'standard' | 'urgent';
+    subject: string;
+    description: string;
+    contact?: string;
+    escalateToChat?: boolean;
+  }) => Promise<{ ok: boolean; ticket?: SupportTicketRecord; error?: string }>;
+  setSupportTicketStatus: (
+    ticketId: string,
+    status: 'open' | 'resolved',
+  ) => Promise<{ ok: boolean; error?: string }>;
   activeWatchVideo: YouTubeVideoItem | null;
   setActiveWatchVideo: (vid: YouTubeVideoItem | null) => void;
   activeShortIndex: number | null;
@@ -164,6 +186,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isNotificationsOpen, setNotificationsOpen] = useState(false);
   const [isProfileEditorOpen, setProfileEditorOpen] = useState(false);
   const [isWebSyncOpen, setWebSyncOpen] = useState(false);
+  const [isSupportOpen, setSupportOpen] = useState(false);
+  const [supportInitialTopic, setSupportInitialTopic] = useState<string | null>(null);
+  const [supportTickets, setSupportTickets] = useState<SupportTicketRecord[]>([]);
   const [activeWatchVideo, setActiveWatchVideo] = useState<YouTubeVideoItem | null>(null);
   const [activeShortIndex, setActiveShortIndex] = useState<number | null>(null);
   const [activeStoryIndex, setActiveStoryIndex] = useState<number | null>(null);
@@ -530,6 +555,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setMessages(cachedMsgs);
       setMessagesLoading(cachedMsgs.length === 0);
       setProfile(cachedProf);
+      setSupportTickets([]);
       setIsRoomEnded(false);
       setChatId(saved);
       triggerSuccessHaptic();
@@ -769,6 +795,91 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [serverState.resolvedUrl, showToast, updateInfo]);
 
+  const refreshSupportTickets = useCallback(async () => {
+    if (!chatId) return;
+    try {
+      const res = await fetchSupportTickets(serverState.resolvedUrl, chatId);
+      if (Array.isArray(res.tickets)) {
+        setSupportTickets(res.tickets);
+      }
+    } catch {
+      // Keep cached tickets offline
+    }
+  }, [chatId, serverState.resolvedUrl]);
+
+  const openSupportCenter = useCallback((topic?: string) => {
+    setSupportInitialTopic(topic ?? null);
+    setSupportOpen(true);
+    refreshSupportTickets();
+  }, [refreshSupportTickets]);
+
+  const createSupportTicket = useCallback(
+    async (payload: {
+      category: string;
+      priority: 'standard' | 'urgent';
+      subject: string;
+      description: string;
+      contact?: string;
+      escalateToChat?: boolean;
+    }): Promise<{ ok: boolean; ticket?: SupportTicketRecord; error?: string }> => {
+      try {
+        const res = await submitSupportTicket(serverState.resolvedUrl, {
+          chatId,
+          category: payload.category,
+          priority: payload.priority,
+          subject: payload.subject,
+          description: payload.description,
+          contact: payload.contact,
+          escalateToChat: payload.escalateToChat ?? true,
+          diagnostics: {
+            platform: Platform.OS,
+            appVersion: APP_VERSION,
+            serverMode: serverState.mode,
+            wsStatus,
+          },
+        });
+        if (res.ticket) {
+          setSupportTickets((prev) => [res.ticket, ...prev.filter((t) => t.id !== res.ticket.id)]);
+          if (payload.escalateToChat !== false) {
+            loadRoomData(serverState.resolvedUrl, chatId);
+          }
+        }
+        triggerSuccessHaptic();
+        return { ok: true, ticket: res.ticket };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Unable to submit support ticket',
+        };
+      }
+    },
+    [chatId, loadRoomData, serverState.mode, serverState.resolvedUrl, wsStatus],
+  );
+
+  const setSupportTicketStatus = useCallback(
+    async (ticketId: string, status: 'open' | 'resolved'): Promise<{ ok: boolean; error?: string }> => {
+      try {
+        const res = await updateSupportTicketStatus(serverState.resolvedUrl, ticketId, chatId, status);
+        if (res.ticket) {
+          setSupportTickets((prev) => prev.map((t) => (t.id === ticketId ? res.ticket : t)));
+        }
+        triggerSuccessHaptic();
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Unable to update ticket status',
+        };
+      }
+    },
+    [chatId, serverState.resolvedUrl],
+  );
+
+  useEffect(() => {
+    if (!hydrated || !chatId) return;
+    refreshSupportTickets();
+  }, [hydrated, chatId, refreshSupportTickets]);
+
   useEffect(() => {
     if (!hydrated) return;
     checkAppUpdate(false);
@@ -823,6 +934,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setProfileEditorOpen,
       isWebSyncOpen,
       setWebSyncOpen,
+      isSupportOpen,
+      setSupportOpen,
+      supportInitialTopic,
+      openSupportCenter,
+      supportTickets,
+      refreshSupportTickets,
+      createSupportTicket,
+      setSupportTicketStatus,
       activeWatchVideo,
       setActiveWatchVideo,
       activeShortIndex,
@@ -868,10 +987,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isCheckingUpdate,
       updateDownloadPct,
       isUpdateModalOpen,
+      setUpdateModalOpen,
       isSearchOpen,
+      setSearchOpen,
       isNotificationsOpen,
+      setNotificationsOpen,
       isProfileEditorOpen,
+      setProfileEditorOpen,
       isWebSyncOpen,
+      setWebSyncOpen,
+      isSupportOpen,
+      supportInitialTopic,
+      openSupportCenter,
+      supportTickets,
+      refreshSupportTickets,
+      createSupportTicket,
+      setSupportTicketStatus,
       activeWatchVideo,
       activeShortIndex,
       activeStoryIndex,

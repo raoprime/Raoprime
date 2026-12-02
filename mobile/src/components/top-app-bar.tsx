@@ -21,10 +21,11 @@ export function TopAppBar() {
     chatId,
     isServerOnline,
     isUpdateAvailable,
+    supportTickets,
     setSearchOpen,
     setNotificationsOpen,
     setActiveStoryIndex,
-    setWebSyncOpen,
+    openSupportCenter,
   } = useApp();
   const { submittedDemos } = useArtistLibrary(chatId);
 
@@ -33,6 +34,7 @@ export function TopAppBar() {
   }
 
   const hasInboxAlert = isUpdateAvailable || submittedDemos.length > 0;
+  const openTicketsCount = supportTickets.filter((t) => t.status !== 'resolved').length;
 
   return (
     <View style={styles.wrap}>
@@ -90,14 +92,17 @@ export function TopAppBar() {
             <TactilePressable
               onPress={() => {
                 triggerSelectionHaptic();
-                setWebSyncOpen(true);
+                openSupportCenter();
               }}
               style={styles.bareGlyphBtn}
               hitSlop={6}
               accessibilityRole="button"
-              accessibilityLabel="Web sync and studio settings"
+              accessibilityLabel="Open Studio Support"
             >
-              <Feather name="sliders" size={19} color={Colors.textPrimary} />
+              <Feather name="headphones" size={19} color={Colors.textPrimary} />
+              {openTicketsCount > 0 ? (
+                <View style={[styles.bellDot, { backgroundColor: Colors.accentGreen }]} />
+              ) : null}
             </TactilePressable>
           ) : (
             <TactilePressable

@@ -63,14 +63,15 @@ export function AvatarBadge({
 
 const styles = StyleSheet.create({
   fallback: {
-    backgroundColor: Colors.bubbleOutbound,
+    backgroundColor: '#16161C',
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: Colors.borderLight,
+    borderColor: 'rgba(255, 255, 255, 0.22)',
   },
   initial: {
     fontFamily: Fonts.displaySemiBold,
-    color: Colors.accentWhite,
+    color: Colors.textPrimary,
+    letterSpacing: -0.2,
   },
 });

@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "3.0.0",
-  "latestVersionCode": 8,
+  "latestVersion": "3.1.0",
+  "latestVersionCode": 9,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v3.0.0: calm architectural obsidian UI with 0.5px hairlines, refined symbols, fluid spring transitions & draggable scrubber, unobstructed portrait Shorts & videos, and rock-solid Android gesture-bar layout."
+  "releaseNotes": "Raoprime Studio v3.1.0: High-level Studio Support & Concierge Hub (live diagnostics, priority ticket tracking & direct producer escalation) plus a completely decluttered obsidian Profile experience."
 }

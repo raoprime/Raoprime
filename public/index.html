@@ -123,7 +123,7 @@
         </a>
         <button type="button" id="navUserProfileBtn" onclick="openHomeProfileModal()" class="press-btn inline-flex items-center gap-2 pl-1 pr-1 sm:pr-3 py-1 rounded-full bg-[#212225] hover:bg-[#2E3035] border border-white/[0.08] text-xs font-medium text-[#F1F1F1] whitespace-nowrap cursor-pointer shrink-0" title="Your artist profile" aria-label="User Profile">
           <img id="homeNavAvatarImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Avatar" class="w-6 h-6 rounded-full object-cover hidden">
-          <span id="homeNavAvatarInitial" class="w-6 h-6 rounded-full bg-gradient-to-br from-[#1B6EF3] to-[#0B57D0] text-white text-[11px] font-bold flex items-center justify-center">G</span>
+          <span id="homeNavAvatarInitial" class="w-6 h-6 rounded-full bg-[#18181E] border border-white/20 text-[#F4F4F6] text-[11px] font-semibold flex items-center justify-center">G</span>
           <span id="homeNavUserName" class="hidden sm:inline max-w-[90px] truncate">Profile</span>
         </button>
       </div>
@@ -828,7 +828,8 @@
         <div class="md:col-span-3 space-y-3">
           <div class="text-xs font-medium text-[#F1F1F1]">Studio Operations</div>
           <ul class="space-y-2 text-xs text-[#8E918F]">
-            <li><a href="/download/android" download="Raoprime-v3.0.0.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
+            <li><a href="/download/android" download="Raoprime-v3.1.0.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
+            <li><button type="button" onclick="openHomeSupportModal()" class="hover:text-[#F1F1F1] transition-colors cursor-pointer text-left">Priority Studio Support</button></li>
             <li><a href="/admin" class="hover:text-[#F1F1F1] transition-colors">Producer Desk Login</a></li>
             <li><a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="hover:text-[#F1F1F1] transition-colors">Watch Live Sessions</a></li>
             <li><a href="#hero" class="hover:text-[#F1F1F1] transition-colors">Back to Top</a></li>
@@ -889,11 +890,11 @@
   <!-- Home Artist Profile Modal -->
   <div id="homeProfileModal" onclick="if(event.target === this) closeHomeProfileModal()" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div class="yt-surface-card w-full max-w-md rounded-3xl overflow-hidden flex flex-col max-h-[90dvh]">
-      <div class="px-5 py-4 bg-gradient-to-r from-[#0B57D0]/20 via-[#1E1F20] to-[#282A2C]/60 border-b border-white/[0.08] flex items-center justify-between gap-3">
+      <div class="px-5 py-4 bg-[#16161B] border-b border-white/[0.08] flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <div class="relative shrink-0">
-            <img id="homeModalAvatarImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Profile avatar" class="w-14 h-14 rounded-full object-cover ring-2 ring-white/20 hidden">
-            <div id="homeModalAvatarInitial" class="w-14 h-14 rounded-full bg-gradient-to-br from-[#1B6EF3] to-[#0B57D0] text-white text-xl font-bold flex items-center justify-center ring-2 ring-white/15">G</div>
+            <img id="homeModalAvatarImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Profile avatar" class="w-14 h-14 rounded-full object-cover ring-1 ring-white/20 hidden">
+            <div id="homeModalAvatarInitial" class="w-14 h-14 rounded-full bg-[#1E1E26] border border-white/20 text-[#F4F4F6] text-xl font-semibold flex items-center justify-center">G</div>
             <label for="homeAvatarFileInput" class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] flex items-center justify-center shadow-lg cursor-pointer" title="Upload photo">
               <i data-lucide="camera" class="w-3 h-3"></i>
             </label>
@@ -950,17 +951,65 @@
             <div id="homeSyncRoomCode" class="text-[11px] text-[#AAAAAA] truncate">@studio</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <a href="/download/android" download="Raoprime-v3.0.0.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
+            <a href="/download/android" download="Raoprime-v3.1.0.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
             <button type="button" onclick="copyHomeSyncRoomCode()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#3EA6FF] cursor-pointer shrink-0">Copy Room ID</button>
           </div>
         </div>
 
         <div class="pt-1 flex items-center justify-between gap-2">
-          <a href="/chat" class="text-xs font-medium text-[#3EA6FF] hover:underline">Open Studio Chat →</a>
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="closeHomeProfileModal(); openHomeSupportModal();" class="text-xs font-medium text-[#F1F1F1] hover:underline cursor-pointer inline-flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#34D399]"></span>
+              <span>Studio Support</span>
+            </button>
+            <a href="/chat" class="text-xs font-medium text-[#3EA6FF] hover:underline">Chat →</a>
+          </div>
           <div class="flex items-center gap-2">
             <button type="button" onclick="closeHomeProfileModal()" class="px-4 py-2 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-xs font-medium text-[#F1F1F1] cursor-pointer">Cancel</button>
             <button type="submit" id="hpSaveBtn" class="press-btn px-5 py-2 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-xs font-semibold cursor-pointer">Save Profile</button>
           </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Studio Support & Priority Concierge Modal -->
+  <div id="homeSupportModal" onclick="if(event.target === this) closeHomeSupportModal()" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-4">
+    <div class="yt-surface-card w-full max-w-md rounded-3xl overflow-hidden flex flex-col max-h-[90dvh]">
+      <div class="px-5 py-4 bg-[#141418] border-b border-white/[0.08] flex items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[#34D399]"></span>
+            <h3 class="font-display text-base font-semibold text-[#F1F1F1]">Studio Support</h3>
+          </div>
+          <p id="hsDiagLine" class="text-[11px] text-[#AAAAAA] mt-0.5">Checking live studio telemetry...</p>
+        </div>
+        <button type="button" onclick="closeHomeSupportModal()" class="w-8 h-8 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-[#CCCCCC] hover:text-white flex items-center justify-center cursor-pointer" aria-label="Close support">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="homeSupportForm" onsubmit="submitHomeSupportTicket(event)" class="p-5 space-y-3.5 overflow-y-auto">
+        <div class="space-y-1.5">
+          <label for="hsCategory" class="text-xs font-medium text-[#CCCCCC] block">Topic</label>
+          <select id="hsCategory" class="yt-recessed-well w-full rounded-xl px-3.5 py-2.5 text-sm text-[#F1F1F1] focus:outline-none">
+            <option value="Audio & Stems">Audio &amp; Stems</option>
+            <option value="Demo Upload">Demo Upload</option>
+            <option value="Room Sync & Chat">Room Sync &amp; Chat</option>
+            <option value="Account & Verification">Account &amp; Verification</option>
+            <option value="Bug Report">Bug Report</option>
+          </select>
+        </div>
+        <div class="space-y-1.5">
+          <label for="hsSubject" class="text-xs font-medium text-[#CCCCCC] block">Subject</label>
+          <input id="hsSubject" type="text" required minlength="3" maxlength="140" placeholder="e.g. Mix help or WAV upload question" class="yt-recessed-well w-full rounded-xl px-3.5 py-2.5 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+        </div>
+        <div class="space-y-1.5">
+          <label for="hsDescription" class="text-xs font-medium text-[#CCCCCC] block">Details</label>
+          <textarea id="hsDescription" rows="3" required minlength="6" maxlength="2000" placeholder="Describe your question or issue..." class="yt-recessed-well w-full rounded-xl px-3.5 py-2.5 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none resize-none"></textarea>
+        </div>
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <a href="/chat" class="text-xs font-medium text-[#3EA6FF] hover:underline">Open Live Chat →</a>
+          <button type="submit" id="hsSubmitBtn" class="press-btn px-5 py-2 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-xs font-semibold cursor-pointer">Submit Ticket</button>
         </div>
       </form>
     </div>
@@ -1881,10 +1930,67 @@
       }
     }
 
+    async function openHomeSupportModal() {
+      const m = document.getElementById('homeSupportModal');
+      if (m) m.classList.remove('hidden');
+      if (window.lucide) window.lucide.createIcons();
+      const diagEl = document.getElementById('hsDiagLine');
+      try {
+        const t0 = Date.now();
+        const r = await fetch('/api/support/diagnostics');
+        const d = await r.json();
+        const ms = Math.max(1, Date.now() - t0);
+        if (diagEl && d.success) {
+          diagEl.textContent = 'Operational · ' + ms + ' ms · Response ' + (d.responseSla || 'Under 2 hrs');
+        }
+      } catch (e) {
+        if (diagEl) diagEl.textContent = 'Studio desk available — submit below';
+      }
+    }
+
+    function closeHomeSupportModal() {
+      const m = document.getElementById('homeSupportModal');
+      if (m) m.classList.add('hidden');
+    }
+
+    async function submitHomeSupportTicket(e) {
+      e.preventDefault();
+      const btn = document.getElementById('hsSubmitBtn');
+      if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+      try {
+        const roomId = getOrInitVisitorRoomId();
+        const res = await fetch('/api/support/tickets', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chatId: roomId,
+            category: document.getElementById('hsCategory').value,
+            priority: 'standard',
+            subject: document.getElementById('hsSubject').value.trim(),
+            description: document.getElementById('hsDescription').value.trim(),
+            contact: homeProfileState.email || homeProfileState.phoneNumber || '',
+            escalateToChat: true,
+            diagnostics: { platform: 'web', appVersion: '3.1.0', serverMode: 'production', wsStatus: 'web' }
+          })
+        });
+        const d = await res.json();
+        if (!res.ok || !d.success) throw new Error(d.error || 'Could not submit ticket');
+        document.getElementById('hsSubject').value = '';
+        document.getElementById('hsDescription').value = '';
+        closeHomeSupportModal();
+        showToast('Support Ticket #' + d.ticket.ticketCode + ' logged');
+      } catch (err) {
+        showToast(err.message || 'Submission failed');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Submit Ticket'; }
+      }
+    }
+
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         closeVideoModal();
         closeHomeProfileModal();
+        closeHomeSupportModal();
       }
     });
   </script>
