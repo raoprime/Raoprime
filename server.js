@@ -155,13 +155,13 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Official Android APK Direct Download (must run before static middleware for strict MIME headers)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v1.2.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v1.3.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   if (!fs.existsSync(ANDROID_APK_PATH)) {
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v1.2.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v1.3.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -185,8 +185,8 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '1.2.0',
-    latestVersionCode: 3,
+    latestVersion: '1.3.0',
+    latestVersionCode: 4,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
     releaseNotes: '100% native YouTube-style Home feed, WhatsApp-style keyboard-safe Chat, and built-in Android APK auto-updater.'

@@ -15,7 +15,20 @@ const KEYS = {
   customServerUrl: 'raoprime_mobile_custom_server',
   youtubeCache: 'raoprime_mobile_youtube_cache',
   messagesPrefix: 'raoprime_mobile_msgs_',
+  demosPrefix: 'raoprime_mobile_demos_',
+  savedTracks: 'raoprime_mobile_saved_tracks',
 } as const;
+
+export interface StoredDemoEntry {
+  id: string;
+  artistName: string;
+  trackTitle: string;
+  genre: string;
+  releaseLink?: string;
+  fileName?: string;
+  submittedAt: string;
+  status: 'In A&R Review' | 'Queued';
+}
 
 export function generateGuestRoomId(): string {
   return 'client_' + Math.random().toString(36).slice(2, 7);
@@ -155,5 +168,46 @@ export const AppStorage = {
     try {
       await AsyncStorage.setItem(KEYS.youtubeCache, JSON.stringify(feed));
     } catch {}
+  },
+
+  async loadSubmittedDemos(chatId: string): Promise<StoredDemoEntry[]> {
+    try {
+      const raw = await AsyncStorage.getItem(KEYS.demosPrefix + chatId);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as StoredDemoEntry[]) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async addSubmittedDemo(chatId: string, entry: StoredDemoEntry): Promise<StoredDemoEntry[]> {
+    const current = await this.loadSubmittedDemos(chatId);
+    const next = [entry, ...current.filter((d) => d.id !== entry.id)].slice(0, 20);
+    try {
+      await AsyncStorage.setItem(KEYS.demosPrefix + chatId, JSON.stringify(next));
+    } catch {}
+    return next;
+  },
+
+  async loadSavedTrackIds(): Promise<string[]> {
+    try {
+      const raw = await AsyncStorage.getItem(KEYS.savedTracks);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as string[]) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async toggleSavedTrackId(trackId: string): Promise<string[]> {
+    const current = await this.loadSavedTrackIds();
+    const exists = current.includes(trackId);
+    const next = exists ? current.filter((id) => id !== trackId) : [trackId, ...current];
+    try {
+      await AsyncStorage.setItem(KEYS.savedTracks, JSON.stringify(next));
+    } catch {}
+    return next;
   },
 };

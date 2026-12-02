@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "1.2.0",
-  "latestVersionCode": 3,
+  "latestVersion": "1.3.0",
+  "latestVersionCode": 4,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "100% native YouTube-style Home feed, WhatsApp-style keyboard-safe Chat, and built-in Android APK auto-updater."
+  "releaseNotes": "Complete flagship redesign across every tab: preserved tab state, Producer Desk welcome & Quick Studio Topics in Chat, A&R Submissions Queue, YouTube-style Account Hub & Saved Stems library, ambient MiniPlayer/FullPlayer gradients, and non-blocking top Dynamic Island toasts."
 }

@@ -2,7 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useFonts,
   PlusJakartaSans_500Medium,
@@ -21,7 +21,7 @@ import { ThemedText } from './src/components/themed-text';
 import { TopAppBar } from './src/components/top-app-bar';
 import { APP_VERSION } from './src/constants/catalog';
 import { AppProvider, useApp } from './src/context/app-context';
-import { AudioProvider, useAudioStudio } from './src/context/audio-context';
+import { AudioProvider } from './src/context/audio-context';
 import { ChatScreen } from './src/screens/chat-screen';
 import { DemoScreen } from './src/screens/demo-screen';
 import { HomeScreen } from './src/screens/home-screen';
@@ -42,7 +42,8 @@ function RaoprimeShell() {
     checkAppUpdate,
     installAppUpdate,
   } = useApp();
-  const { hasStartedOnce } = useAudioStudio();
+  const insets = useSafeAreaInsets();
+  const toastTopOffset = Math.max(insets.top + 6, 8);
 
   if (!hydrated) {
     return (
@@ -52,18 +53,36 @@ function RaoprimeShell() {
     );
   }
 
-  const showMiniPlayer = activeTab !== 'chat' && hasStartedOnce;
-
   return (
     <View style={styles.shell}>
       <TopAppBar />
 
-      {/* Peer tabs switch immediately without transition delay */}
+      {/* Keep tab views mounted so scroll positions and drafts persist across switches */}
       <View style={styles.stage}>
-        {activeTab === 'home' && <HomeScreen />}
-        {activeTab === 'chat' && <ChatScreen />}
-        {activeTab === 'demo' && <DemoScreen />}
-        {activeTab === 'you' && <YouScreen />}
+        <View
+          style={activeTab === 'home' ? styles.tabPane : styles.tabHidden}
+          pointerEvents={activeTab === 'home' ? 'auto' : 'none'}
+        >
+          <HomeScreen />
+        </View>
+        <View
+          style={activeTab === 'chat' ? styles.tabPane : styles.tabHidden}
+          pointerEvents={activeTab === 'chat' ? 'auto' : 'none'}
+        >
+          <ChatScreen />
+        </View>
+        <View
+          style={activeTab === 'demo' ? styles.tabPane : styles.tabHidden}
+          pointerEvents={activeTab === 'demo' ? 'auto' : 'none'}
+        >
+          <DemoScreen />
+        </View>
+        <View
+          style={activeTab === 'you' ? styles.tabPane : styles.tabHidden}
+          pointerEvents={activeTab === 'you' ? 'auto' : 'none'}
+        >
+          <YouScreen />
+        </View>
       </View>
 
       {activeTab !== 'chat' ? <MiniPlayerBar /> : null}
@@ -177,9 +196,10 @@ function RaoprimeShell() {
       {toastMessage ? (
         <View
           pointerEvents="none"
-          style={[styles.toastWrap, { bottom: showMiniPlayer ? 148 : 88 }]}
+          style={[styles.toastWrap, { top: toastTopOffset }]}
         >
           <View style={styles.toastPill}>
+            <Ionicons name="checkmark-circle" size={15} color={Colors.accentGreen} />
             <ThemedText variant="caption" style={styles.toastText}>
               {toastMessage}
             </ThemedText>
@@ -229,6 +249,12 @@ const styles = StyleSheet.create({
   stage: {
     flex: 1,
   },
+  tabPane: {
+    flex: 1,
+  },
+  tabHidden: {
+    display: 'none',
+  },
   splashLoading: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -239,20 +265,24 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: Spacing.lg,
     right: Spacing.lg,
-    bottom: 84,
     alignItems: 'center',
+    zIndex: 99,
   },
   toastPill: {
-    backgroundColor: Colors.surfaceHighest,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(24, 26, 33, 0.96)',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: Colors.borderLight,
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 9,
+    paddingVertical: 10,
     borderRadius: Radii.pill,
     boxShadow: Shadows.floating,
   },
   toastText: {
     color: Colors.textPrimary,
+    fontFamily: Fonts.bodyMedium,
   },
   modalBackdrop: {
     flex: 1,
