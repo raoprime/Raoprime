@@ -68,7 +68,7 @@ export function NotificationsSheet() {
             <Feather
               name={isUpdateAvailable ? 'download-cloud' : 'check-circle'}
               size={19}
-              color={isUpdateAvailable ? Colors.brandRed : Colors.accentGreen}
+              color={isUpdateAvailable ? Colors.accentBlue : Colors.accentGreen}
             />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={styles.itemTitle}>
@@ -116,7 +116,7 @@ export function NotificationsSheet() {
                   }}
                   style={styles.notifRow}
                 >
-                  <Feather name="music" size={18} color={Colors.brandRed} />
+                  <Feather name="music" size={18} color={Colors.accentBlue} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <Text style={styles.itemTitle} numberOfLines={1}>
                       {demo.trackTitle}

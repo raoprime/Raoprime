@@ -169,7 +169,7 @@ export function ShortsViewerModal() {
                       <Pressable
                         onPress={() => {
                           setActiveShortIndex(null);
-                          setActiveTab('chat', { nested: true });
+                          setActiveTab('chat');
                         }}
                         style={styles.toolBtn}
                         hitSlop={8}

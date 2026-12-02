@@ -182,7 +182,7 @@ export function FullPlayerSheet() {
             </View>
             <AnimatedWaveform
               playing={isPlaying}
-              color={isPlaying ? Colors.brandRed : Colors.textMuted}
+              color={isPlaying ? Colors.accentBlue : Colors.textMuted}
               maxHeight={18}
             />
           </View>
@@ -298,7 +298,7 @@ export function FullPlayerSheet() {
                           {
                             width: `${effectivePct}%`,
                             backgroundColor: isSolo
-                              ? Colors.brandRed
+                              ? Colors.accentBlue
                               : isAudible
                                 ? Colors.accentWhite
                                 : Colors.textMuted,
@@ -331,10 +331,10 @@ export function FullPlayerSheet() {
                       onPress={() => toggleStemSolo(stem.key)}
                       style={[
                         styles.stemBadgeBtn,
-                        isSolo && { borderColor: Colors.brandRed, backgroundColor: Colors.brandRedSoft },
+                        isSolo && { borderColor: Colors.accentBlue, backgroundColor: Colors.accentBlueMuted },
                       ]}
                     >
-                      <Text style={[styles.stemBadgeText, isSolo && { color: Colors.brandRed }]}>
+                      <Text style={[styles.stemBadgeText, isSolo && { color: Colors.accentBlue }]}>
                         S
                       </Text>
                     </Pressable>
@@ -512,7 +512,7 @@ const styles = StyleSheet.create({
   resetText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12,
-    color: Colors.brandRed,
+    color: Colors.accentBlue,
   },
   stemRow: {
     flexDirection: 'row',

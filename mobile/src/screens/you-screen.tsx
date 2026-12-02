@@ -15,10 +15,12 @@ import { HairlineDivider, LiveStatusDot, TactilePressable } from '../components/
 import { VerifiedBadge } from '../components/verified-badge';
 
 /**
- * Decluttered Studio Profile & Support Hub (`v3.1.1`):
- * Clean full-width Identity Header (zero overlap or vertical slicing on 360px screens) ->
- * Compact 2-Stat Studio Summary Strip -> Signature Raoprime Red Priority Support Card ->
- * Crisp 3-Row Preferences Group.
+ * Decluttered Studio Profile & Support Hub (`v3.1.0`):
+ * Zero redundant music carousels or duplicate rows — strictly balanced around:
+ * 1) Clean Monochrome Identity Header + Edit / Share ID
+ * 2) Compact 2-Stat Studio Summary Strip (links directly to Music / Submit)
+ * 3) Signature Priority Studio Support Card (Concierge Hub + Live Desk Chat)
+ * 4) Quiet 3-Row Preferences & Sync Block
  */
 export function YouScreen() {
   const {
@@ -63,65 +65,63 @@ export function YouScreen() {
       contentContainerStyle={styles.container}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1. Spacious Architectural Identity Header (zero squeeze on 360px width) */}
+      {/* 1. Calm Architectural Identity Header */}
       <View style={styles.identityCard}>
-        <View style={styles.identityTopRow}>
-          <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setProfileEditorOpen(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Edit profile photo and details"
-          >
-            <AvatarBadge profile={profile} size={56} />
-          </Pressable>
+        <Pressable
+          onPress={() => {
+            triggerSelectionHaptic();
+            setProfileEditorOpen(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel="Edit profile photo and details"
+        >
+          <AvatarBadge profile={profile} size={56} />
+        </Pressable>
 
-          <View style={styles.identityMeta}>
-            <View style={styles.nameRow}>
-              <Text style={styles.heroName} numberOfLines={2}>
-                {getDisplayName(profile)}
-              </Text>
-              {profile.verified ? <VerifiedBadge size={15} color={Colors.accentBlue} /> : null}
-            </View>
-            <Text style={styles.handleLine} numberOfLines={1} selectable>
-              @{chatId} · {profile.role || 'Indie Vocalist'}
+        <View style={styles.identityMeta}>
+          <View style={styles.nameRow}>
+            <Text style={styles.heroName} numberOfLines={1}>
+              {getDisplayName(profile)}
             </Text>
-            {profile.bio ? (
-              <Text style={styles.bioLine} numberOfLines={2}>
-                {profile.bio}
-              </Text>
-            ) : null}
+            {profile.verified ? <VerifiedBadge size={15} color={Colors.accentBlue} /> : null}
           </View>
+          <Text style={styles.handleLine} numberOfLines={1} selectable>
+            @{chatId} · {profile.role || 'Indie Vocalist'}
+          </Text>
+          {profile.bio ? (
+            <Text style={styles.bioLine} numberOfLines={1}>
+              {profile.bio}
+            </Text>
+          ) : null}
         </View>
 
-        <View style={styles.identityActionsRow}>
-          <TactilePressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setProfileEditorOpen(true);
-            }}
-            style={styles.actionPillBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Edit artist profile"
-          >
-            <Feather name="edit-2" size={13} color={Colors.textPrimary} />
-            <Text style={styles.actionPillText}>Edit Profile</Text>
-          </TactilePressable>
-
+        <View style={styles.identityActions}>
           <TactilePressable
             onPress={shareHandle}
-            style={styles.actionPillBtn}
+            style={styles.iconCircleBtn}
+            hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel="Copy room handle link"
           >
-            <Feather name="share-2" size={13} color={Colors.textSecondary} />
-            <Text style={styles.actionPillTextMuted}>Share Link</Text>
+            <Feather name="share-2" size={14} color={Colors.textPrimary} />
+          </TactilePressable>
+
+          <TactilePressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              setProfileEditorOpen(true);
+            }}
+            style={styles.editPillBtn}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Edit artist profile"
+          >
+            <Text style={styles.editPillText}>Edit</Text>
           </TactilePressable>
         </View>
       </View>
 
-      {/* 2. Compact 2-Metric Studio Summary */}
+      {/* 2. Compact 2-Metric Studio Summary (replaces redundant carousels) */}
       <View style={styles.statsCard}>
         <TactilePressable
           onPress={() => {
@@ -134,7 +134,7 @@ export function YouScreen() {
         >
           <View style={styles.statTop}>
             <Text style={styles.statNumber}>{savedTrackIds.length || tracks.length}</Text>
-            <Feather name="disc" size={14} color={Colors.brandRed} />
+            <Feather name="disc" size={13} color={Colors.textMuted} />
           </View>
           <Text style={styles.statLabel}>Studio Stems</Text>
         </TactilePressable>
@@ -155,14 +155,14 @@ export function YouScreen() {
             {submittedDemos.length > 0 ? (
               <View style={styles.activeDot} />
             ) : (
-              <Feather name="upload-cloud" size={14} color={Colors.textMuted} />
+              <Feather name="upload-cloud" size={13} color={Colors.textMuted} />
             )}
           </View>
           <Text style={styles.statLabel}>Demos Sent</Text>
         </TactilePressable>
       </View>
 
-      {/* 3. Signature Priority Studio Support Card (collision-free header on 360px) */}
+      {/* 3. Signature High-Level Studio Support Hub Card */}
       <View style={styles.supportHeroCard}>
         <View style={styles.supportTopRow}>
           <View style={styles.supportStatusCluster}>
@@ -171,7 +171,7 @@ export function YouScreen() {
               color={isServerOnline ? Colors.accentGreen : Colors.textMuted}
               size={6}
             />
-            <Text style={styles.supportStatusLabel} numberOfLines={1}>
+            <Text style={styles.supportStatusLabel}>
               {isServerOnline ? 'STUDIO SUPPORT · ONLINE' : 'SUPPORT · RECONNECTING'}
             </Text>
           </View>
@@ -179,17 +179,17 @@ export function YouScreen() {
           <View style={styles.slaPill}>
             <Text style={styles.slaText}>
               {openTicketCount > 0
-                ? `${openTicketCount} Active`
-                : '< 2h SLA'}
+                ? `${openTicketCount} Active ${openTicketCount === 1 ? 'Ticket' : 'Tickets'}`
+                : '< 2h Response'}
             </Text>
           </View>
         </View>
 
         <View style={styles.supportMainRow}>
           <View style={styles.supportBadgeIcon}>
-            <Feather name="headphones" size={19} color={Colors.brandRed} />
+            <Feather name="headphones" size={19} color={Colors.textPrimary} />
           </View>
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.supportTitle}>Support &amp; Concierge</Text>
             <Text style={styles.supportSub}>
               Live diagnostics, priority tickets &amp; direct producer escalation
@@ -215,7 +215,7 @@ export function YouScreen() {
           <TactilePressable
             onPress={() => {
               triggerSelectionHaptic();
-              setActiveTab('chat', { nested: true });
+              setActiveTab('chat');
             }}
             style={styles.supportSecondaryBtn}
             accessibilityRole="button"
@@ -227,7 +227,7 @@ export function YouScreen() {
         </View>
       </View>
 
-      {/* 4. Quiet 3-Row Preferences & Studio Links */}
+      {/* 4. Quiet 3-Row Preferences & Studio Links (Zero Duplicates) */}
       <View style={styles.menuCard}>
         <Pressable
           onPress={() => {
@@ -260,15 +260,14 @@ export function YouScreen() {
           <Feather
             name="download-cloud"
             size={17}
-            color={isUpdateAvailable ? Colors.brandRed : Colors.textSecondary}
+            color={isUpdateAvailable ? Colors.accentBlue : Colors.textSecondary}
           />
           <Text style={styles.menuTitle}>App Updates</Text>
           <Text
             style={[
               styles.menuRightValue,
-              isUpdateAvailable && { color: Colors.brandRed, fontFamily: Fonts.bodySemiBold },
+              isUpdateAvailable && { color: Colors.accentBlue },
             ]}
-            numberOfLines={1}
           >
             {isUpdateAvailable && updateInfo
               ? `v${updateInfo.latestVersion} Ready`
@@ -288,11 +287,9 @@ export function YouScreen() {
           accessibilityRole="button"
           accessibilityLabel="Open Raoprime YouTube Channel"
         >
-          <Feather name="youtube" size={17} color={Colors.brandRed} />
+          <Feather name="youtube" size={17} color={Colors.textSecondary} />
           <Text style={styles.menuTitle}>@raoprime Channel</Text>
-          <Text style={styles.menuRightValue} numberOfLines={1}>
-            YouTube
-          </Text>
+          <Text style={styles.menuRightValue}>YouTube</Text>
           <Feather name="external-link" size={15} color={Colors.textMuted} />
         </Pressable>
       </View>
@@ -306,23 +303,19 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   container: {
-    paddingTop: Spacing.lg,
-    paddingBottom: 52,
+    paddingTop: Spacing.xl,
+    paddingBottom: Spacing.xxxl,
     gap: Spacing.lg,
   },
   identityCard: {
     paddingHorizontal: Spacing.lg,
-    gap: 12,
-  },
-  identityTopRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
+    alignItems: 'center',
+    gap: 13,
   },
   identityMeta: {
     flex: 1,
-    minWidth: 0,
-    gap: 3,
+    gap: 2,
   },
   nameRow: {
     flexDirection: 'row',
@@ -332,50 +325,50 @@ const styles = StyleSheet.create({
   heroName: {
     fontFamily: Fonts.displaySemiBold,
     fontSize: 20,
-    lineHeight: 26,
+    lineHeight: 24,
     color: Colors.textPrimary,
     letterSpacing: -0.3,
-    flexShrink: 1,
   },
   handleLine: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 12.5,
-    lineHeight: 18,
     color: Colors.textSecondary,
   },
   bioLine: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12.5,
-    lineHeight: 18,
+    fontSize: 12,
     color: Colors.textMuted,
     marginTop: 1,
   },
-  identityActionsRow: {
+  identityActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
-  actionPillBtn: {
-    flex: 1,
-    height: 36,
+  iconCircleBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  editPillBtn: {
+    height: 32,
+    paddingHorizontal: 14,
     borderRadius: Radii.pill,
     backgroundColor: Colors.surface,
     borderWidth: HairlineWidth,
     borderColor: Colors.hairlineStrong,
-    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
   },
-  actionPillText: {
+  editPillText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12.5,
     color: Colors.textPrimary,
-  },
-  actionPillTextMuted: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 12.5,
-    color: Colors.textSecondary,
   },
   statsCard: {
     marginHorizontal: Spacing.lg,
@@ -400,14 +393,12 @@ const styles = StyleSheet.create({
   statNumber: {
     fontFamily: Fonts.displaySemiBold,
     fontSize: 20,
-    lineHeight: 24,
     color: Colors.textPrimary,
     letterSpacing: -0.3,
   },
   statLabel: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 12,
-    lineHeight: 16,
     color: Colors.textSecondary,
   },
   activeDot: {
@@ -425,45 +416,38 @@ const styles = StyleSheet.create({
     marginHorizontal: Spacing.lg,
     borderRadius: Radii.xl,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    backgroundColor: Colors.surface,
+    borderColor: 'rgba(255, 255, 255, 0.13)',
+    backgroundColor: '#121218',
     padding: Spacing.lg,
-    gap: 14,
+    gap: 15,
   },
   supportTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    flexWrap: 'wrap',
   },
   supportStatusCluster: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    flexShrink: 1,
-    minWidth: 0,
+    gap: 7,
   },
   supportStatusLabel: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 10,
-    lineHeight: 14,
-    letterSpacing: 0.45,
+    fontSize: 10.5,
+    letterSpacing: 0.7,
     color: Colors.textSecondary,
   },
   slaPill: {
-    flexShrink: 0,
     paddingHorizontal: 9,
     paddingVertical: 3.5,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
     borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
+    borderColor: Colors.hairline,
   },
   slaText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 10.5,
-    lineHeight: 14,
+    fontSize: 11,
     color: Colors.textPrimary,
   },
   supportMainRow: {
@@ -475,23 +459,22 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: Colors.brandRedSoft,
+    backgroundColor: '#1B1B24',
     borderWidth: HairlineWidth,
-    borderColor: Colors.brandRedBorder,
+    borderColor: Colors.hairlineStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
   supportTitle: {
     fontFamily: Fonts.displaySemiBold,
     fontSize: 17.5,
-    lineHeight: 22,
     color: Colors.textPrimary,
     letterSpacing: -0.25,
   },
   supportSub: {
     fontFamily: Fonts.bodyRegular,
     fontSize: 12.5,
-    lineHeight: 17.5,
+    lineHeight: 17,
     color: Colors.textSecondary,
   },
   supportCtaRow: {
@@ -499,7 +482,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   supportPrimaryBtn: {
-    flex: 1.4,
+    flex: 1.45,
     height: 42,
     borderRadius: Radii.md,
     backgroundColor: Colors.accentWhite,
@@ -543,27 +526,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: Spacing.lg,
-    minHeight: 52,
-    paddingVertical: 14,
+    paddingVertical: 15,
   },
   menuPressed: {
     backgroundColor: Colors.surfacePressed,
   },
   menuTitle: {
+    flex: 1,
     fontFamily: Fonts.bodyMedium,
     fontSize: 14,
-    lineHeight: 19,
     color: Colors.textPrimary,
-    flexShrink: 0,
   },
   menuRightValue: {
-    flex: 1,
-    minWidth: 0,
-    textAlign: 'right',
     fontFamily: Fonts.bodyRegular,
     fontSize: 12.5,
-    lineHeight: 17,
     color: Colors.textSecondary,
-    marginLeft: 8,
+    maxWidth: 125,
   },
 });

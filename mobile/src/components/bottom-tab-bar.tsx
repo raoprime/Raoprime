@@ -1,5 +1,5 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, HairlineWidth } from '../theme';
@@ -24,19 +24,50 @@ const TABS: TabItemConfig[] = [
 ];
 
 /**
- * Architectural 5-tab obsidian dock with a consistent per-tab top Raoprime Red (#D71920)
- * active indicator across all 5 destinations and Android gesture-bar clearance.
+ * Architectural level 5-tab obsidian dock with a single sliding 2px hairline
+ * active indicator, uniform stroke glyphs (no toy '+' block), and explicit Android
+ * gesture-bar clearance.
  */
 export function BottomTabBar() {
   const { activeTab, setActiveTab, messages, profile, isUpdateAvailable } = useApp();
   const insets = useDeviceInsets();
+  const [barWidth, setBarWidth] = useState(0);
+
+  const activeIdx = Math.max(0, TABS.findIndex((t) => t.key === activeTab));
+  const indicatorX = useRef(new Animated.Value(0)).current;
+  const tabSlotWidth = barWidth > 0 ? barWidth / TABS.length : 0;
+
+  useEffect(() => {
+    if (tabSlotWidth <= 0) return;
+    const targetX = activeIdx * tabSlotWidth + (tabSlotWidth - 22) / 2;
+    Animated.spring(indicatorX, {
+      toValue: targetX,
+      damping: 22,
+      stiffness: 260,
+      mass: 0.8,
+      useNativeDriver: true,
+    }).start();
+  }, [activeIdx, indicatorX, tabSlotWidth]);
 
   const hasUnreadChat = messages.some((m) => m.sender !== 'Client' && m.status !== 'seen');
   const bottomInset = Math.max(insets.bottom, 12);
 
   return (
     <View style={[styles.container, { paddingBottom: bottomInset }]}>
-      <View style={styles.row}>
+      {tabSlotWidth > 0 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.activeLine,
+            { transform: [{ translateX: indicatorX }] },
+          ]}
+        />
+      ) : null}
+
+      <View
+        style={styles.row}
+        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+      >
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
           const showChatDot = tab.key === 'chat' && hasUnreadChat && !isActive;
@@ -49,14 +80,11 @@ export function BottomTabBar() {
                 triggerSelectionHaptic();
                 setActiveTab(tab.key);
               }}
-              style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.72 }]}
+              style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.68 }]}
               accessibilityRole="tab"
               accessibilityState={{ selected: isActive }}
-              aria-selected={isActive}
               accessibilityLabel={tab.label}
             >
-              <View style={[styles.topIndicator, isActive && styles.topIndicatorActive]} />
-
               <View style={styles.iconSlot}>
                 {tab.isAvatar ? (
                   <View style={[styles.avatarWrap, isActive && styles.avatarWrapActive]}>
@@ -74,7 +102,7 @@ export function BottomTabBar() {
                   <View style={[styles.badgeDot, { backgroundColor: Colors.accentGreen }]} />
                 ) : null}
                 {showUpdateDot ? (
-                  <View style={[styles.badgeDot, { backgroundColor: Colors.brandRed }]} />
+                  <View style={[styles.badgeDot, { backgroundColor: Colors.accentBlue }]} />
                 ) : null}
               </View>
 
@@ -95,30 +123,27 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.tabBarGlass,
     borderTopWidth: HairlineWidth,
     borderTopColor: Colors.hairline,
+    paddingTop: 9,
+  },
+  activeLine: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: 22,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: Colors.accentWhite,
   },
   row: {
     flexDirection: 'row',
-    alignItems: 'stretch',
+    alignItems: 'center',
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 10,
-    paddingBottom: 3,
+    paddingVertical: 2,
     gap: 4,
-    position: 'relative',
-  },
-  topIndicator: {
-    position: 'absolute',
-    top: 3,
-    width: 22,
-    height: 2.5,
-    borderRadius: 1.5,
-    backgroundColor: 'transparent',
-  },
-  topIndicatorActive: {
-    backgroundColor: Colors.brandRed,
   },
   iconSlot: {
     position: 'relative',
@@ -152,7 +177,6 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 10.5,
-    lineHeight: 14,
     color: Colors.textMuted,
   },
   labelActive: {

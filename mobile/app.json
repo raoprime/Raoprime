@@ -2,19 +2,19 @@
   "expo": {
     "name": "Raoprime",
     "slug": "raoprime",
-    "version": "3.1.1",
+    "version": "3.1.0",
     "scheme": "raoprime",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0A0A0A",
+    "backgroundColor": "#08080A",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "org.raoprime.app"
     },
     "android": {
       "package": "org.raoprime.app",
-      "versionCode": 10,
+      "versionCode": 9,
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES",
         "android.permission.RECORD_AUDIO"
