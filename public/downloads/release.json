@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "3.3.0",
-  "latestVersionCode": 12,
+  "latestVersion": "3.4.0",
+  "latestVersionCode": 13,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v3.3.0: Calm open-canvas obsidian Settings architecture with clean drill-down screens for Room & Web Sync, Audio Speed & Soundstage, Server Latency, Offline Storage & Rights Charter."
+  "releaseNotes": "Raoprime Studio v3.4.0: Completely decluttered, calm obsidian Settings design — clean Studio Sync, Audio & Playback speed controls, Haptics, Cache clear, and Artist Rights Charter."
 }
