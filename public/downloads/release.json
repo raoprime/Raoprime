@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "3.2.0",
-  "latestVersionCode": 11,
+  "latestVersion": "3.3.0",
+  "latestVersionCode": 12,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v3.2.0: Redesigned obsidian Studio Settings experience from scratch — featuring paired room switching, default audio speed & auto-advance controls, tactile haptics toggle, live ping telemetry & cache management."
+  "releaseNotes": "Raoprime Studio v3.3.0: Calm open-canvas obsidian Settings architecture with clean drill-down screens for Room & Web Sync, Audio Speed & Soundstage, Server Latency, Offline Storage & Rights Charter."
 }

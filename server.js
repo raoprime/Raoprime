@@ -156,13 +156,13 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Official Android APK Direct Download (must run before static middleware for strict MIME headers)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v3.2.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v3.3.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   if (!fs.existsSync(ANDROID_APK_PATH)) {
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v3.2.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v3.3.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=300');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -186,11 +186,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '3.2.0',
-    latestVersionCode: 11,
+    latestVersion: '3.3.0',
+    latestVersionCode: 12,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v3.2.0: Redesigned obsidian Studio Settings experience from scratch — featuring paired room switching, default audio speed & auto-advance controls, tactile haptics toggle, live ping telemetry & cache management.'
+    releaseNotes: 'Raoprime Studio v3.3.0: Calm open-canvas obsidian Settings architecture with clean drill-down screens for Room & Web Sync, Audio Speed & Soundstage, Server Latency, Offline Storage & Rights Charter.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -2820,7 +2820,7 @@ async function persistSupportTicket(ticket) {
 }
 
 app.get('/api/support/diagnostics', (req, res) => {
-  let manifest = { latestVersion: '3.2.0', latestVersionCode: 11 };
+  let manifest = { latestVersion: '3.3.0', latestVersionCode: 12 };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
       manifest = { ...manifest, ...JSON.parse(fs.readFileSync(RELEASE_MANIFEST_PATH, 'utf8')) };
@@ -2903,7 +2903,7 @@ app.post('/api/support/tickets', async (req, res) => {
     const rawDiag = req.body.diagnostics && typeof req.body.diagnostics === 'object' ? req.body.diagnostics : {};
     const diagnostics = {
       platform: String(rawDiag.platform || 'unknown').slice(0, 24),
-      appVersion: String(rawDiag.appVersion || '3.2.0').slice(0, 24),
+      appVersion: String(rawDiag.appVersion || '3.3.0').slice(0, 24),
       serverMode: String(rawDiag.serverMode || 'production').slice(0, 24),
       wsStatus: String(rawDiag.wsStatus || 'unknown').slice(0, 24),
     };
