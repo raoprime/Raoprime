@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "3.4.0",
-  "latestVersionCode": 13,
+  "latestVersion": "3.5.0",
+  "latestVersionCode": 14,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v3.4.0: Completely decluttered, calm obsidian Settings design — clean Studio Sync, Audio & Playback speed controls, Haptics, Cache clear, and Artist Rights Charter."
+  "releaseNotes": "Raoprime Studio v3.5.0: Fixed long-name/handle layout clipping on the You profile header, fixed Support banner badge spacing, and refined Studio Settings for long room handles."
 }

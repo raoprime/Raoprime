@@ -179,5 +179,5 @@ export function getStemAudioUrl(baseUrl: string, slug: string, stem: StemMeta['k
   return `${cleanBase}/assets/audio/${slug}_${stem}.wav`;
 }
 
-export const APP_VERSION = '3.4.0';
-export const APP_VERSION_CODE = 13;
+export const APP_VERSION = '3.5.0';
+export const APP_VERSION_CODE = 14;

@@ -192,9 +192,9 @@ export function WebSyncSheet() {
         <Text style={styles.groupTitle}>Studio Sync</Text>
         <View style={styles.panel}>
           <View style={styles.roomRow}>
-            <View style={{ flex: 1, gap: 2 }}>
+            <View style={{ gap: 2 }}>
               <Text style={styles.rowLabel}>Active Studio Room</Text>
-              <Text style={styles.roomHandle} numberOfLines={1}>
+              <Text style={styles.roomHandle} numberOfLines={1} ellipsizeMode="middle">
                 @{chatId}
               </Text>
             </View>
@@ -217,7 +217,7 @@ export function WebSyncSheet() {
                     copiedPortal && { color: Colors.accentGreen },
                   ]}
                 >
-                  {copiedPortal ? 'Copied' : 'Copy'}
+                  {copiedPortal ? 'Copied' : 'Copy Link'}
                 </Text>
               </Pressable>
 
@@ -228,7 +228,7 @@ export function WebSyncSheet() {
                 accessibilityLabel="Open studio room on web"
               >
                 <Feather name="external-link" size={13} color={Colors.textPrimary} />
-                <Text style={styles.softChipText}>Web</Text>
+                <Text style={styles.softChipText}>Open Web</Text>
               </Pressable>
             </View>
           </View>
@@ -646,9 +646,7 @@ const styles = StyleSheet.create({
   roomRow: {
     paddingHorizontal: 16,
     paddingVertical: 15,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+    gap: 11,
   },
   rowLabel: {
     fontFamily: Fonts.bodyRegular,
@@ -657,25 +655,27 @@ const styles = StyleSheet.create({
   },
   roomHandle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 15.5,
+    fontSize: 16,
     color: Colors.textPrimary,
     letterSpacing: -0.2,
   },
   iconPair: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
+    gap: 8,
   },
   softChipBtn: {
-    height: 32,
-    paddingHorizontal: 11,
+    flex: 1,
+    height: 34,
+    paddingHorizontal: 12,
     borderRadius: Radii.pill,
     backgroundColor: '#1B1B22',
     borderWidth: HairlineWidth,
     borderColor: Colors.hairlineStrong,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    justifyContent: 'center',
+    gap: 6,
   },
   chipPressed: {
     opacity: 0.72,
