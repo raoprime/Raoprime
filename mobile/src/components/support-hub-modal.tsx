@@ -67,7 +67,7 @@ const QUICK_GUIDES = [
   },
   {
     q: 'How do I sync my laptop room with the Android app?',
-    a: 'Copy your @handle from raoprime.onrender.com/chat Profile, open You -> Web & Room Sync on Android, paste the ID and tap Join. Messages, stems, and tickets stay mirrored.',
+    a: 'Copy your @handle from raoprime.onrender.com/chat Profile, open You -> Studio Settings on Android, paste the ID and tap Join. Messages, stems, and tickets stay mirrored.',
   },
   {
     q: 'Does Raoprime take any royalties or rights on uploaded music?',
@@ -362,7 +362,7 @@ export function SupportHubModal() {
               </View>
             </View>
 
-            {/* Shortcut Row for Room Sync */}
+            {/* Shortcut Row for Studio Settings */}
             <Pressable
               onPress={() => {
                 triggerSelectionHaptic();
@@ -371,8 +371,8 @@ export function SupportHubModal() {
               }}
               style={styles.utilityShortcut}
             >
-              <Feather name="sliders" size={16} color={Colors.accentBlue} />
-              <Text style={styles.utilityShortcutText}>Switch Server Mode or Sync Web Room ID</Text>
+              <Feather name="settings" size={16} color={Colors.accentBlue} />
+              <Text style={styles.utilityShortcutText}>Open Studio Settings (Room Sync, Audio &amp; Server)</Text>
               <Feather name="chevron-right" size={16} color={Colors.textMuted} />
             </Pressable>
 

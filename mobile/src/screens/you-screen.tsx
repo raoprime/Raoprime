@@ -236,10 +236,15 @@ export function YouScreen() {
           }}
           style={({ pressed }) => [styles.menuRow, pressed && styles.menuPressed]}
           accessibilityRole="button"
-          accessibilityLabel="Sync Web and Studio Room"
+          accessibilityLabel="Open Studio Settings"
         >
-          <Feather name="sliders" size={17} color={Colors.textSecondary} />
-          <Text style={styles.menuTitle}>Web &amp; Room Sync</Text>
+          <Feather name="settings" size={17} color={Colors.textSecondary} />
+          <View style={styles.menuCopyCol}>
+            <Text style={styles.menuColTitle}>Studio Settings</Text>
+            <Text style={styles.menuSub} numberOfLines={1}>
+              Room, audio &amp; cache
+            </Text>
+          </View>
           <Text style={styles.menuRightValue} numberOfLines={1}>
             @{chatId}
           </Text>
@@ -536,6 +541,20 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyMedium,
     fontSize: 14,
     color: Colors.textPrimary,
+  },
+  menuCopyCol: {
+    flex: 1,
+    gap: 1.5,
+  },
+  menuColTitle: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  menuSub: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 11.5,
+    color: Colors.textMuted,
   },
   menuRightValue: {
     fontFamily: Fonts.bodyRegular,

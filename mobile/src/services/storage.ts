@@ -17,7 +17,14 @@ const KEYS = {
   messagesPrefix: 'raoprime_mobile_msgs_',
   demosPrefix: 'raoprime_mobile_demos_',
   savedTracks: 'raoprime_mobile_saved_tracks',
+  preferences: 'raoprime_mobile_prefs',
 } as const;
+
+const DEFAULT_PREFERENCES = {
+  hapticsEnabled: true,
+  autoPlayNextStem: true,
+  defaultPlaybackRate: 1.0,
+};
 
 export interface StoredDemoEntry {
   id: string;
@@ -217,5 +224,110 @@ export const AppStorage = {
       await AsyncStorage.setItem(KEYS.savedTracks, JSON.stringify(next));
     } catch {}
     return next;
+  },
+
+  async loadPreferences(): Promise<{
+    hapticsEnabled: boolean;
+    autoPlayNextStem: boolean;
+    defaultPlaybackRate: number;
+  }> {
+    try {
+      const raw = await AsyncStorage.getItem(KEYS.preferences);
+      if (!raw) return { ...DEFAULT_PREFERENCES };
+      const parsed = JSON.parse(raw) as Partial<typeof DEFAULT_PREFERENCES>;
+      return {
+        hapticsEnabled:
+          typeof parsed.hapticsEnabled === 'boolean'
+            ? parsed.hapticsEnabled
+            : DEFAULT_PREFERENCES.hapticsEnabled,
+        autoPlayNextStem:
+          typeof parsed.autoPlayNextStem === 'boolean'
+            ? parsed.autoPlayNextStem
+            : DEFAULT_PREFERENCES.autoPlayNextStem,
+        defaultPlaybackRate:
+          typeof parsed.defaultPlaybackRate === 'number' &&
+          [0.85, 1, 1.25, 1.5].includes(parsed.defaultPlaybackRate)
+            ? parsed.defaultPlaybackRate
+            : DEFAULT_PREFERENCES.defaultPlaybackRate,
+      };
+    } catch {
+      return { ...DEFAULT_PREFERENCES };
+    }
+  },
+
+  async savePreferences(
+    prefs: Partial<{
+      hapticsEnabled: boolean;
+      autoPlayNextStem: boolean;
+      defaultPlaybackRate: number;
+    }>,
+  ): Promise<{
+    hapticsEnabled: boolean;
+    autoPlayNextStem: boolean;
+    defaultPlaybackRate: number;
+  }> {
+    const current = await this.loadPreferences();
+    const next = { ...current, ...prefs };
+    try {
+      await AsyncStorage.setItem(KEYS.preferences, JSON.stringify(next));
+    } catch {}
+    return next;
+  },
+
+  async getCacheSummary(chatId: string): Promise<{
+    cachedVideosCount: number;
+    cachedMessagesCount: number;
+    savedTracksCount: number;
+    demosCount: number;
+    estimatedKb: number;
+  }> {
+    try {
+      const [ytRaw, msgRaw, demoRaw, trackRaw] = await Promise.all([
+        AsyncStorage.getItem(KEYS.youtubeCache),
+        chatId ? AsyncStorage.getItem(KEYS.messagesPrefix + chatId) : Promise.resolve(null),
+        chatId ? AsyncStorage.getItem(KEYS.demosPrefix + chatId) : Promise.resolve(null),
+        AsyncStorage.getItem(KEYS.savedTracks),
+      ]);
+      const ytParsed = ytRaw ? (JSON.parse(ytRaw) as YouTubeFeedResponse) : null;
+      const msgParsed = msgRaw ? JSON.parse(msgRaw) : [];
+      const demoParsed = demoRaw ? JSON.parse(demoRaw) : [];
+      const trackParsed = trackRaw ? JSON.parse(trackRaw) : [];
+
+      const ytCount =
+        (Array.isArray(ytParsed?.videos) ? ytParsed.videos.length : 0) +
+        (Array.isArray(ytParsed?.shorts) ? ytParsed.shorts.length : 0) +
+        (Array.isArray(ytParsed?.featured) && !ytParsed?.videos ? ytParsed.featured.length : 0);
+
+      const totalBytes =
+        (ytRaw?.length || 0) +
+        (msgRaw?.length || 0) +
+        (demoRaw?.length || 0) +
+        (trackRaw?.length || 0);
+
+      return {
+        cachedVideosCount: ytCount,
+        cachedMessagesCount: Array.isArray(msgParsed) ? msgParsed.length : 0,
+        demosCount: Array.isArray(demoParsed) ? demoParsed.length : 0,
+        savedTracksCount: Array.isArray(trackParsed) ? trackParsed.length : 0,
+        estimatedKb: Math.max(0, Math.round((totalBytes / 1024) * 10) / 10),
+      };
+    } catch {
+      return {
+        cachedVideosCount: 0,
+        cachedMessagesCount: 0,
+        demosCount: 0,
+        savedTracksCount: 0,
+        estimatedKb: 0,
+      };
+    }
+  },
+
+  async clearLocalCaches(chatId: string): Promise<void> {
+    try {
+      await AsyncStorage.removeItem(KEYS.youtubeCache);
+      if (chatId) {
+        await AsyncStorage.removeItem(KEYS.messagesPrefix + chatId);
+      }
+    } catch {}
   },
 };

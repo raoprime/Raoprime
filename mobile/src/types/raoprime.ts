@@ -198,3 +198,17 @@ export interface SupportTicketRecord {
   updatedAt: string;
   timeline?: Array<{ event: string; by: string; at: string }>;
 }
+
+export interface AppPreferences {
+  hapticsEnabled: boolean;
+  autoPlayNextStem: boolean;
+  defaultPlaybackRate: number;
+}
+
+export interface LocalCacheSummary {
+  cachedVideosCount: number;
+  cachedMessagesCount: number;
+  savedTracksCount: number;
+  demosCount: number;
+  estimatedKb: number;
+}

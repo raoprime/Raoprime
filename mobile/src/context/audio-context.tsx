@@ -38,6 +38,7 @@ interface AudioContextValue {
   playPrevTrack: () => void;
   seekTo: (seconds: number) => void;
   cycleSpeed: () => void;
+  setPlaybackSpeed: (rate: number) => void;
   setStemVolume: (stem: StemName, value: number) => void;
   toggleStemMute: (stem: StemName) => void;
   toggleStemSolo: (stem: StemName) => void;
@@ -62,7 +63,7 @@ const DEFAULT_MUTED: StemMuted = {
 const AudioStudioContext = createContext<AudioContextValue | null>(null);
 
 export function AudioProvider({ children }: { children: React.ReactNode }) {
-  const { serverState, showToast } = useApp();
+  const { serverState, preferences, updatePreferences, showToast } = useApp();
 
   const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
   const [hasStartedOnce, setHasStartedOnce] = useState(false);
@@ -70,7 +71,19 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   const [isBuffering, setIsBuffering] = useState(false);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
   const [durationSec, setDurationSec] = useState(RAOPRIME_TRACKS[0].durationSec);
-  const [playbackRate, setPlaybackRate] = useState(1.0);
+  const [playbackRate, setPlaybackRate] = useState(preferences.defaultPlaybackRate || 1.0);
+  const autoAdvanceRef = useRef(preferences.autoPlayNextStem);
+  autoAdvanceRef.current = preferences.autoPlayNextStem;
+
+  useEffect(() => {
+    const targetRate = preferences.defaultPlaybackRate;
+    if (!targetRate || targetRate === playbackRate) return;
+    setPlaybackRate(targetRate);
+    for (const meta of STEMS_META) {
+      const p = playersRef.current[meta.key];
+      if (p) p.playbackRate = targetRate;
+    }
+  }, [preferences.defaultPlaybackRate, playbackRate]);
   const [stemVolumes, setStemVolumes] = useState<StemVolumes>(DEFAULT_VOLUMES);
   const [stemMuted, setStemMuted] = useState<StemMuted>(DEFAULT_MUTED);
   const [soloStem, setSoloStem] = useState<StemName | null>(null);
@@ -174,6 +187,16 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
             }
             if (status.didJustFinish && finishingGuardRef.current !== targetKey) {
               finishingGuardRef.current = targetKey;
+              if (!autoAdvanceRef.current) {
+                for (const meta of STEMS_META) {
+                  playersRef.current[meta.key]?.pause();
+                }
+                setIsPlaying(false);
+                setTimeout(() => {
+                  finishingGuardRef.current = '';
+                }, 140);
+                return;
+              }
               const nextIdx = (currentTrackIndexRef.current + 1) % RAOPRIME_TRACKS.length;
               setTimeout(() => {
                 finishingGuardRef.current = '';
@@ -269,17 +292,25 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     }
   }, [durationSec]);
 
+  const setPlaybackSpeed = useCallback(
+    (nextRate: number) => {
+      const clamped = [0.85, 1, 1.25, 1.5].includes(nextRate) ? nextRate : 1.0;
+      setPlaybackRate(clamped);
+      triggerSelectionHaptic();
+      for (const meta of STEMS_META) {
+        const p = playersRef.current[meta.key];
+        if (p) p.playbackRate = clamped;
+      }
+      updatePreferences({ defaultPlaybackRate: clamped });
+    },
+    [updatePreferences],
+  );
+
   const cycleSpeed = useCallback(() => {
     const speeds = [1.0, 1.25, 1.5, 0.85];
     const nextIdx = (speeds.indexOf(playbackRate) + 1) % speeds.length;
-    const nextRate = speeds[nextIdx];
-    setPlaybackRate(nextRate);
-    triggerSelectionHaptic();
-    for (const meta of STEMS_META) {
-      const p = playersRef.current[meta.key];
-      if (p) p.playbackRate = nextRate;
-    }
-  }, [playbackRate]);
+    setPlaybackSpeed(speeds[nextIdx]);
+  }, [playbackRate, setPlaybackSpeed]);
 
   const setStemVolume = useCallback(
     (stem: StemName, value: number) => {
@@ -361,6 +392,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       playPrevTrack,
       seekTo,
       cycleSpeed,
+      setPlaybackSpeed,
       setStemVolume,
       toggleStemMute,
       toggleStemSolo,
@@ -386,6 +418,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       playPrevTrack,
       seekTo,
       cycleSpeed,
+      setPlaybackSpeed,
       setStemVolume,
       toggleStemMute,
       toggleStemSolo,

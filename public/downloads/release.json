@@ -1,8 +1,8 @@
 {
   "platform": "android",
-  "latestVersion": "3.1.0",
-  "latestVersionCode": 9,
+  "latestVersion": "3.2.0",
+  "latestVersionCode": 11,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v3.1.0: High-level Studio Support & Concierge Hub (live diagnostics, priority ticket tracking & direct producer escalation) plus a completely decluttered obsidian Profile experience."
+  "releaseNotes": "Raoprime Studio v3.2.0: Redesigned obsidian Studio Settings experience from scratch — featuring paired room switching, default audio speed & auto-advance controls, tactile haptics toggle, live ping telemetry & cache management."
 }

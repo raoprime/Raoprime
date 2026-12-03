@@ -37,9 +37,11 @@ import {
 } from '../services/ws-client';
 import { DefaultServerConfig } from '../theme';
 import type {
+  AppPreferences,
   AppTabKey,
   AppUpdateInfo,
   ChatMessage,
+  LocalCacheSummary,
   ReplyQuote,
   ServerEndpointState,
   ServerMode,
@@ -53,7 +55,7 @@ import {
   mergeChatMessages,
   parseRoomCodeInput,
 } from '../utils/message-helpers';
-import { triggerSuccessHaptic } from '../utils/haptics';
+import { setHapticsEnabled, triggerSuccessHaptic } from '../utils/haptics';
 
 interface AppContextValue {
   hydrated: boolean;
@@ -134,6 +136,11 @@ interface AppContextValue {
   setActiveStoryIndex: (idx: number | null) => void;
   checkAppUpdate: (manual?: boolean) => Promise<void>;
   installAppUpdate: () => Promise<void>;
+  preferences: AppPreferences;
+  updatePreferences: (patch: Partial<AppPreferences>) => Promise<void>;
+  cacheSummary: LocalCacheSummary;
+  refreshCacheSummary: () => Promise<void>;
+  clearLocalCaches: () => Promise<void>;
   toastMessage: string | null;
   showToast: (msg: string) => void;
 }
@@ -192,6 +199,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeWatchVideo, setActiveWatchVideo] = useState<YouTubeVideoItem | null>(null);
   const [activeShortIndex, setActiveShortIndex] = useState<number | null>(null);
   const [activeStoryIndex, setActiveStoryIndex] = useState<number | null>(null);
+  const [preferences, setPreferences] = useState<AppPreferences>({
+    hapticsEnabled: true,
+    autoPlayNextStem: true,
+    defaultPlaybackRate: 1.0,
+  });
+  const [cacheSummary, setCacheSummary] = useState<LocalCacheSummary>({
+    cachedVideosCount: 0,
+    cachedMessagesCount: 0,
+    savedTracksCount: 0,
+    demosCount: 0,
+    estimatedKb: 0,
+  });
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -342,25 +361,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const [storedSrv, storedRoom, cachedYt] = await Promise.all([
+      const [storedSrv, storedRoom, cachedYt, storedPrefs] = await Promise.all([
         AppStorage.loadServerState(),
         initialUrlParams.chat
           ? AppStorage.setChatId(initialUrlParams.chat)
           : AppStorage.loadOrCreateChatId(),
         AppStorage.loadCachedYoutubeFeed(),
+        AppStorage.loadPreferences(),
       ]);
 
       const resolvedSrv = initialUrlParams.baseUrl
         ? await AppStorage.saveServerState('custom', initialUrlParams.baseUrl)
         : storedSrv;
 
-      const [storedProfile, cachedMsgs] = await Promise.all([
+      const [storedProfile, cachedMsgs, summary] = await Promise.all([
         AppStorage.loadProfile(storedRoom),
         AppStorage.loadCachedMessages(storedRoom),
+        AppStorage.getCacheSummary(storedRoom),
       ]);
 
       if (!active) return;
 
+      setHapticsEnabled(storedPrefs.hapticsEnabled);
+      setPreferences(storedPrefs);
+      setCacheSummary(summary);
       setServerState(resolvedSrv);
       setChatId(storedRoom);
       setProfile(storedProfile);
@@ -885,6 +909,29 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     checkAppUpdate(false);
   }, [checkAppUpdate, hydrated]);
 
+  const refreshCacheSummary = useCallback(async () => {
+    const summary = await AppStorage.getCacheSummary(chatIdRef.current);
+    setCacheSummary(summary);
+  }, []);
+
+  const updatePreferences = useCallback(async (patch: Partial<AppPreferences>) => {
+    const next = await AppStorage.savePreferences(patch);
+    setPreferences(next);
+    setHapticsEnabled(next.hapticsEnabled);
+  }, []);
+
+  const clearLocalCaches = useCallback(async () => {
+    await AppStorage.clearLocalCaches(chatIdRef.current);
+    await refreshCacheSummary();
+    await Promise.all([
+      loadYoutube(serverUrlRef.current),
+      loadRoomData(serverUrlRef.current, chatIdRef.current),
+    ]);
+    await refreshCacheSummary();
+    triggerSuccessHaptic();
+    showToast('Offline cache cleared & refreshed');
+  }, [loadRoomData, loadYoutube, refreshCacheSummary, showToast]);
+
   const isUpdateAvailable = Boolean(
     updateInfo && updateInfo.latestVersionCode > APP_VERSION_CODE,
   );
@@ -950,6 +997,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setActiveStoryIndex,
       checkAppUpdate,
       installAppUpdate,
+      preferences,
+      updatePreferences,
+      cacheSummary,
+      refreshCacheSummary,
+      clearLocalCaches,
       toastMessage,
       showToast,
     }),
@@ -1008,6 +1060,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       activeStoryIndex,
       checkAppUpdate,
       installAppUpdate,
+      preferences,
+      updatePreferences,
+      cacheSummary,
+      refreshCacheSummary,
+      clearLocalCaches,
       toastMessage,
       showToast,
     ],
