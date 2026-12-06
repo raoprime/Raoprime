@@ -131,7 +131,10 @@ function resolvePersistentServerSecret() {
   }
 }
 
-const SERVER_SECRET = resolvePersistentServerSecret();
+let SERVER_SECRET = resolvePersistentServerSecret();
+function getServerSecret() {
+  return SERVER_SECRET;
+}
 const ADMIN_PASSWORD_VALUE = (process.env.ADMIN_PASSWORD || '').trim();
 const ADMIN_PASSWORD_HASH = ADMIN_PASSWORD_VALUE
   ? crypto.createHmac('sha256', SERVER_SECRET).update(ADMIN_PASSWORD_VALUE).digest('hex')
@@ -269,7 +272,7 @@ function signUserSessionToken(user) {
     exp: Date.now() + USER_SESSION_TTL_MS,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const sigB64 = crypto.createHmac('sha256', SERVER_SECRET).update(payloadB64).digest('base64url');
+  const sigB64 = crypto.createHmac('sha256', getServerSecret()).update(payloadB64).digest('base64url');
   return `${payloadB64}.${sigB64}`;
 }
 
@@ -296,19 +299,19 @@ function extractUserTokenFromRequest(req) {
   return cookies.rp_session || null;
 }
 
-function verifyUserSessionToken(token) {
+async function verifyUserSessionToken(token) {
   if (!token || typeof token !== 'string' || !token.includes('.')) return null;
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [payloadB64, sigB64] = parts;
-  const expectedSig = crypto.createHmac('sha256', SERVER_SECRET).update(payloadB64).digest('base64url');
+  const expectedSig = crypto.createHmac('sha256', getServerSecret()).update(payloadB64).digest('base64url');
   const sigBuf = Buffer.from(sigB64);
   const expBuf = Buffer.from(expectedSig);
   if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
   try {
     const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
     if (!payload?.u || !payload.exp || Date.now() > payload.exp) return null;
-    const user = usersMemoryStore[payload.u];
+    const user = await findUserWithFallback(payload.u);
     if (!user) return null;
     if (Number(user.tokenVersion || 1) !== Number(payload.tv || 1)) return null;
     return user;
@@ -340,16 +343,82 @@ function clearSessionCookieOnRes(req, res) {
 
 function syncUserToFirestore(userRecord) {
   setImmediate(async () => {
-    initFirebase();
-    if (isFirebaseConnected && firebaseDb && userRecord?.username) {
-      try {
-        await firebaseDb.collection('raoprime_users').doc(userRecord.username).set({ ...userRecord }, { merge: true });
-        trackFirestoreOp('write', 1);
-      } catch (e) {
-        console.warn('Async user Firestore notice:', e.message);
-      }
-    }
+    await syncUserToFirestoreAwait(userRecord);
   });
+}
+
+async function syncUserToFirestoreAwait(userRecord) {
+  initFirebase();
+  if (isFirebaseConnected && firebaseDb && userRecord?.username) {
+    try {
+      await firebaseDb.collection('raoprime_users').doc(userRecord.username).set({ ...userRecord }, { merge: true });
+      trackFirestoreOp('write', 1);
+      return true;
+    } catch (e) {
+      console.warn('Async user Firestore notice:', e.message);
+    }
+  }
+  return false;
+}
+
+async function findUserWithFallback(rawUsername) {
+  const username = normalizeUsername(rawUsername);
+  if (!username) return null;
+  if (usersMemoryStore[username]) return usersMemoryStore[username];
+  for (const [k, rec] of Object.entries(usersMemoryStore)) {
+    if (normalizeUsername(k) === username && rec) {
+      usersMemoryStore[username] = rec;
+      return rec;
+    }
+  }
+  initFirebase();
+  if (isFirebaseConnected && firebaseDb) {
+    try {
+      const snap = await firebaseDb.collection('raoprime_users').doc(username).get();
+      trackFirestoreOp('read', 1);
+      if (snap.exists && snap.data()?.username) {
+        const rec = snap.data();
+        usersMemoryStore[username] = rec;
+        scheduleUsersSave();
+        return rec;
+      }
+    } catch (e) {
+      console.warn('User lookup fallback notice:', e.message);
+    }
+  }
+  return null;
+}
+
+async function hydrateProfileForChat(chatId) {
+  const cleanId = normalizeChatId(chatId);
+  if (verificationsStore[cleanId]) return verificationsStore[cleanId];
+  initFirebase();
+  if (isFirebaseConnected && firebaseDb) {
+    try {
+      const snap = await firebaseDb.collection('raoprime_chats').doc(cleanId).get();
+      trackFirestoreOp('read', 1);
+      if (snap.exists && snap.data()?.profile) {
+        const p = snap.data().profile;
+        const ver = {
+          verified: Boolean(p.verified),
+          status: p.status || 'active',
+          provider: p.provider || 'direct',
+          photoUrl: p.photoUrl || null,
+          email: p.email || null,
+          name: p.name || snap.data().clientName || null,
+          phoneNumber: p.phoneNumber || null,
+          role: p.role || null,
+          bio: p.bio || null,
+          username: p.username || null,
+          updatedAt: p.updatedAt || null,
+        };
+        verificationsStore[cleanId] = ver;
+        saveVerifications(verificationsStore);
+        return ver;
+      }
+    } catch {}
+  }
+  return null;
 }
 
 function loadVerifications() {
@@ -468,8 +537,8 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Official Android APK Direct Download (redirects to GitHub Releases CDN if APK_DOWNLOAD_URL configured)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v5.0.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.0.0.apk', '/downloads/Raoprime-v4.2.0.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v5.1.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.1.0.apk', '/downloads/Raoprime-v5.0.0.apk', '/downloads/Raoprime-v4.2.0.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   const externalApkUrl = (process.env.APK_DOWNLOAD_URL || '').trim();
   if (externalApkUrl && /^https:\/\//i.test(externalApkUrl)) {
     return res.redirect(302, externalApkUrl);
@@ -478,7 +547,7 @@ app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v5.0.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v5.1.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -502,11 +571,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '5.0.0',
-    latestVersionCode: 19,
+    latestVersion: '5.1.0',
+    latestVersionCode: 20,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v5.0.0: Complete Profile & Settings redesign with 1-screen editor, precision gesture-only haptics, official @raoprime YouTube Music in the Music tab, and smoother web discovery.'
+    releaseNotes: 'Raoprime Studio v5.1.0: Dedicated Audio-Only YouTube Music player with background playback, YouTube-style Media-First You tab with History & Liked Music, persistent username login, swipe-down player & Shorts snap physics, and cleaner layout spacing.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -541,12 +610,21 @@ function initFirebase() {
     }
 
     let keyData = null;
-    const projectId = process.env.FIREBASE_PROJECT_ID;
-    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-    let privateKey = process.env.FIREBASE_PRIVATE_KEY;
-    if (projectId && clientEmail && privateKey) {
-      privateKey = privateKey.trim().replace(/\\n/g, '\n');
-      keyData = { projectId, clientEmail, privateKey };
+    const rawJson = (process.env.FIREBASE_SERVICE_ACCOUNT_JSON || '').trim();
+    const rawB64 = (process.env.FIREBASE_SERVICE_ACCOUNT_B64 || '').trim();
+    if (rawJson.startsWith('{')) {
+      try { keyData = JSON.parse(rawJson); } catch {}
+    } else if (rawB64) {
+      try { keyData = JSON.parse(Buffer.from(rawB64, 'base64').toString('utf8')); } catch {}
+    }
+    if (!keyData) {
+      const projectId = process.env.FIREBASE_PROJECT_ID;
+      const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+      let privateKey = process.env.FIREBASE_PRIVATE_KEY;
+      if (projectId && clientEmail && privateKey) {
+        privateKey = privateKey.trim().replace(/\\n/g, '\n');
+        keyData = { projectId, clientEmail, privateKey };
+      }
     }
 
     if (!keyData) {
@@ -765,6 +843,22 @@ async function syncFirestoreIntoMemory() {
           .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
         saveSubmissions(demos);
       }
+    }
+
+    // Persist & share session signing secret across container restarts via Firestore
+    if (!(process.env.AUTH_SECRET || process.env.ADMIN_SECRET || '').trim()) {
+      try {
+        const cfgRef = firebaseDb.collection('raoprime_config').doc('auth_secret');
+        const cfgSnap = await cfgRef.get();
+        trackFirestoreOp('read', 1);
+        if (cfgSnap.exists && typeof cfgSnap.data()?.secret === 'string' && cfgSnap.data().secret.length >= 32) {
+          SERVER_SECRET = cfgSnap.data().secret;
+          try { fs.writeFileSync(AUTH_SECRET_FILE, SERVER_SECRET, { encoding: 'utf8', mode: 0o600 }); } catch {}
+        } else {
+          await cfgRef.set({ secret: SERVER_SECRET, updatedAt: new Date().toISOString() }, { merge: true });
+          trackFirestoreOp('write', 1);
+        }
+      } catch {}
     }
 
     // Hydrate registered users into O(1) RAM store cleanly at startup
@@ -1868,7 +1962,7 @@ app.post('/api/chat/profile/update', (req, res) => {
 // ──────────────────────────────────────────────────────────────
 // Username + Scrypt Password Authentication Routes
 // ──────────────────────────────────────────────────────────────
-app.get('/api/auth/check-username', (req, res) => {
+app.get('/api/auth/check-username', async (req, res) => {
   const rl = checkRateLimit('auth_check', getClientIp(req), 45, 60 * 1000);
   if (!rl.allowed) {
     return res.status(429).json({ success: false, available: false, error: `Slow down (${rl.retryAfterSec}s)` });
@@ -1877,7 +1971,8 @@ app.get('/api/auth/check-username', (req, res) => {
   if (!check.valid) {
     return res.json({ success: true, valid: false, available: false, normalized: check.normalized, reason: check.reason });
   }
-  const taken = Boolean(usersMemoryStore[check.normalized]);
+  const existing = await findUserWithFallback(check.normalized);
+  const taken = Boolean(existing);
   return res.json({
     success: true,
     valid: true,
@@ -1905,7 +2000,8 @@ app.post('/api/auth/register', async (req, res) => {
     }
 
     const username = check.normalized;
-    if (usersMemoryStore[username]) {
+    const existing = await findUserWithFallback(username);
+    if (existing) {
       return res.status(409).json({ success: false, error: 'Username already exists. Sign in instead.' });
     }
 
@@ -1919,7 +2015,7 @@ app.post('/api/auth/register', async (req, res) => {
     }
 
     const { passwordSalt, passwordHash, hashAlgo } = await hashPasswordScrypt(password);
-    const existingVer = verificationsStore[chatId] || {};
+    const existingVer = (await hydrateProfileForChat(chatId)) || verificationsStore[chatId] || {};
     const cleanName = (typeof displayName === 'string' && displayName.trim())
       ? displayName.trim().slice(0, 80)
       : (existingVer.name || username);
@@ -1949,7 +2045,7 @@ app.post('/api/auth/register', async (req, res) => {
 
     usersMemoryStore[username] = newUser;
     saveUsersStoreSync();
-    syncUserToFirestore(newUser);
+    await syncUserToFirestoreAwait(newUser);
 
     verificationsStore[chatId] = {
       verified: Boolean(newUser.verified),
@@ -1993,7 +2089,7 @@ app.post('/api/auth/login', async (req, res) => {
     const { username: rawUser, password } = req.body || {};
     const username = normalizeUsername(rawUser);
 
-    const rl = checkRateLimit('auth_login', `${ip}:${username || 'anon'}`, 10, 15 * 60 * 1000);
+    const rl = checkRateLimit('auth_login', `${ip}:${username || 'anon'}`, 12, 15 * 60 * 1000);
     if (!rl.allowed) {
       return res.status(429).json({ success: false, error: `Too many login attempts. Retry in ${rl.retryAfterSec}s` });
     }
@@ -2001,7 +2097,7 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(400).json({ success: false, error: 'Enter your username and password.' });
     }
 
-    const user = usersMemoryStore[username] || null;
+    const user = await findUserWithFallback(username);
     const ok = await verifyPasswordScrypt(password, user);
     if (!ok || !user) {
       return res.status(401).json({ success: false, error: 'Invalid username or password.' });
@@ -2012,7 +2108,8 @@ app.post('/api/auth/login', async (req, res) => {
     scheduleUsersSave();
     syncUserToFirestore(user);
 
-    const ver = verificationsStore[user.chatId] || {
+    const hydratedVer = await hydrateProfileForChat(user.chatId);
+    const ver = hydratedVer || verificationsStore[user.chatId] || {
       verified: Boolean(user.verified),
       status: 'active',
       provider: 'username',
@@ -2040,13 +2137,14 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-app.get('/api/auth/me', (req, res) => {
+app.get('/api/auth/me', async (req, res) => {
   const token = extractUserTokenFromRequest(req);
-  const user = verifyUserSessionToken(token);
+  const user = await verifyUserSessionToken(token);
   if (!user) {
     return res.status(401).json({ success: false, authenticated: false, error: 'Session expired or not signed in.' });
   }
-  const ver = verificationsStore[user.chatId] || {
+  const hydratedVer = await hydrateProfileForChat(user.chatId);
+  const ver = hydratedVer || verificationsStore[user.chatId] || {
     verified: Boolean(user.verified),
     status: 'active',
     provider: 'username',
@@ -2066,9 +2164,9 @@ app.get('/api/auth/me', (req, res) => {
   });
 });
 
-app.post('/api/auth/logout', (req, res) => {
+app.post('/api/auth/logout', async (req, res) => {
   const token = extractUserTokenFromRequest(req);
-  const user = verifyUserSessionToken(token);
+  const user = await verifyUserSessionToken(token);
   if (user && (req.body?.allDevices || req.query?.all === 'true')) {
     user.tokenVersion = Number(user.tokenVersion || 1) + 1;
     scheduleUsersSave();
@@ -2081,7 +2179,7 @@ app.post('/api/auth/logout', (req, res) => {
 app.post('/api/auth/change-password', async (req, res) => {
   try {
     const token = extractUserTokenFromRequest(req);
-    const user = verifyUserSessionToken(token);
+    const user = await verifyUserSessionToken(token);
     if (!user) {
       return res.status(401).json({ success: false, error: 'Sign in first to update your password.' });
     }
@@ -2100,7 +2198,7 @@ app.post('/api/auth/change-password', async (req, res) => {
     user.tokenVersion = Number(user.tokenVersion || 1) + 1;
     user.updatedAt = new Date().toISOString();
     saveUsersStoreSync();
-    syncUserToFirestore(user);
+    await syncUserToFirestoreAwait(user);
 
     const nextToken = signUserSessionToken(user);
     setSessionCookieOnRes(req, res, nextToken);
@@ -4177,6 +4275,94 @@ app.get('/api/youtube/music/album/:browseId', async (req, res) => {
     artist: parsed.artist,
     tracks: parsed.tracks.map((t) => decorateYtMusicSong(t, null)),
   });
+});
+
+// Dedicated Audio-Only Stream Proxy for Music Player (supports HTTP 206 Seeking & Background Playback)
+const ytAudioStreamCache = new Map();
+async function resolveYoutubeAudioOnlyUrl(videoId) {
+  const cached = ytAudioStreamCache.get(videoId);
+  if (cached && cached.expiresAt > Date.now()) return cached;
+
+  const res = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'User-Agent': 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_1 like Mac OS X;)',
+    },
+    body: JSON.stringify({
+      videoId,
+      context: {
+        client: {
+          clientName: 'IOS',
+          clientVersion: '20.10.4',
+          deviceMake: 'Apple',
+          deviceModel: 'iPhone16,2',
+          osName: 'iOS',
+          osVersion: '18.3.1',
+          hl: 'en',
+          gl: 'IN',
+        },
+      },
+    }),
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  if (data?.playabilityStatus?.status !== 'OK') return null;
+  const formats = Array.isArray(data?.streamingData?.adaptiveFormats) ? data.streamingData.adaptiveFormats : [];
+  const mp4Audio = formats
+    .filter((f) => f?.url && String(f.mimeType || '').includes('audio/mp4'))
+    .sort((a, b) => Number(b.bitrate || 0) - Number(a.bitrate || 0));
+  const picked = mp4Audio[0] || formats.find((f) => f?.url && String(f.mimeType || '').startsWith('audio/'));
+  if (!picked?.url) return null;
+
+  const entry = {
+    url: picked.url,
+    mimeType: String(picked.mimeType || 'audio/mp4').split(';')[0].trim(),
+    durationSec: picked.approxDurationMs ? Math.round(Number(picked.approxDurationMs) / 1000) : null,
+    expiresAt: Date.now() + 2 * 60 * 60 * 1000,
+  };
+  ytAudioStreamCache.set(videoId, entry);
+  if (ytAudioStreamCache.size > 120) {
+    const oldestKey = ytAudioStreamCache.keys().next().value;
+    if (oldestKey) ytAudioStreamCache.delete(oldestKey);
+  }
+  return entry;
+}
+
+app.get('/api/youtube/audio/:videoId', async (req, res) => {
+  try {
+    const videoId = String(req.params.videoId || '').trim();
+    if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
+      return res.status(400).json({ success: false, error: 'Invalid video ID' });
+    }
+    const resolved = await resolveYoutubeAudioOnlyUrl(videoId);
+    if (!resolved?.url) {
+      return res.status(404).json({ success: false, error: 'Audio stream unavailable' });
+    }
+    const headers = {};
+    if (req.headers.range) headers.Range = req.headers.range;
+    const upstream = await fetch(resolved.url, { headers });
+    if (!upstream.ok && upstream.status !== 206) {
+      ytAudioStreamCache.delete(videoId);
+      return res.status(502).json({ success: false, error: 'Audio upstream failed' });
+    }
+    res.status(upstream.status);
+    res.setHeader('Content-Type', upstream.headers.get('content-type') || resolved.mimeType || 'audio/mp4');
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('Cache-Control', 'public, max-age=1800');
+    const cl = upstream.headers.get('content-length');
+    const cr = upstream.headers.get('content-range');
+    if (cl) res.setHeader('Content-Length', cl);
+    if (cr) res.setHeader('Content-Range', cr);
+
+    if (!upstream.body) return res.end();
+    const { Readable } = require('stream');
+    Readable.fromWeb(upstream.body).pipe(res);
+  } catch (err) {
+    if (!res.headersSent) {
+      res.status(500).json({ success: false, error: 'Audio proxy error' });
+    }
+  }
 });
 
 // ──────────────────────────────────────────────────────────────

@@ -249,8 +249,8 @@ export function WebSyncSheet() {
             <View style={styles.speedHeader}>
               <SettingIconWell icon="sliders" color={Colors.accentGreen} bg={Colors.accentGreenSoft} />
               <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Mix Lab Playback Speed</Text>
-                <Text style={styles.rowSub}>Applies across 4-stem practice players</Text>
+                <Text style={styles.rowTitle}>Audio Playback Speed</Text>
+                <Text style={styles.rowSub}>Applies across songs & studio mixes</Text>
               </View>
             </View>
             <View style={styles.speedSegmentRow}>
@@ -278,8 +278,8 @@ export function WebSyncSheet() {
           <View style={styles.groupRow}>
             <SettingIconWell icon="play-circle" color={Colors.textPrimary} />
             <View style={styles.rowTextCol}>
-              <Text style={styles.rowTitle}>Auto-play Next Stem</Text>
-              <Text style={styles.rowSub}>Seamless studio queue rotation</Text>
+              <Text style={styles.rowTitle}>Auto-play Next Song</Text>
+              <Text style={styles.rowSub}>Continuous queue playback</Text>
             </View>
             <Switch
               value={preferences.autoPlayNextStem}
@@ -320,9 +320,9 @@ export function WebSyncSheet() {
             <SettingIconWell icon="rotate-ccw" color={Colors.accentRed} bg={Colors.accentRedSoft} />
             <View style={styles.rowTextCol}>
               <Text style={[styles.rowTitle, confirmMixReset && { color: Colors.accentRed }]}>
-                {confirmMixReset ? 'Tap again to reset stems' : 'Reset Mix Lab Levels'}
+                {confirmMixReset ? 'Tap again to reset levels' : 'Reset Mixer Levels'}
               </Text>
-              <Text style={styles.rowSub}>Restore all 4 stems to balanced defaults</Text>
+              <Text style={styles.rowSub}>Restore vocals, keys & beat to defaults</Text>
             </View>
           </Pressable>
         </View>

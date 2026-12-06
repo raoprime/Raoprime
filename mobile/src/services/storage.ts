@@ -2,10 +2,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { DefaultServerConfig } from '../theme';
 import type {
   ChatMessage,
+  MediaHistoryItem,
   ServerEndpointState,
   ServerMode,
   UserProfile,
   YouTubeFeedResponse,
+  YouTubeMusicSong,
 } from '../types/raoprime';
 
 const KEYS = {
@@ -17,6 +19,8 @@ const KEYS = {
   messagesPrefix: 'raoprime_mobile_msgs_',
   demosPrefix: 'raoprime_mobile_demos_',
   savedTracks: 'raoprime_mobile_saved_tracks',
+  likedMusicSongs: 'raoprime_mobile_liked_songs',
+  mediaHistory: 'raoprime_mobile_media_history',
   preferences: 'raoprime_mobile_prefs',
 } as const;
 
@@ -251,6 +255,54 @@ export const AppStorage = {
       await AsyncStorage.setItem(KEYS.savedTracks, JSON.stringify(next));
     } catch {}
     return next;
+  },
+
+  async loadLikedSongs(): Promise<YouTubeMusicSong[]> {
+    try {
+      const raw = await AsyncStorage.getItem(KEYS.likedMusicSongs);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as YouTubeMusicSong[]) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async toggleLikedSong(song: YouTubeMusicSong): Promise<YouTubeMusicSong[]> {
+    const current = await this.loadLikedSongs();
+    const exists = current.some((s) => s.id === song.id);
+    const next = exists ? current.filter((s) => s.id !== song.id) : [song, ...current].slice(0, 60);
+    try {
+      await AsyncStorage.setItem(KEYS.likedMusicSongs, JSON.stringify(next));
+    } catch {}
+    return next;
+  },
+
+  async loadMediaHistory(): Promise<MediaHistoryItem[]> {
+    try {
+      const raw = await AsyncStorage.getItem(KEYS.mediaHistory);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as MediaHistoryItem[]) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async addMediaHistoryItem(item: Omit<MediaHistoryItem, 'playedAt'>): Promise<MediaHistoryItem[]> {
+    const current = await this.loadMediaHistory();
+    const entry: MediaHistoryItem = { ...item, playedAt: new Date().toISOString() };
+    const next = [entry, ...current.filter((h) => h.id !== item.id)].slice(0, 24);
+    try {
+      await AsyncStorage.setItem(KEYS.mediaHistory, JSON.stringify(next));
+    } catch {}
+    return next;
+  },
+
+  async clearMediaHistory(): Promise<void> {
+    try {
+      await AsyncStorage.removeItem(KEYS.mediaHistory);
+    } catch {}
   },
 
   async loadPreferences(): Promise<{

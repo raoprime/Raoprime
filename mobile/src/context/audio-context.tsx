@@ -9,17 +9,31 @@ import React, {
 } from 'react';
 import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
-import { getStemAudioUrl, RAOPRIME_TRACKS, STEMS_META } from '../constants/catalog';
-import type { StemName, StudioTrack } from '../types/raoprime';
+import {
+  CURATED_YT_MUSIC_FALLBACK,
+  getStemAudioUrl,
+  RAOPRIME_TRACKS,
+  STEMS_META,
+} from '../constants/catalog';
+import { clearCachedAudioUrl, resolveYoutubeAudioStream } from '../services/yt-audio';
+import type { StemName, StudioTrack, YouTubeMusicSong } from '../types/raoprime';
 import { useApp } from './app-context';
+
+export type AudioPlayerMode = 'music' | 'stems';
+export type RepeatMode = 'off' | 'all' | 'one';
 
 type StemVolumes = Record<StemName, number>;
 type StemMuted = Record<StemName, boolean>;
 
 interface AudioContextValue {
+  playerMode: AudioPlayerMode;
   tracks: StudioTrack[];
   currentTrack: StudioTrack;
   currentTrackIndex: number;
+  currentMusicSong: YouTubeMusicSong | null;
+  musicQueue: YouTubeMusicSong[];
+  shuffleEnabled: boolean;
+  repeatMode: RepeatMode;
   hasStartedOnce: boolean;
   isPlaying: boolean;
   isBuffering: boolean;
@@ -31,6 +45,7 @@ interface AudioContextValue {
   soloStem: StemName | null;
   isFullPlayerOpen: boolean;
   setFullPlayerOpen: (open: boolean) => void;
+  playMusicTrack: (song: YouTubeMusicSong, queue?: YouTubeMusicSong[], expandPlayer?: boolean) => Promise<void>;
   selectTrack: (index: number, autoPlay?: boolean) => void;
   togglePlayPause: () => void;
   playNextTrack: () => void;
@@ -38,6 +53,8 @@ interface AudioContextValue {
   seekTo: (seconds: number) => void;
   cycleSpeed: () => void;
   setPlaybackSpeed: (rate: number) => void;
+  toggleShuffle: () => void;
+  cycleRepeatMode: () => void;
   setStemVolume: (stem: StemName, value: number) => void;
   toggleStemMute: (stem: StemName) => void;
   toggleStemSolo: (stem: StemName) => void;
@@ -59,51 +76,74 @@ const DEFAULT_MUTED: StemMuted = {
   foley: false,
 };
 
+function parseDurationLabelToSec(label?: string): number {
+  if (!label) return 180;
+  const parts = String(label).split(':').map((n) => Number(n));
+  if (parts.some((n) => Number.isNaN(n))) return 180;
+  if (parts.length === 2) return Math.max(15, parts[0] * 60 + parts[1]);
+  if (parts.length === 3) return Math.max(15, parts[0] * 3600 + parts[1] * 60 + parts[2]);
+  return 180;
+}
+
 const AudioStudioContext = createContext<AudioContextValue | null>(null);
 
 export function AudioProvider({ children }: { children: React.ReactNode }) {
-  const { serverState, preferences, updatePreferences, showToast } = useApp();
+  const { serverState, preferences, updatePreferences, recordHistoryItem, showToast } = useApp();
 
+  const [playerMode, setPlayerMode] = useState<AudioPlayerMode>('music');
   const [currentTrackIndex, setCurrentTrackIndex] = useState(0);
+  const [currentMusicSong, setCurrentMusicSong] = useState<YouTubeMusicSong | null>(null);
+  const [musicQueue, setMusicQueue] = useState<YouTubeMusicSong[]>(CURATED_YT_MUSIC_FALLBACK);
+  const [shuffleEnabled, setShuffleEnabled] = useState(false);
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
+
   const [hasStartedOnce, setHasStartedOnce] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [currentTimeSec, setCurrentTimeSec] = useState(0);
-  const [durationSec, setDurationSec] = useState(RAOPRIME_TRACKS[0].durationSec);
+  const [durationSec, setDurationSec] = useState(180);
   const [playbackRate, setPlaybackRate] = useState(preferences.defaultPlaybackRate || 1.0);
-  const autoAdvanceRef = useRef(preferences.autoPlayNextStem);
-  autoAdvanceRef.current = preferences.autoPlayNextStem;
 
-  useEffect(() => {
-    const targetRate = preferences.defaultPlaybackRate;
-    if (!targetRate || targetRate === playbackRate) return;
-    setPlaybackRate(targetRate);
-    for (const meta of STEMS_META) {
-      const p = playersRef.current[meta.key];
-      if (p) p.playbackRate = targetRate;
-    }
-  }, [preferences.defaultPlaybackRate, playbackRate]);
   const [stemVolumes, setStemVolumes] = useState<StemVolumes>(DEFAULT_VOLUMES);
   const [stemMuted, setStemMuted] = useState<StemMuted>(DEFAULT_MUTED);
   const [soloStem, setSoloStem] = useState<StemName | null>(null);
   const [isFullPlayerOpen, setFullPlayerOpen] = useState(false);
 
-  const playersRef = useRef<Partial<Record<StemName, AudioPlayer>>>({});
-  const loadedKeyRef = useRef<string>('');
+  const stemPlayersRef = useRef<Partial<Record<StemName, AudioPlayer>>>({});
+  const musicPlayerRef = useRef<AudioPlayer | null>(null);
+  const loadedStemKeyRef = useRef<string>('');
+  const loadedMusicIdRef = useRef<string>('');
+  const musicLoadSeqRef = useRef(0);
+
+  const modeRef = useRef<AudioPlayerMode>(playerMode);
+  modeRef.current = playerMode;
+  const autoAdvanceRef = useRef(preferences.autoPlayNextStem);
+  autoAdvanceRef.current = preferences.autoPlayNextStem;
   const volumesRef = useRef(stemVolumes);
   volumesRef.current = stemVolumes;
   const mutedRef = useRef(stemMuted);
   mutedRef.current = stemMuted;
   const soloRef = useRef(soloStem);
   soloRef.current = soloStem;
+  const musicQueueRef = useRef(musicQueue);
+  musicQueueRef.current = musicQueue;
+  const currentMusicRef = useRef(currentMusicSong);
+  currentMusicRef.current = currentMusicSong;
+  const shuffleRef = useRef(shuffleEnabled);
+  shuffleRef.current = shuffleEnabled;
+  const repeatRef = useRef(repeatMode);
+  repeatRef.current = repeatMode;
 
   const currentTrack = RAOPRIME_TRACKS[currentTrackIndex] ?? RAOPRIME_TRACKS[0];
   const currentTrackIndexRef = useRef(currentTrackIndex);
   currentTrackIndexRef.current = currentTrackIndex;
   const selectTrackRef = useRef<(index: number, autoPlay?: boolean) => void>(() => {});
+  const playMusicTrackRef = useRef<
+    (song: YouTubeMusicSong, queue?: YouTubeMusicSong[], expandPlayer?: boolean) => Promise<void>
+  >(async () => {});
   const finishingGuardRef = useRef<string>('');
 
-  // Configure background playback audio mode once
+  // Configure OS background audio playback mode once
   useEffect(() => {
     if (Platform.OS === 'web') return;
     setAudioModeAsync({
@@ -114,12 +154,25 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     }).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    const targetRate = preferences.defaultPlaybackRate;
+    if (!targetRate || targetRate === playbackRate) return;
+    setPlaybackRate(targetRate);
+    if (musicPlayerRef.current) {
+      musicPlayerRef.current.playbackRate = targetRate;
+    }
+    for (const meta of STEMS_META) {
+      const p = stemPlayersRef.current[meta.key];
+      if (p) p.playbackRate = targetRate;
+    }
+  }, [preferences.defaultPlaybackRate, playbackRate]);
+
   const applyMixLevels = useCallback(() => {
     const vols = volumesRef.current;
     const muted = mutedRef.current;
     const solo = soloRef.current;
     for (const meta of STEMS_META) {
-      const p = playersRef.current[meta.key];
+      const p = stemPlayersRef.current[meta.key];
       if (!p) continue;
       const isAudible = solo ? solo === meta.key : !muted[meta.key];
       p.muted = !isAudible;
@@ -127,9 +180,18 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const disposePlayers = useCallback(() => {
+  const disposeAllPlayers = useCallback(() => {
+    if (musicPlayerRef.current) {
+      try {
+        if (Platform.OS !== 'web') musicPlayerRef.current.clearLockScreenControls();
+        musicPlayerRef.current.pause();
+        musicPlayerRef.current.remove();
+      } catch {}
+      musicPlayerRef.current = null;
+      loadedMusicIdRef.current = '';
+    }
     for (const meta of STEMS_META) {
-      const p = playersRef.current[meta.key];
+      const p = stemPlayersRef.current[meta.key];
       if (p) {
         try {
           if (Platform.OS !== 'web' && meta.key === 'melody') {
@@ -140,24 +202,162 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         } catch {}
       }
     }
-    playersRef.current = {};
-    loadedKeyRef.current = '';
+    stemPlayersRef.current = {};
+    loadedStemKeyRef.current = '';
   }, []);
 
   useEffect(() => {
-    return () => disposePlayers();
-  }, [disposePlayers]);
+    return () => disposeAllPlayers();
+  }, [disposeAllPlayers]);
+
+  /**
+   * Plays an official `@raoprime` YouTube Music song strictly as pure Audio-Only
+   * via native `expo-audio` with OS background playback & lock-screen controls.
+   */
+  const playMusicTrack = useCallback(
+    async (song: YouTubeMusicSong, queue?: YouTubeMusicSong[], expandPlayer = false) => {
+      const seq = ++musicLoadSeqRef.current;
+      const effectiveQueue = queue && queue.length > 0 ? queue : musicQueueRef.current;
+
+      setPlayerMode('music');
+      setCurrentMusicSong(song);
+      if (queue && queue.length > 0) setMusicQueue(queue);
+      setHasStartedOnce(true);
+      if (expandPlayer) setFullPlayerOpen(true);
+
+      recordHistoryItem({
+        id: song.id,
+        kind: 'music',
+        title: song.title,
+        subtitle: song.artist,
+        thumbnail: song.thumbnail,
+        duration: song.duration,
+        views: song.plays,
+        ytMusicUrl: song.ytMusicUrl,
+      }).catch(() => {});
+
+      // Ensure background mode active right before playing
+      if (Platform.OS !== 'web') {
+        setAudioModeAsync({
+          playsInSilentMode: true,
+          shouldPlayInBackground: true,
+          interruptionMode: 'doNotMix',
+          allowsRecording: false,
+        }).catch(() => {});
+      }
+
+      // If same song already loaded, resume immediately
+      if (loadedMusicIdRef.current === song.id && musicPlayerRef.current) {
+        musicPlayerRef.current.play();
+        setIsPlaying(true);
+        return;
+      }
+
+      disposeAllPlayers();
+      setIsBuffering(true);
+      setIsPlaying(false);
+      setCurrentTimeSec(0);
+      setDurationSec(parseDurationLabelToSec(song.duration));
+
+      const resolved = await resolveYoutubeAudioStream(song.id, serverState.resolvedUrl);
+      if (seq !== musicLoadSeqRef.current) return;
+
+      if (!resolved?.url) {
+        setIsBuffering(false);
+        showToast('Could not load audio stream — check internet connection');
+        return;
+      }
+
+      try {
+        loadedMusicIdRef.current = song.id;
+        if (resolved.durationSec && resolved.durationSec > 0) {
+          setDurationSec(resolved.durationSec);
+        }
+
+        const player = createAudioPlayer(
+          { uri: resolved.url, name: `${song.title} — ${song.artist}` },
+          { updateInterval: 250 },
+        );
+        player.loop = repeatRef.current === 'one';
+        player.playbackRate = playbackRate;
+        player.volume = 1;
+        musicPlayerRef.current = player;
+
+        if (Platform.OS !== 'web') {
+          try {
+            player.setActiveForLockScreen(true, {
+              title: song.title,
+              artist: song.artist,
+              albumTitle: 'Raoprime Music',
+              artworkUrl: song.thumbnail,
+            });
+          } catch {}
+        }
+
+        player.addListener('playbackStatusUpdate', (status) => {
+          if (seq !== musicLoadSeqRef.current) return;
+          setIsBuffering(Boolean(status.isBuffering));
+          setIsPlaying(Boolean(status.playing));
+          if (typeof status.currentTime === 'number' && !Number.isNaN(status.currentTime)) {
+            setCurrentTimeSec(status.currentTime);
+          }
+          if (typeof status.duration === 'number' && status.duration > 0) {
+            setDurationSec(status.duration);
+          }
+          if (status.didJustFinish && finishingGuardRef.current !== song.id) {
+            finishingGuardRef.current = song.id;
+            const list = effectiveQueue.length > 0 ? effectiveQueue : musicQueueRef.current;
+            if (repeatRef.current === 'one') {
+              player.seekTo(0).catch(() => {});
+              player.play();
+              setTimeout(() => { finishingGuardRef.current = ''; }, 250);
+              return;
+            }
+            const curIdx = list.findIndex((s) => s.id === song.id);
+            let nextIdx = curIdx + 1;
+            if (shuffleRef.current && list.length > 1) {
+              nextIdx = Math.floor(Math.random() * list.length);
+              if (nextIdx === curIdx) nextIdx = (curIdx + 1) % list.length;
+            }
+            if (nextIdx >= list.length) {
+              if (repeatRef.current === 'all' && list.length > 0) {
+                nextIdx = 0;
+              } else {
+                setIsPlaying(false);
+                setTimeout(() => { finishingGuardRef.current = ''; }, 250);
+                return;
+              }
+            }
+            const nextSong = list[nextIdx];
+            setTimeout(() => {
+              finishingGuardRef.current = '';
+              if (nextSong) playMusicTrackRef.current(nextSong, list, false);
+            }, 120);
+          }
+        });
+
+        player.play();
+        setIsPlaying(true);
+      } catch {
+        clearCachedAudioUrl(song.id);
+        setIsBuffering(false);
+        showToast('Stream interrupted — tap to retry');
+      }
+    },
+    [disposeAllPlayers, playbackRate, recordHistoryItem, serverState.resolvedUrl, showToast],
+  );
+  playMusicTrackRef.current = playMusicTrack;
 
   const ensurePlayersForTrack = useCallback(
     (trackIdx: number): boolean => {
       const track = RAOPRIME_TRACKS[trackIdx] ?? RAOPRIME_TRACKS[0];
       const targetKey = `${serverState.resolvedUrl}::${track.slug}`;
-      if (loadedKeyRef.current === targetKey && playersRef.current.melody) {
+      if (loadedStemKeyRef.current === targetKey && stemPlayersRef.current.melody) {
         return true;
       }
 
-      disposePlayers();
-      loadedKeyRef.current = targetKey;
+      disposeAllPlayers();
+      loadedStemKeyRef.current = targetKey;
       setCurrentTimeSec(0);
       setDurationSec(track.durationSec);
 
@@ -170,12 +370,13 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
           );
           player.loop = false;
           player.playbackRate = playbackRate;
-          playersRef.current[meta.key] = player;
+          stemPlayersRef.current[meta.key] = player;
         }
 
-        const primary = playersRef.current.melody;
+        const primary = stemPlayersRef.current.melody;
         if (primary) {
           primary.addListener('playbackStatusUpdate', (status) => {
+            if (modeRef.current !== 'stems') return;
             setIsBuffering(Boolean(status.isBuffering));
             setIsPlaying(Boolean(status.playing));
             if (typeof status.currentTime === 'number' && !Number.isNaN(status.currentTime)) {
@@ -188,12 +389,10 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
               finishingGuardRef.current = targetKey;
               if (!autoAdvanceRef.current) {
                 for (const meta of STEMS_META) {
-                  playersRef.current[meta.key]?.pause();
+                  stemPlayersRef.current[meta.key]?.pause();
                 }
                 setIsPlaying(false);
-                setTimeout(() => {
-                  finishingGuardRef.current = '';
-                }, 140);
+                setTimeout(() => { finishingGuardRef.current = ''; }, 140);
                 return;
               }
               const nextIdx = (currentTrackIndexRef.current + 1) % RAOPRIME_TRACKS.length;
@@ -209,7 +408,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
               primary.setActiveForLockScreen(true, {
                 title: track.title,
                 artist: track.artist,
-                albumTitle: 'Raoprime 4-Stem Soundstage',
+                albumTitle: 'Raoprime Studio Mixer',
                 artworkUrl: `${serverState.resolvedUrl.replace(/\/+$/, '')}${track.thumbPath}`,
               });
             } catch {}
@@ -219,17 +418,17 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
         applyMixLevels();
         return true;
       } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Unable to load audio stems');
+        showToast(err instanceof Error ? err.message : 'Unable to load audio mixer');
         return false;
       }
     },
-    [applyMixLevels, disposePlayers, playbackRate, serverState.resolvedUrl, showToast],
+    [applyMixLevels, disposeAllPlayers, playbackRate, serverState.resolvedUrl, showToast],
   );
 
   const playLoadedStems = useCallback(() => {
     applyMixLevels();
     for (const meta of STEMS_META) {
-      const p = playersRef.current[meta.key];
+      const p = stemPlayersRef.current[meta.key];
       if (!p) continue;
       if (p.duration > 0 && p.currentTime >= p.duration - 0.1) {
         p.seekTo(0).catch(() => {});
@@ -242,14 +441,18 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const pauseLoadedStems = useCallback(() => {
     for (const meta of STEMS_META) {
-      playersRef.current[meta.key]?.pause();
+      stemPlayersRef.current[meta.key]?.pause();
     }
     setIsPlaying(false);
   }, []);
 
   const selectTrack = useCallback(
     (index: number, autoPlay = true) => {
-      const safeIdx = ((index % RAOPRIME_TRACKS.length) + RAOPRIME_TRACKS.length) % RAOPRIME_TRACKS.length;
+      musicLoadSeqRef.current++;
+      setPlayerMode('stems');
+      setCurrentMusicSong(null);
+      const safeIdx =
+        ((index % RAOPRIME_TRACKS.length) + RAOPRIME_TRACKS.length) % RAOPRIME_TRACKS.length;
       setCurrentTrackIndex(safeIdx);
       setHasStartedOnce(true);
       const ok = ensurePlayersForTrack(safeIdx);
@@ -264,6 +467,22 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   selectTrackRef.current = selectTrack;
 
   const togglePlayPause = useCallback(() => {
+    if (modeRef.current === 'music' && currentMusicRef.current) {
+      const p = musicPlayerRef.current;
+      if (!p) {
+        playMusicTrackRef.current(currentMusicRef.current, musicQueueRef.current, false);
+        return;
+      }
+      if (isPlaying) {
+        p.pause();
+        setIsPlaying(false);
+      } else {
+        p.play();
+        setIsPlaying(true);
+      }
+      return;
+    }
+
     const ok = ensurePlayersForTrack(currentTrackIndex);
     if (!ok) return;
     if (isPlaying) {
@@ -274,27 +493,58 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   }, [currentTrackIndex, ensurePlayersForTrack, isPlaying, pauseLoadedStems, playLoadedStems]);
 
   const playNextTrack = useCallback(() => {
+    if (modeRef.current === 'music' && currentMusicRef.current) {
+      const list = musicQueueRef.current.length > 0 ? musicQueueRef.current : CURATED_YT_MUSIC_FALLBACK;
+      const curIdx = list.findIndex((s) => s.id === currentMusicRef.current?.id);
+      const nextIdx = shuffleRef.current && list.length > 1
+        ? (curIdx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length
+        : (curIdx + 1) % list.length;
+      playMusicTrackRef.current(list[nextIdx], list, false);
+      return;
+    }
     selectTrack(currentTrackIndex + 1, true);
   }, [currentTrackIndex, selectTrack]);
 
   const playPrevTrack = useCallback(() => {
-    selectTrack(currentTrackIndex - 1, true);
-  }, [currentTrackIndex, selectTrack]);
-
-  const seekTo = useCallback((seconds: number) => {
-    const clamped = Math.max(0, Math.min(seconds, durationSec || 20));
-    setCurrentTimeSec(clamped);
-    for (const meta of STEMS_META) {
-      playersRef.current[meta.key]?.seekTo(clamped).catch(() => {});
+    if (modeRef.current === 'music' && currentMusicRef.current) {
+      if (currentTimeSec > 4 && musicPlayerRef.current) {
+        musicPlayerRef.current.seekTo(0).catch(() => {});
+        setCurrentTimeSec(0);
+        return;
+      }
+      const list = musicQueueRef.current.length > 0 ? musicQueueRef.current : CURATED_YT_MUSIC_FALLBACK;
+      const curIdx = list.findIndex((s) => s.id === currentMusicRef.current?.id);
+      const prevIdx = ((curIdx - 1) + list.length) % list.length;
+      playMusicTrackRef.current(list[prevIdx], list, false);
+      return;
     }
-  }, [durationSec]);
+    selectTrack(currentTrackIndex - 1, true);
+  }, [currentTimeSec, currentTrackIndex, selectTrack]);
+
+  const seekTo = useCallback(
+    (seconds: number) => {
+      const clamped = Math.max(0, Math.min(seconds, durationSec || 180));
+      setCurrentTimeSec(clamped);
+      if (modeRef.current === 'music' && musicPlayerRef.current) {
+        musicPlayerRef.current.seekTo(clamped).catch(() => {});
+        return;
+      }
+      for (const meta of STEMS_META) {
+        stemPlayersRef.current[meta.key]?.seekTo(clamped).catch(() => {});
+      }
+    },
+    [durationSec],
+  );
 
   const setPlaybackSpeed = useCallback(
     (nextRate: number) => {
       const clamped = [0.85, 1, 1.25, 1.5].includes(nextRate) ? nextRate : 1.0;
       setPlaybackRate(clamped);
+      if (musicPlayerRef.current) {
+        musicPlayerRef.current.playbackRate = clamped;
+      }
       for (const meta of STEMS_META) {
-        const p = playersRef.current[meta.key];
+        const p = stemPlayersRef.current[meta.key];
         if (p) p.playbackRate = clamped;
       }
       updatePreferences({ defaultPlaybackRate: clamped });
@@ -307,6 +557,25 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     const nextIdx = (speeds.indexOf(playbackRate) + 1) % speeds.length;
     setPlaybackSpeed(speeds[nextIdx]);
   }, [playbackRate, setPlaybackSpeed]);
+
+  const toggleShuffle = useCallback(() => {
+    setShuffleEnabled((s) => {
+      const next = !s;
+      showToast(next ? 'Shuffle on' : 'Shuffle off');
+      return next;
+    });
+  }, [showToast]);
+
+  const cycleRepeatMode = useCallback(() => {
+    setRepeatMode((prev) => {
+      const next: RepeatMode = prev === 'all' ? 'one' : prev === 'one' ? 'off' : 'all';
+      if (musicPlayerRef.current) {
+        musicPlayerRef.current.loop = next === 'one';
+      }
+      showToast(next === 'one' ? 'Repeat current song' : next === 'all' ? 'Repeat playlist' : 'Repeat off');
+      return next;
+    });
+  }, [showToast]);
 
   const setStemVolume = useCallback(
     (stem: StemName, value: number) => {
@@ -353,20 +622,28 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     mutedRef.current = DEFAULT_MUTED;
     soloRef.current = null;
     applyMixLevels();
-    showToast('Mix Lab channels reset');
+    showToast('Mixer levels reset');
   }, [applyMixLevels, showToast]);
 
   const dismissMiniPlayer = useCallback(() => {
-    pauseLoadedStems();
+    musicLoadSeqRef.current++;
+    disposeAllPlayers();
+    setIsPlaying(false);
+    setIsBuffering(false);
     setFullPlayerOpen(false);
     setHasStartedOnce(false);
-  }, [pauseLoadedStems]);
+  }, [disposeAllPlayers]);
 
   const value = useMemo<AudioContextValue>(
     () => ({
+      playerMode,
       tracks: RAOPRIME_TRACKS,
       currentTrack,
       currentTrackIndex,
+      currentMusicSong,
+      musicQueue,
+      shuffleEnabled,
+      repeatMode,
       hasStartedOnce,
       isPlaying,
       isBuffering,
@@ -378,6 +655,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       soloStem,
       isFullPlayerOpen,
       setFullPlayerOpen,
+      playMusicTrack,
       selectTrack,
       togglePlayPause,
       playNextTrack,
@@ -385,6 +663,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       seekTo,
       cycleSpeed,
       setPlaybackSpeed,
+      toggleShuffle,
+      cycleRepeatMode,
       setStemVolume,
       toggleStemMute,
       toggleStemSolo,
@@ -392,8 +672,13 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       dismissMiniPlayer,
     }),
     [
+      playerMode,
       currentTrack,
       currentTrackIndex,
+      currentMusicSong,
+      musicQueue,
+      shuffleEnabled,
+      repeatMode,
       hasStartedOnce,
       isPlaying,
       isBuffering,
@@ -404,6 +689,7 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       stemMuted,
       soloStem,
       isFullPlayerOpen,
+      playMusicTrack,
       selectTrack,
       togglePlayPause,
       playNextTrack,
@@ -411,6 +697,8 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       seekTo,
       cycleSpeed,
       setPlaybackSpeed,
+      toggleShuffle,
+      cycleRepeatMode,
       setStemVolume,
       toggleStemMute,
       toggleStemSolo,

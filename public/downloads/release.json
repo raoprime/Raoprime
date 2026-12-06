@@ -1,8 +1,8 @@
 {
   "appName": "Raoprime Studio",
-  "latestVersion": "5.0.0",
-  "latestVersionCode": 19,
+  "latestVersion": "5.1.0",
+  "latestVersionCode": 20,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v5.0.0: Redesigned Artist Profile & nested sub-pages, 1-screen Edit Profile, precision selective haptics, official @raoprime YouTube Music in the Music tab, and smoother website playback & Shorts stepping."
+  "releaseNotes": "Raoprime Studio v5.1.0: Dedicated Audio-Only YouTube Music player with background playback, YouTube-style Media-First You tab with History & Liked Music, persistent username login, swipe-down player & Shorts snap physics, and cleaner layout spacing."
 }

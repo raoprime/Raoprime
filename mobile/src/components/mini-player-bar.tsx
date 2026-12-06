@@ -1,5 +1,13 @@
-import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useRef } from 'react';
+import {
+  ActivityIndicator,
+  Animated,
+  PanResponder,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { BrandAssets, STEMS_META } from '../constants/catalog';
 import { useAudioStudio } from '../context/audio-context';
@@ -9,14 +17,18 @@ import { StudioImage } from './studio-image';
 import { AnimatedWaveform, TactilePressable } from './ui-primitives';
 
 /**
- * Flush matte studio MiniPlayer anchored seamlessly above BottomTabBar.
- * Top hairline progress indicator + clean bare transport glyphs (no floating card clutter).
+ * Flush Matte Studio MiniPlayer anchored seamlessly above BottomTabBar.
+ * Displays active Audio-Only Music track OR 4-Stem cut, supports swipe-down dismiss
+ * physics, live background audio indicators, and 1-tap full player expansion.
  */
 export function MiniPlayerBar() {
   const {
+    playerMode,
     hasStartedOnce,
     currentTrack,
+    currentMusicSong,
     isPlaying,
+    isBuffering,
     currentTimeSec,
     durationSec,
     soloStem,
@@ -26,40 +38,118 @@ export function MiniPlayerBar() {
     dismissMiniPlayer,
   } = useAudioStudio();
 
+  const swipeY = useRef(new Animated.Value(0)).current;
+  const dismissRef = useRef(dismissMiniPlayer);
+  dismissRef.current = dismissMiniPlayer;
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gs) =>
+          gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.4,
+        onPanResponderMove: (_, gs) => {
+          swipeY.setValue(Math.max(0, Math.min(84, gs.dy)));
+        },
+        onPanResponderRelease: (_, gs) => {
+          if (gs.dy > 42 || gs.vy > 0.65) {
+            Animated.timing(swipeY, {
+              toValue: 90,
+              duration: 140,
+              useNativeDriver: true,
+            }).start(() => {
+              swipeY.setValue(0);
+              dismissRef.current();
+            });
+          } else {
+            Animated.spring(swipeY, {
+              toValue: 0,
+              damping: 22,
+              stiffness: 280,
+              useNativeDriver: true,
+            }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(swipeY, {
+            toValue: 0,
+            damping: 22,
+            stiffness: 280,
+            useNativeDriver: true,
+          }).start();
+        },
+      }),
+    [swipeY],
+  );
+
   if (!hasStartedOnce) {
     return null;
   }
 
-  const coverSource = BrandAssets.covers[currentTrack.slug] || BrandAssets.logo;
-  const pct = durationSec > 0 ? Math.min(100, Math.max(0, (currentTimeSec / durationSec) * 100)) : 0;
-  const soloLabel = soloStem ? STEMS_META.find((s) => s.key === soloStem)?.label : null;
+  const isMusic = playerMode === 'music' && Boolean(currentMusicSong);
+  const titleText = isMusic ? currentMusicSong!.title : currentTrack.title;
+  const coverSource = isMusic
+    ? { uri: currentMusicSong!.thumbnail }
+    : BrandAssets.covers[currentTrack.slug] || BrandAssets.logo;
+  const soloLabel = !isMusic && soloStem ? STEMS_META.find((s) => s.key === soloStem)?.label : null;
+  const subText = isMusic
+    ? `${currentMusicSong!.artist} · Audio`
+    : soloLabel
+      ? `${soloLabel} · ${formatDurationSeconds(currentTimeSec)}`
+      : `${currentTrack.artist} · ${formatDurationSeconds(currentTimeSec)}`;
+
+  const pct =
+    durationSec > 0 ? Math.min(100, Math.max(0, (currentTimeSec / durationSec) * 100)) : 0;
 
   return (
-    <View style={styles.root}>
-      {/* Top 1.5px playback progress hairline */}
+    <Animated.View
+      {...panResponder.panHandlers}
+      style={[
+        styles.root,
+        {
+          transform: [{ translateY: swipeY }],
+          opacity: swipeY.interpolate({
+            inputRange: [0, 75],
+            outputRange: [1, 0.25],
+            extrapolate: 'clamp',
+          }),
+        },
+      ]}
+    >
       <View style={styles.progressTrack}>
-        <View style={[styles.progressFill, { width: `${pct}%` }]} />
+        <View
+          style={[
+            styles.progressFill,
+            isMusic && { backgroundColor: Colors.ytRed },
+            { width: `${pct}%` },
+          ]}
+        />
       </View>
 
       <Pressable
         onPress={() => setFullPlayerOpen(true)}
         style={styles.row}
         accessibilityRole="button"
-        accessibilityLabel={`Now playing ${currentTrack.title}. Expand soundstage player`}
+        accessibilityLabel={`Now playing ${titleText}. Open music player`}
       >
         <View style={styles.coverWrap}>
-          <StudioImage source={coverSource} style={styles.cover} />
+          <StudioImage source={coverSource} style={styles.cover} contentFit="cover" />
         </View>
 
         <View style={styles.meta}>
           <View style={styles.titleLine}>
             <Text style={styles.title} numberOfLines={1}>
-              {currentTrack.title}
+              {titleText}
             </Text>
-            {isPlaying ? <AnimatedWaveform playing color={Colors.accentBlue} maxHeight={10} /> : null}
+            {isPlaying ? (
+              <AnimatedWaveform
+                playing
+                color={isMusic ? Colors.ytRed : Colors.accentBlue}
+                maxHeight={10}
+              />
+            ) : null}
           </View>
           <Text style={styles.subtitle} numberOfLines={1}>
-            {soloLabel ? `${soloLabel} stem` : currentTrack.artist} · {formatDurationSeconds(currentTimeSec)}
+            {subText}
           </Text>
         </View>
 
@@ -74,11 +164,15 @@ export function MiniPlayerBar() {
             accessibilityRole="button"
             accessibilityLabel={isPlaying ? 'Pause playback' : 'Resume playback'}
           >
-            <Feather
-              name={isPlaying ? 'pause' : 'play'}
-              size={18}
-              color={Colors.accentWhite}
-            />
+            {isBuffering ? (
+              <ActivityIndicator size="small" color={Colors.accentWhite} />
+            ) : (
+              <Feather
+                name={isPlaying ? 'pause' : 'play'}
+                size={18}
+                color={Colors.accentWhite}
+              />
+            )}
           </TactilePressable>
 
           <TactilePressable
@@ -89,7 +183,7 @@ export function MiniPlayerBar() {
             style={styles.ctrlBtn}
             hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel="Next release"
+            accessibilityLabel="Next track"
           >
             <Feather name="skip-forward" size={17} color={Colors.textPrimary} />
           </TactilePressable>
@@ -102,13 +196,13 @@ export function MiniPlayerBar() {
             style={styles.ctrlBtn}
             hitSlop={6}
             accessibilityRole="button"
-            accessibilityLabel="Dismiss player"
+            accessibilityLabel="Close player"
           >
             <Feather name="x" size={16} color={Colors.textMuted} />
           </TactilePressable>
         </View>
       </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -119,7 +213,7 @@ const styles = StyleSheet.create({
     borderTopColor: Colors.hairline,
   },
   progressTrack: {
-    height: 1.5,
+    height: 2,
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   progressFill: {
@@ -130,19 +224,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 8,
+    paddingVertical: 9,
     gap: 11,
   },
   coverWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: 6,
+    width: 40,
+    height: 40,
+    borderRadius: 7,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
   },
   cover: {
-    width: 38,
-    height: 38,
+    width: 40,
+    height: 40,
   },
   meta: {
     flex: 1,
@@ -169,7 +263,7 @@ const styles = StyleSheet.create({
   controls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 2,
   },
   ctrlBtn: {
     width: 36,

@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
+  Animated,
   FlatList,
   Modal,
+  PanResponder,
   Pressable,
   StyleSheet,
   Text,
@@ -40,6 +42,47 @@ export function ShortsViewerModal() {
   const [measuredHeight, setMeasuredHeight] = useState(0);
   const [muted, setMuted] = useState(false);
 
+  const dismissY = useRef(new Animated.Value(0)).current;
+  const closeShortsRef = useRef(() => setActiveShortIndex(null));
+  closeShortsRef.current = () => setActiveShortIndex(null);
+
+  const headerSwipeResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gs) =>
+          gs.dy > 8 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.4,
+        onPanResponderMove: (_, gs) => dismissY.setValue(Math.max(0, gs.dy)),
+        onPanResponderRelease: (_, gs) => {
+          if (gs.dy > 80 || gs.vy > 0.6) {
+            Animated.timing(dismissY, {
+              toValue: 440,
+              duration: 150,
+              useNativeDriver: true,
+            }).start(() => {
+              dismissY.setValue(0);
+              closeShortsRef.current();
+            });
+          } else {
+            Animated.spring(dismissY, {
+              toValue: 0,
+              damping: 22,
+              stiffness: 280,
+              useNativeDriver: true,
+            }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(dismissY, {
+            toValue: 0,
+            damping: 22,
+            stiffness: 280,
+            useNativeDriver: true,
+          }).start();
+        },
+      }),
+    [dismissY],
+  );
+
   const shorts = useMemo(() => {
     const split = splitYoutubeFeed(youtubeFeed);
     return split.shorts.length > 0 ? split.shorts : CURATED_SHORTS_FALLBACK;
@@ -62,8 +105,21 @@ export function ShortsViewerModal() {
       onRequestClose={() => setActiveShortIndex(null)}
     >
       <ModalSafeContainer style={styles.root}>
-        {/* Clean Unobstructed Header Above Video */}
-        <View style={styles.headerBar}>
+        <Animated.View
+          style={[
+            { flex: 1 },
+            {
+              transform: [{ translateY: dismissY }],
+              opacity: dismissY.interpolate({
+                inputRange: [0, 300],
+                outputRange: [1, 0.35],
+                extrapolate: 'clamp',
+              }),
+            },
+          ]}
+        >
+        {/* Clean Swipe-to-Dismiss Header Above Video */}
+        <View {...headerSwipeResponder.panHandlers} style={styles.headerBar}>
           <Text style={styles.clipsLabel}>Clips</Text>
           <Text style={styles.indexCount}>
             {currentIdx + 1} / {shorts.length}
@@ -101,6 +157,9 @@ export function ShortsViewerModal() {
               index,
             })}
             pagingEnabled
+            snapToInterval={slideHeight}
+            snapToAlignment="start"
+            disableIntervalMomentum
             showsVerticalScrollIndicator={false}
             decelerationRate="fast"
             onMomentumScrollEnd={(e) => {
@@ -210,6 +269,7 @@ export function ShortsViewerModal() {
             }}
           />
         </View>
+        </Animated.View>
       </ModalSafeContainer>
     </Modal>
   );

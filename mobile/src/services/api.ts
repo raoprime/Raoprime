@@ -523,6 +523,10 @@ export interface AuthSessionResponse {
     role?: string | null;
     bio?: string | null;
     photoUrl?: string | null;
+    email?: string | null;
+    phoneNumber?: string | null;
+    verified?: boolean;
+    status?: string;
   };
   error?: string;
 }

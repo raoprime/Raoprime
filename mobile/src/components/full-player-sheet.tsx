@@ -1,5 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
+  Animated,
   Modal,
   PanResponder,
   Pressable,
@@ -9,16 +11,16 @@ import {
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
 import { BrandAssets, STEMS_META } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
-import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
-import { formatDurationSeconds } from '../utils/message-helpers';
+import { formatDurationSeconds, formatHighlightedPlays } from '../utils/message-helpers';
 import { StudioImage } from './studio-image';
-import { ThemedText } from './themed-text';
 import {
   AnimatedWaveform,
   HairlineDivider,
@@ -26,15 +28,27 @@ import {
   TactilePressable,
 } from './ui-primitives';
 
+const CLEAR_STEM_LABELS: Record<string, string> = {
+  melody: 'Vocals & Lead',
+  chords: 'Chords & Keys',
+  bass: 'Drums & Bass',
+  foley: 'Studio Ambience',
+};
+
 /**
- * Soundstage Player & Precision 4-Stem Mix Lab:
- * Hairline faders, 1:1 draggable timeline scrubber, bare Feather controls,
- * and safe Android modal bounds.
+ * Full-Screen Dedicated Audio Player (`v5.1.0`):
+ * Pure Music-Only mode for `@raoprime` YouTube Music (with background OS play,
+ * Shuffle, Repeat, Queue & Save) + YouTube-grade swipe-down minimize physics.
  */
 export function FullPlayerSheet() {
   const { chatId, showToast } = useApp();
   const {
+    playerMode,
     currentTrack,
+    currentMusicSong,
+    musicQueue,
+    shuffleEnabled,
+    repeatMode,
     isPlaying,
     isBuffering,
     currentTimeSec,
@@ -45,18 +59,23 @@ export function FullPlayerSheet() {
     soloStem,
     isFullPlayerOpen,
     setFullPlayerOpen,
+    playMusicTrack,
     togglePlayPause,
     playNextTrack,
     playPrevTrack,
     seekTo,
     cycleSpeed,
+    toggleShuffle,
+    cycleRepeatMode,
     setStemVolume,
     toggleStemMute,
     toggleStemSolo,
     resetMixer,
   } = useAudioStudio();
 
-  const { savedTrackIds, toggleSavedTrack } = useArtistLibrary(chatId);
+  const { savedTrackIds, likedSongs, toggleSavedTrack, toggleLikedSong } =
+    useArtistLibrary(chatId);
+
   const [scrubberWidth, setScrubberWidth] = useState(1);
   const [stemTrackWidth, setStemTrackWidth] = useState(1);
   const [dragPct, setDragPct] = useState<number | null>(null);
@@ -68,7 +87,50 @@ export function FullPlayerSheet() {
   const seekRef = useRef(seekTo);
   seekRef.current = seekTo;
 
-  const panResponder = useMemo(
+  const dragDismissY = useRef(new Animated.Value(0)).current;
+  const closeRef = useRef(() => setFullPlayerOpen(false));
+  closeRef.current = () => setFullPlayerOpen(false);
+
+  const dismissPanResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gs) =>
+          gs.dy > 10 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.4,
+        onPanResponderMove: (_, gs) => {
+          dragDismissY.setValue(Math.max(0, gs.dy));
+        },
+        onPanResponderRelease: (_, gs) => {
+          if (gs.dy > 110 || gs.vy > 0.7) {
+            Animated.timing(dragDismissY, {
+              toValue: 480,
+              duration: 180,
+              useNativeDriver: true,
+            }).start(() => {
+              dragDismissY.setValue(0);
+              closeRef.current();
+            });
+          } else {
+            Animated.spring(dragDismissY, {
+              toValue: 0,
+              damping: 22,
+              stiffness: 260,
+              useNativeDriver: true,
+            }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(dragDismissY, {
+            toValue: 0,
+            damping: 22,
+            stiffness: 260,
+            useNativeDriver: true,
+          }).start();
+        },
+      }),
+    [dragDismissY],
+  );
+
+  const scrubPanResponder = useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
@@ -93,11 +155,32 @@ export function FullPlayerSheet() {
     [],
   );
 
-  const isSaved = savedTrackIds.includes(currentTrack.slug);
-  const coverSource = BrandAssets.covers[currentTrack.slug] || BrandAssets.logo;
-  const livePct = durationSec > 0 ? Math.min(100, Math.max(0, (currentTimeSec / durationSec) * 100)) : 0;
+  const isMusic = playerMode === 'music' && Boolean(currentMusicSong);
+  const titleText = isMusic ? currentMusicSong!.title : currentTrack.title;
+  const artistText = isMusic ? currentMusicSong!.artist : currentTrack.artist;
+  const isSaved = isMusic
+    ? likedSongs.some((s) => s.id === currentMusicSong!.id)
+    : savedTrackIds.includes(currentTrack.slug);
+  const coverSource = isMusic
+    ? { uri: currentMusicSong!.thumbnail }
+    : BrandAssets.covers[currentTrack.slug] || BrandAssets.logo;
+
+  const livePct =
+    durationSec > 0 ? Math.min(100, Math.max(0, (currentTimeSec / durationSec) * 100)) : 0;
   const pct = dragPct !== null ? dragPct : livePct;
-  const displaySec = dragPct !== null ? (dragPct / 100) * (durationSec || 20) : currentTimeSec;
+  const displaySec = dragPct !== null ? (dragPct / 100) * (durationSec || 180) : currentTimeSec;
+
+  const handleToggleHeart = async () => {
+    if (isMusic && currentMusicSong) {
+      const nowLiked = await toggleLikedSong(currentMusicSong);
+      showToast(nowLiked ? `Saved ${currentMusicSong.title}` : `Removed ${currentMusicSong.title}`);
+      return;
+    }
+    const nowSaved = await toggleSavedTrack(currentTrack.slug);
+    showToast(nowSaved ? `Saved ${currentTrack.title}` : `Removed ${currentTrack.title}`);
+  };
+
+  const ambientTop = isMusic ? '#221418' : currentTrack.ambientHex || '#1C1B22';
 
   return (
     <Modal
@@ -109,306 +192,458 @@ export function FullPlayerSheet() {
       onRequestClose={() => setFullPlayerOpen(false)}
     >
       <ModalSafeContainer style={styles.modalRoot}>
-        <View style={styles.sheetHeader}>
-          <Pressable
-            onPress={() => setFullPlayerOpen(false)}
-            style={styles.headerBtn}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Minimize player"
-          >
-            <Feather name="chevron-down" size={22} color={Colors.textPrimary} />
-          </Pressable>
-
-          <Text style={styles.eyebrow}>Soundstage</Text>
-
-          <View style={styles.headerRightGroup}>
-            <Pressable
-              onPress={async () => {
-                const nowSaved = await toggleSavedTrack(currentTrack.slug);
-                showToast(
-                  nowSaved ? `Saved ${currentTrack.title}` : `Removed ${currentTrack.title}`,
-                );
-              }}
-              style={styles.headerBtn}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={isSaved ? 'Remove track from saved' : 'Save track to library'}
-            >
-              <Feather
-                name="heart"
-                size={18}
-                color={isSaved ? Colors.ytRed : Colors.textSecondary}
-              />
-            </Pressable>
-
-            <Pressable
-              onPress={() => cycleSpeed()}
-              style={styles.speedBtn}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel={`Playback speed ${playbackRate}x`}
-            >
-              <Text style={styles.speedText}>{playbackRate}x</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        <ScrollView
-          contentContainerStyle={styles.scrollBody}
-          showsVerticalScrollIndicator={false}
-          bounces={false}
+        <Animated.View
+          style={[
+            styles.flex,
+            {
+              transform: [{ translateY: dragDismissY }],
+              opacity: dragDismissY.interpolate({
+                inputRange: [0, 320],
+                outputRange: [1, 0.35],
+                extrapolate: 'clamp',
+              }),
+            },
+          ]}
         >
-          <View style={styles.artworkStage}>
-            <View style={styles.artworkFrame}>
-              <StudioImage source={coverSource} style={styles.artwork} contentFit="cover" />
-            </View>
-          </View>
+          <LinearGradient colors={[ambientTop, '#0B0B0E', Colors.background]} style={styles.flex}>
+            {/* Swipe-Down Minimize Handle Header */}
+            <View {...dismissPanResponder.panHandlers} style={styles.headerZone}>
+              <View style={styles.grabber} />
+              <View style={styles.sheetHeader}>
+                <Pressable
+                  onPress={() => setFullPlayerOpen(false)}
+                  style={styles.headerBtn}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Minimize player"
+                >
+                  <Feather name="chevron-down" size={22} color={Colors.textPrimary} />
+                </Pressable>
 
-          <View style={styles.trackMetaRow}>
-            <View style={{ flex: 1 }}>
-              <ThemedText variant="heroTitle" style={styles.trackTitle} numberOfLines={1}>
-                {currentTrack.title}
-              </ThemedText>
-              <Text style={styles.artistText} numberOfLines={1}>
-                {currentTrack.artist}
-              </Text>
-            </View>
-            <AnimatedWaveform
-              playing={isPlaying}
-              color={isPlaying ? Colors.accentBlue : Colors.textMuted}
-              maxHeight={18}
-            />
-          </View>
+                <View style={styles.modeChip}>
+                  <View style={[styles.modeDot, isMusic && { backgroundColor: Colors.accentGreen }]} />
+                  <Text style={styles.eyebrow}>
+                    {isMusic ? 'AUDIO ONLY · BACKGROUND' : 'STUDIO MIXER'}
+                  </Text>
+                </View>
 
-          <View style={styles.scrubberBlock}>
-            <View
-              accessibilityRole="adjustable"
-              accessibilityLabel="Audio timeline scrubber"
-              onLayout={(e) => setScrubberWidth(e.nativeEvent.layout.width)}
-              style={styles.scrubberHitbox}
-              {...panResponder.panHandlers}
-            >
-              <View style={styles.scrubberTrack}>
-                <View style={[styles.scrubberFill, { width: `${pct}%` }]} />
-                <View style={[styles.scrubberThumb, { left: `${pct}%` }]} />
-              </View>
-            </View>
-            <View style={styles.timeRow}>
-              <Text style={styles.timeLabel}>{formatDurationSeconds(displaySec)}</Text>
-              <Text style={styles.timeLabel}>{formatDurationSeconds(durationSec)}</Text>
-            </View>
-          </View>
-
-          <View style={styles.transportRow}>
-            <TactilePressable
-              onPress={playPrevTrack}
-              style={styles.secTransport}
-              accessibilityRole="button"
-              accessibilityLabel="Previous track"
-            >
-              <Feather name="skip-back" size={22} color={Colors.textPrimary} />
-            </TactilePressable>
-
-            <TactilePressable
-              scaleTo={0.93}
-              onPress={togglePlayPause}
-              style={styles.primaryPlay}
-              accessibilityRole="button"
-              accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
-            >
-              <Feather
-                name={isBuffering ? 'loader' : isPlaying ? 'pause' : 'play'}
-                size={24}
-                color={Colors.textInverse}
-                style={!isPlaying && !isBuffering ? { marginLeft: 2.5 } : undefined}
-              />
-            </TactilePressable>
-
-            <TactilePressable
-              onPress={playNextTrack}
-              style={styles.secTransport}
-              accessibilityRole="button"
-              accessibilityLabel="Next track"
-            >
-              <Feather name="skip-forward" size={22} color={Colors.textPrimary} />
-            </TactilePressable>
-          </View>
-
-          <HairlineDivider />
-
-          {/* Clean Hairline 4-Stem Console */}
-          <View style={styles.mixerSection}>
-            <View style={styles.mixerHeader}>
-              <Text style={styles.mixerTitle}>4-Stem Console</Text>
-              <Pressable
-                onPress={() => resetMixer()}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Reset mix channels"
-              >
-                <Text style={styles.resetText}>Reset mix</Text>
-              </Pressable>
-            </View>
-
-            {STEMS_META.map((stem) => {
-              const vol = stemVolumes[stem.key] ?? stem.defaultVolume;
-              const isMuted = Boolean(stemMuted[stem.key]);
-              const isSolo = soloStem === stem.key;
-              const isAudible = soloStem ? isSolo : !isMuted;
-              const effectivePct = isMuted ? 0 : Math.round(vol * 100);
-
-              return (
-                <View key={stem.key} style={styles.stemRow}>
-                  <View style={styles.stemLabelCol}>
-                    <Text
-                      style={[styles.stemName, !isAudible && styles.stemDimmed]}
-                      numberOfLines={1}
-                    >
-                      {stem.label}
-                    </Text>
-                    <Text style={styles.stemVolNum}>
-                      {isMuted ? 'Muted' : `${effectivePct}%`}
-                    </Text>
-                  </View>
-
+                <View style={styles.headerRightGroup}>
                   <Pressable
-                    accessibilityRole="adjustable"
-                    accessibilityLabel={`${stem.label} channel level`}
-                    onLayout={(e) => setStemTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
-                    onPress={(e) => {
-                      const ratio = Math.min(1, Math.max(0, e.nativeEvent.locationX / stemTrackWidth));
-                      setStemVolume(stem.key, ratio);
-                    }}
-                    style={styles.stemSliderTouch}
+                    onPress={handleToggleHeart}
+                    style={styles.headerBtn}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={isSaved ? 'Remove from Liked' : 'Save to Liked'}
                   >
-                    <View style={styles.stemTrack}>
-                      <View
-                        style={[
-                          styles.stemFill,
-                          {
-                            width: `${effectivePct}%`,
-                            backgroundColor: isSolo
-                              ? Colors.accentBlue
-                              : isAudible
-                                ? Colors.accentWhite
-                                : Colors.textMuted,
-                          },
-                        ]}
-                      />
-                    </View>
+                    <Feather
+                      name="heart"
+                      size={18}
+                      color={isSaved ? Colors.ytRed : Colors.textSecondary}
+                    />
                   </Pressable>
 
-                  <View style={styles.stemActions}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Mute ${stem.label}`}
-                      accessibilityState={{ selected: isMuted }}
-                      onPress={() => toggleStemMute(stem.key)}
-                      style={[
-                        styles.stemBadgeBtn,
-                        isMuted && { borderColor: Colors.accentRed, backgroundColor: Colors.accentRedSoft },
-                      ]}
-                    >
-                      <Text style={[styles.stemBadgeText, isMuted && { color: Colors.accentRed }]}>
-                        M
-                      </Text>
-                    </Pressable>
+                  <Pressable
+                    onPress={() => cycleSpeed()}
+                    style={styles.speedBtn}
+                    hitSlop={6}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Playback speed ${playbackRate}x`}
+                  >
+                    <Text style={styles.speedText}>{playbackRate}x</Text>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
 
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Solo ${stem.label}`}
-                      accessibilityState={{ selected: isSolo }}
-                      onPress={() => toggleStemSolo(stem.key)}
+            <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+              {/* Artwork Stage (Swipe down on artwork to minimize too!) */}
+              <View {...dismissPanResponder.panHandlers} style={styles.artStage}>
+                <View style={styles.artWrap}>
+                  <StudioImage source={coverSource} style={styles.artImg} contentFit="cover" />
+                </View>
+              </View>
+
+              {/* Title + Artist */}
+              <View style={styles.trackMetaRow}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={styles.trackTitle} numberOfLines={2}>
+                    {titleText}
+                  </Text>
+                  <Text style={styles.artistText} numberOfLines={1}>
+                    {artistText}
+                  </Text>
+                </View>
+                <AnimatedWaveform
+                  playing={isPlaying}
+                  color={isPlaying ? (isMusic ? Colors.ytRed : Colors.accentBlue) : Colors.textMuted}
+                  maxHeight={18}
+                />
+              </View>
+
+              {/* Draggable Scrubber */}
+              <View style={styles.scrubberBlock}>
+                <View
+                  accessibilityRole="adjustable"
+                  accessibilityLabel="Audio timeline scrubber"
+                  onLayout={(e) => setScrubberWidth(Math.max(1, e.nativeEvent.layout.width))}
+                  style={styles.scrubberHitbox}
+                  {...scrubPanResponder.panHandlers}
+                >
+                  <View style={styles.scrubberTrack}>
+                    <View
                       style={[
-                        styles.stemBadgeBtn,
-                        isSolo && { borderColor: Colors.accentBlue, backgroundColor: Colors.accentBlueMuted },
+                        styles.scrubberFill,
+                        isMusic && { backgroundColor: Colors.accentWhite },
+                        { width: `${pct}%` },
                       ]}
-                    >
-                      <Text style={[styles.stemBadgeText, isSolo && { color: Colors.accentBlue }]}>
-                        S
-                      </Text>
-                    </Pressable>
+                    />
+                    <View style={[styles.scrubberThumb, { left: `${pct}%` }]} />
                   </View>
                 </View>
-              );
-            })}
-          </View>
+                <View style={styles.timeRow}>
+                  <Text style={styles.timeLabel}>{formatDurationSeconds(displaySec)}</Text>
+                  <Text style={styles.timeLabel}>{formatDurationSeconds(durationSec)}</Text>
+                </View>
+              </View>
 
-          <HairlineDivider />
+              {/* Full Music Transport Row */}
+              <View style={styles.transportRow}>
+                {isMusic ? (
+                  <Pressable onPress={toggleShuffle} style={styles.auxTransport} hitSlop={8}>
+                    <Feather
+                      name="shuffle"
+                      size={18}
+                      color={shuffleEnabled ? Colors.accentGreen : Colors.textMuted}
+                    />
+                  </Pressable>
+                ) : (
+                  <View style={styles.auxTransport} />
+                )}
 
-          <Pressable
-            onPress={() => WebBrowser.openBrowserAsync(currentTrack.ytUrl).catch(() => {})}
-            style={styles.ytRowLink}
-            accessibilityRole="link"
-            accessibilityLabel="Watch session on YouTube"
-          >
-            <Feather name="external-link" size={16} color={Colors.textSecondary} />
-            <Text style={styles.ytBtnText}>Watch studio session on YouTube</Text>
-          </Pressable>
-        </ScrollView>
+                <TactilePressable
+                  onPress={playPrevTrack}
+                  style={styles.secTransport}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous track"
+                >
+                  <Feather name="skip-back" size={24} color={Colors.textPrimary} />
+                </TactilePressable>
+
+                <TactilePressable
+                  scaleTo={0.93}
+                  onPress={togglePlayPause}
+                  style={styles.primaryPlay}
+                  accessibilityRole="button"
+                  accessibilityLabel={isPlaying ? 'Pause' : 'Play'}
+                >
+                  {isBuffering ? (
+                    <ActivityIndicator size="small" color={Colors.textInverse} />
+                  ) : (
+                    <Feather
+                      name={isPlaying ? 'pause' : 'play'}
+                      size={26}
+                      color={Colors.textInverse}
+                      style={!isPlaying ? { marginLeft: 3 } : undefined}
+                    />
+                  )}
+                </TactilePressable>
+
+                <TactilePressable
+                  onPress={playNextTrack}
+                  style={styles.secTransport}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next track"
+                >
+                  <Feather name="skip-forward" size={24} color={Colors.textPrimary} />
+                </TactilePressable>
+
+                {isMusic ? (
+                  <Pressable onPress={cycleRepeatMode} style={styles.auxTransport} hitSlop={8}>
+                    <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+                      <Feather
+                        name="repeat"
+                        size={18}
+                        color={repeatMode !== 'off' ? Colors.accentGreen : Colors.textMuted}
+                      />
+                      {repeatMode === 'one' ? <Text style={styles.repeatOneNum}>1</Text> : null}
+                    </View>
+                  </Pressable>
+                ) : (
+                  <View style={styles.auxTransport} />
+                )}
+              </View>
+
+              <HairlineDivider />
+
+              {/* Music Up Next Queue vs Studio 4-Stem Console */}
+              {isMusic ? (
+                <View style={styles.queueBlock}>
+                  <View style={styles.queueHeadRow}>
+                    <Text style={styles.queueTitle}>Up Next</Text>
+                    {currentMusicSong?.ytMusicUrl ? (
+                      <Pressable
+                        onPress={() =>
+                          WebBrowser.openBrowserAsync(currentMusicSong.ytMusicUrl).catch(() => {})
+                        }
+                        hitSlop={8}
+                        style={styles.ytmExternalBtn}
+                      >
+                        <Text style={styles.ytmExternalText}>Open in YouTube Music</Text>
+                        <Feather name="external-link" size={12} color={Colors.textSecondary} />
+                      </Pressable>
+                    ) : null}
+                  </View>
+
+                  {musicQueue.slice(0, 12).map((song) => {
+                    const active = song.id === currentMusicSong?.id;
+                    const playsLabel = formatHighlightedPlays(song.plays, song.showPlays);
+                    return (
+                      <Pressable
+                        key={song.id}
+                        onPress={() => playMusicTrack(song, musicQueue, false)}
+                        style={({ pressed }) => [
+                          styles.queueItemRow,
+                          active && styles.queueItemActive,
+                          pressed && { opacity: 0.78 },
+                        ]}
+                      >
+                        <StudioImage source={{ uri: song.thumbnail }} style={styles.queueThumb} />
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text
+                            style={[styles.queueItemTitle, active && { color: Colors.accentGreen }]}
+                            numberOfLines={1}
+                          >
+                            {song.title}
+                          </Text>
+                          <Text style={styles.queueItemSub} numberOfLines={1}>
+                            {song.artist}
+                            {playsLabel ? ` · ${playsLabel}` : song.duration ? ` · ${song.duration}` : ''}
+                          </Text>
+                        </View>
+                        {active ? (
+                          <AnimatedWaveform playing={isPlaying} color={Colors.accentGreen} maxHeight={11} />
+                        ) : (
+                          <Feather name="play" size={14} color={Colors.textMuted} />
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : (
+                <>
+                  <View style={styles.mixerSection}>
+                    <View style={styles.mixerHeader}>
+                      <Text style={styles.mixerTitle}>4-Channel Studio Mixer</Text>
+                      <Pressable
+                        onPress={() => resetMixer()}
+                        hitSlop={8}
+                        accessibilityRole="button"
+                        accessibilityLabel="Reset mix channels"
+                      >
+                        <Text style={styles.resetText}>Reset levels</Text>
+                      </Pressable>
+                    </View>
+
+                    {STEMS_META.map((stem) => {
+                      const vol = stemVolumes[stem.key] ?? stem.defaultVolume;
+                      const isMuted = Boolean(stemMuted[stem.key]);
+                      const isSolo = soloStem === stem.key;
+                      const isAudible = soloStem ? isSolo : !isMuted;
+                      const effectivePct = isMuted ? 0 : Math.round(vol * 100);
+
+                      return (
+                        <View key={stem.key} style={styles.stemRow}>
+                          <View style={styles.stemLabelCol}>
+                            <Text
+                              style={[styles.stemName, !isAudible && styles.stemDimmed]}
+                              numberOfLines={1}
+                            >
+                              {CLEAR_STEM_LABELS[stem.key] || stem.label}
+                            </Text>
+                            <Text style={styles.stemVolNum}>
+                              {isMuted ? 'Muted' : `${effectivePct}%`}
+                            </Text>
+                          </View>
+
+                          <Pressable
+                            accessibilityRole="adjustable"
+                            accessibilityLabel={`${stem.label} channel level`}
+                            onLayout={(e) => setStemTrackWidth(Math.max(1, e.nativeEvent.layout.width))}
+                            onPress={(e) => {
+                              const ratio = Math.min(
+                                1,
+                                Math.max(0, e.nativeEvent.locationX / stemTrackWidth),
+                              );
+                              setStemVolume(stem.key, ratio);
+                            }}
+                            style={styles.stemSliderTouch}
+                          >
+                            <View style={styles.stemTrack}>
+                              <View
+                                style={[
+                                  styles.stemFill,
+                                  {
+                                    width: `${effectivePct}%`,
+                                    backgroundColor: isSolo
+                                      ? Colors.accentBlue
+                                      : isAudible
+                                        ? Colors.accentWhite
+                                        : Colors.textMuted,
+                                  },
+                                ]}
+                              />
+                            </View>
+                          </Pressable>
+
+                          <View style={styles.stemActions}>
+                            <Pressable
+                              onPress={() => toggleStemMute(stem.key)}
+                              style={[
+                                styles.stemBadgeBtn,
+                                isMuted && {
+                                  borderColor: Colors.accentRed,
+                                  backgroundColor: Colors.accentRedSoft,
+                                },
+                              ]}
+                            >
+                              <Text style={[styles.stemBadgeText, isMuted && { color: Colors.accentRed }]}>
+                                M
+                              </Text>
+                            </Pressable>
+
+                            <Pressable
+                              onPress={() => toggleStemSolo(stem.key)}
+                              style={[
+                                styles.stemBadgeBtn,
+                                isSolo && {
+                                  borderColor: Colors.accentBlue,
+                                  backgroundColor: Colors.accentBlueMuted,
+                                },
+                              ]}
+                            >
+                              <Text style={[styles.stemBadgeText, isSolo && { color: Colors.accentBlue }]}>
+                                S
+                              </Text>
+                            </Pressable>
+                          </View>
+                        </View>
+                      );
+                    })}
+                  </View>
+
+                  <HairlineDivider />
+
+                  <Pressable
+                    onPress={() => WebBrowser.openBrowserAsync(currentTrack.ytUrl).catch(() => {})}
+                    style={styles.ytRowLink}
+                  >
+                    <Feather name="external-link" size={16} color={Colors.textSecondary} />
+                    <Text style={styles.ytBtnText}>Open @raoprime channel</Text>
+                  </Pressable>
+                </>
+              )}
+            </ScrollView>
+          </LinearGradient>
+        </Animated.View>
       </ModalSafeContainer>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  flex: {
+    flex: 1,
+  },
   modalRoot: {
+    flex: 1,
     backgroundColor: Colors.background,
   },
+  headerZone: {
+    paddingTop: 6,
+  },
+  grabber: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    marginBottom: 4,
+  },
   sheetHeader: {
-    height: 50,
+    height: 48,
+    paddingHorizontal: Spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
   },
   headerBtn: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
-    ...WebInputReset,
+  },
+  modeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: Radii.pill,
+  },
+  modeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.accentBlue,
   },
   eyebrow: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 13,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 10,
+    letterSpacing: 0.7,
     color: Colors.textSecondary,
   },
   headerRightGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
   },
   speedBtn: {
-    paddingHorizontal: 6,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: Radii.pill,
+    paddingHorizontal: 9,
     paddingVertical: 4,
   },
   speedText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 12.5,
-    color: Colors.textSecondary,
+    fontSize: 12,
+    color: Colors.textPrimary,
     fontVariant: ['tabular-nums'],
   },
   scrollBody: {
-    paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.sm,
-    paddingBottom: Spacing.xxxl,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: 60,
     gap: Spacing.lg,
   },
-  artworkStage: {
+  artStage: {
     alignItems: 'center',
+    paddingTop: Spacing.sm,
   },
-  artworkFrame: {
-    width: '100%',
-    maxWidth: 268,
-    aspectRatio: 1,
-    borderRadius: Radii.lg,
+  artWrap: {
+    width: 248,
+    height: 248,
+    borderRadius: Radii.xl,
     overflow: 'hidden',
+    backgroundColor: Colors.surfaceElevated,
     borderWidth: HairlineWidth,
     borderColor: Colors.hairlineStrong,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 18 },
+    shadowOpacity: 0.55,
+    shadowRadius: 24,
+    elevation: 14,
   },
-  artwork: {
+  artImg: {
     width: '100%',
     height: '100%',
   },
@@ -416,17 +651,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: Spacing.md,
+    gap: 12,
   },
   trackTitle: {
-    fontSize: 21,
-    lineHeight: 26,
+    fontFamily: Fonts.displayBold,
+    fontSize: 22,
+    lineHeight: 27,
+    letterSpacing: -0.35,
+    color: Colors.textPrimary,
   },
   artistText: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 13,
+    fontSize: 14,
     color: Colors.textSecondary,
-    marginTop: 2,
   },
   scrubberBlock: {
     gap: 4,
@@ -435,23 +672,23 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   scrubberTrack: {
-    height: 3,
-    borderRadius: 1.5,
+    height: 3.5,
+    borderRadius: 2,
     backgroundColor: 'rgba(255,255,255,0.16)',
-    position: 'relative',
     justifyContent: 'center',
+    position: 'relative',
   },
   scrubberFill: {
     height: '100%',
-    borderRadius: 1.5,
+    borderRadius: 2,
     backgroundColor: Colors.accentWhite,
   },
   scrubberThumb: {
     position: 'absolute',
-    width: 11,
-    height: 11,
-    borderRadius: 5.5,
-    marginLeft: -5.5,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginLeft: -6,
     backgroundColor: Colors.accentWhite,
   },
   timeRow: {
@@ -460,55 +697,118 @@ const styles = StyleSheet.create({
   },
   timeLabel: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
+    fontSize: 11.5,
     color: Colors.textMuted,
     fontVariant: ['tabular-nums'],
   },
   transportRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.sm,
+  },
+  auxTransport: {
+    width: 40,
+    height: 40,
+    alignItems: 'center',
     justifyContent: 'center',
-    gap: 32,
+  },
+  repeatOneNum: {
+    position: 'absolute',
+    fontSize: 8.5,
+    fontFamily: Fonts.displayBold,
+    color: Colors.accentGreen,
   },
   secTransport: {
-    width: 44,
-    height: 44,
+    width: 46,
+    height: 46,
     alignItems: 'center',
     justifyContent: 'center',
   },
   primaryPlay: {
-    width: 58,
-    height: 58,
-    borderRadius: 29,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  queueBlock: {
+    gap: 6,
+  },
+  queueHeadRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  queueTitle: {
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 16,
+    color: Colors.textPrimary,
+  },
+  ytmExternalBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  ytmExternalText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  queueItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: Radii.md,
+  },
+  queueItemActive: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  queueThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+  },
+  queueItemTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  queueItemSub: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
   mixerSection: {
-    gap: Spacing.md,
+    gap: 14,
   },
   mixerHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    justifyContent: 'space-between',
   },
   mixerTitle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 15,
+    fontSize: 16,
     color: Colors.textPrimary,
   },
   resetText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 12.5,
     color: Colors.accentBlue,
   },
   stemRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.sm,
+    gap: 12,
   },
   stemLabelCol: {
-    width: 84,
+    width: 96,
+    gap: 2,
   },
   stemName: {
     fontFamily: Fonts.bodyMedium,
@@ -520,8 +820,8 @@ const styles = StyleSheet.create({
   },
   stemVolNum: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 10.5,
-    color: Colors.textMuted,
+    fontSize: 11,
+    color: Colors.textSecondary,
     fontVariant: ['tabular-nums'],
   },
   stemSliderTouch: {
@@ -531,7 +831,7 @@ const styles = StyleSheet.create({
   stemTrack: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: Colors.surfaceHighest,
+    backgroundColor: 'rgba(255,255,255,0.12)',
     overflow: 'hidden',
   },
   stemFill: {
@@ -545,8 +845,7 @@ const styles = StyleSheet.create({
   stemBadgeBtn: {
     width: 28,
     height: 28,
-    borderRadius: 6,
-    backgroundColor: Colors.surface,
+    borderRadius: 7,
     borderWidth: HairlineWidth,
     borderColor: Colors.hairlineStrong,
     alignItems: 'center',
@@ -562,11 +861,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    paddingVertical: 8,
+    paddingVertical: 10,
   },
   ytBtnText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 13,
+    fontSize: 13.5,
     color: Colors.textSecondary,
   },
 });

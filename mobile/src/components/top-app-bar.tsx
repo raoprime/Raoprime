@@ -24,6 +24,7 @@ export function TopAppBar() {
     setSearchOpen,
     setNotificationsOpen,
     setActiveStoryIndex,
+    setWebSyncOpen,
     openSupportCenter,
   } = useApp();
   const { submittedDemos } = useArtistLibrary(chatId);
@@ -79,18 +80,30 @@ export function TopAppBar() {
           </TactilePressable>
 
           {activeTab === 'you' ? (
-            <TactilePressable
-              onPress={() => openSupportCenter()}
-              style={styles.bareGlyphBtn}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Open Studio Support"
-            >
-              <Feather name="headphones" size={19} color={Colors.textPrimary} />
-              {openTicketsCount > 0 ? (
-                <View style={[styles.bellDot, { backgroundColor: Colors.accentGreen }]} />
-              ) : null}
-            </TactilePressable>
+            <>
+              <TactilePressable
+                onPress={() => openSupportCenter()}
+                style={styles.bareGlyphBtn}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Open Studio Support"
+              >
+                <Feather name="headphones" size={19} color={Colors.textPrimary} />
+                {openTicketsCount > 0 ? (
+                  <View style={[styles.bellDot, { backgroundColor: Colors.accentGreen }]} />
+                ) : null}
+              </TactilePressable>
+
+              <TactilePressable
+                onPress={() => setWebSyncOpen(true)}
+                style={styles.bareGlyphBtn}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel="Open Studio Settings"
+              >
+                <Feather name="settings" size={19} color={Colors.textPrimary} />
+              </TactilePressable>
+            </>
           ) : (
             <TactilePressable
               onPress={() => setNotificationsOpen(true)}

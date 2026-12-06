@@ -31,7 +31,7 @@ import {
   TactilePressable,
 } from '../components/ui-primitives';
 
-const VIDEO_FILTERS = ['All', 'YouTube Music', 'Shorts', 'Videos', 'Mix Lab'] as const;
+const VIDEO_FILTERS = ['All', 'Music', 'Shorts', 'Videos', 'Studio Mixes'] as const;
 type HomeFilter = (typeof VIDEO_FILTERS)[number];
 
 /**
@@ -54,9 +54,11 @@ export function HomeScreen() {
   const {
     tracks,
     currentTrackIndex,
+    currentMusicSong,
+    playerMode,
     isPlaying,
     selectTrack,
-    togglePlayPause,
+    playMusicTrack,
     setFullPlayerOpen,
   } = useAudioStudio();
 
@@ -117,10 +119,10 @@ export function HomeScreen() {
     return base;
   }, [videoTier, videos, videosLatest, videosMostViewed]);
 
-  const showMusicCatalog = filter === 'All' || filter === 'YouTube Music';
+  const showMusicCatalog = filter === 'All' || filter === 'Music';
   const showShortsShelf = filter === 'All' || filter === 'Shorts';
   const showVideosFeed = filter === 'All' || filter === 'Videos';
-  const showQuickMixes = filter === 'All' || filter === 'Mix Lab';
+  const showQuickMixes = filter === 'All' || filter === 'Studio Mixes';
 
   return (
     <View style={styles.root}>
@@ -163,49 +165,48 @@ export function HomeScreen() {
           />
         }
       >
-        {/* OFFICIAL YOUTUBE MUSIC CATALOG ON TOP (@raoprime YouTube Music) */}
+        {/* OFFICIAL YOUTUBE MUSIC CATALOG ON TOP (@raoprime YouTube Music — Audio-Only Player) */}
         {showMusicCatalog ? (
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleGroup}>
-                <Text style={styles.sectionHeading}>YouTube Music</Text>
-                <View style={styles.tierRow}>
-                  {(['all', 'mostPlayed', 'albums'] as const).map((tier) => {
-                    const active = musicTier === tier;
-                    const label = tier === 'all' ? 'All' : tier === 'mostPlayed' ? 'Top' : 'Albums';
-                    return (
-                      <Pressable
-                        key={tier}
-                        onPress={() => setMusicTier(tier)}
-                        style={[styles.tierPill, active && styles.tierPillActive]}
-                      >
-                        <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
-                          {label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
+              <Text style={styles.sectionHeading}>YouTube Music</Text>
               <TactilePressable
-                onPress={() => {
-                  WebBrowser.openBrowserAsync(
-                    youtubeFeed?.musicChannelUrl || 'https://music.youtube.com/channel/UCjQBwogDQpqaFnS7e_qNYSQ',
-                  ).catch(() => {});
-                }}
+                onPress={() => setActiveTab('music')}
                 style={styles.sectionAction}
                 accessibilityRole="button"
-                accessibilityLabel="Open Raoprime on YouTube Music"
+                accessibilityLabel="Open Music tab"
               >
-                <Text style={styles.sectionActionText}>YTM</Text>
-                <Feather name="external-link" size={12} color={Colors.textSecondary} />
+                <Text style={styles.sectionActionText}>See all</Text>
+                <Feather name="chevron-right" size={14} color={Colors.textSecondary} />
               </TactilePressable>
+            </View>
+
+            <View style={styles.tierStrip}>
+              {(['all', 'mostPlayed', 'albums'] as const).map((tier) => {
+                const active = musicTier === tier;
+                const label = tier === 'all' ? 'Songs' : tier === 'mostPlayed' ? 'Popular' : 'Albums';
+                return (
+                  <Pressable
+                    key={tier}
+                    onPress={() => setMusicTier(tier)}
+                    style={[styles.tierPill, active && styles.tierPillActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
             {musicTier === 'albums' && musicAlbums.length > 0 ? (
               <ScrollView
                 horizontal
                 decelerationRate="fast"
+                snapToInterval={140}
+                snapToAlignment="start"
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.mixesRow}
               >
@@ -213,17 +214,14 @@ export function HomeScreen() {
                   <TactilePressable
                     key={alb.browseId}
                     onPress={() => {
+                      const tracksList = alb.tracks && alb.tracks.length > 0 ? alb.tracks : musicSongs;
                       const first = alb.tracks?.[0];
                       if (first) {
-                        setActiveWatchVideo({
-                          id: first.id,
-                          title: `${alb.title} — ${first.title}`,
-                          thumbnail: alb.thumbnail,
-                          views: first.plays,
-                          showViews: first.showPlays,
-                          tag: 'YouTube Music Album',
-                          duration: first.duration,
-                        });
+                        playMusicTrack(
+                          { ...first, thumbnail: first.thumbnail || alb.thumbnail, album: alb.title },
+                          tracksList,
+                          true,
+                        );
                       } else {
                         WebBrowser.openBrowserAsync(alb.ytMusicUrl).catch(() => {});
                       }
@@ -252,24 +250,23 @@ export function HomeScreen() {
               <ScrollView
                 horizontal
                 decelerationRate="fast"
+                snapToInterval={140}
+                snapToAlignment="start"
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.mixesRow}
               >
                 {displayedSongs.map((song) => {
                   const playsText = formatHighlightedPlays(song.plays, song.showPlays);
+                  const isCurrentMusic = playerMode === 'music' && currentMusicSong?.id === song.id;
                   return (
                     <TactilePressable
                       key={song.id}
                       onPress={() => {
-                        setActiveWatchVideo({
-                          id: song.id,
-                          title: `${song.title} — ${song.artist}`,
-                          thumbnail: song.thumbnail,
-                          views: song.plays,
-                          showViews: song.showPlays,
-                          tag: 'YouTube Music',
-                          duration: song.duration,
-                        });
+                        if (isCurrentMusic) {
+                          setFullPlayerOpen(true);
+                        } else {
+                          playMusicTrack(song, displayedSongs, true);
+                        }
                       }}
                       onLongPress={() => {
                         WebBrowser.openBrowserAsync(song.ytMusicUrl).catch(() => {});
@@ -280,6 +277,11 @@ export function HomeScreen() {
                     >
                       <View style={styles.mixArtWrap}>
                         <StudioImage source={{ uri: song.thumbnail }} style={styles.mixArt} contentFit="cover" />
+                        {isCurrentMusic && isPlaying ? (
+                          <View style={styles.liveArtPill}>
+                            <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={11} />
+                          </View>
+                        ) : null}
                         {playsText ? (
                           <View style={styles.ytmPlayBadge}>
                             <Feather name="music" size={9} color={Colors.accentWhite} />
@@ -289,7 +291,7 @@ export function HomeScreen() {
                           </View>
                         ) : null}
                       </View>
-                      <Text style={styles.mixTitle} numberOfLines={1}>
+                      <Text style={[styles.mixTitle, isCurrentMusic && { color: Colors.accentBlue }]} numberOfLines={1}>
                         {song.title}
                       </Text>
                       <Text style={styles.mixSub} numberOfLines={1}>
@@ -305,104 +307,80 @@ export function HomeScreen() {
 
         {showMusicCatalog && showShortsShelf ? <HairlineDivider insetHorizontal={Spacing.lg} /> : null}
 
-        {/* Clean Portrait Shorts Rail (title cleanly BELOW poster, ZERO text over artwork) */}
+        {/* Clean Portrait Shorts Rail (zero rank badge clutter, tight snap physics) */}
         {showShortsShelf && shorts.length > 0 ? (
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleGroup}>
-                <Text style={styles.sectionHeading}>Shorts</Text>
-                <View style={styles.tierRow}>
-                  {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
-                    const active = shortsTier === tier;
-                    const label = tier === 'all' ? 'All' : tier === 'mostViewed' ? 'Top' : 'Latest';
-                    return (
-                      <Pressable
-                        key={tier}
-                        onPress={() => setShortsTier(tier)}
-                        style={[styles.tierPill, active && styles.tierPillActive]}
-                      >
-                        <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
-                          {label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
+              <Text style={styles.sectionHeading}>Shorts</Text>
               <TactilePressable
                 onPress={() => setActiveShortIndex(0)}
                 style={styles.sectionAction}
                 accessibilityRole="button"
-                accessibilityLabel="Watch all portrait clips"
+                accessibilityLabel="Watch Shorts reel"
               >
                 <Text style={styles.sectionActionText}>Watch reel</Text>
                 <Feather name="chevron-right" size={14} color={Colors.textSecondary} />
               </TactilePressable>
             </View>
 
-              <ScrollView
-                horizontal
-                decelerationRate="fast"
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.mixesRow}
-              >
-                {displayedShorts.map((shortItem, sIdx) => {
-                const reelIdx = Math.max(0, shorts.findIndex((s) => s.id === shortItem.id));
+            <View style={styles.tierStrip}>
+              {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
+                const active = shortsTier === tier;
+                const label = tier === 'all' ? 'All' : tier === 'mostViewed' ? 'Popular' : 'Latest';
                 return (
-                <TactilePressable
-                  key={shortItem.id}
-                  onPress={() => setActiveShortIndex(reelIdx)}
-                  style={styles.shortCardOuter}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Watch short ${shortItem.title}`}
-                >
+                  <Pressable
+                    key={tier}
+                    onPress={() => setShortsTier(tier)}
+                    style={[styles.tierPill, active && styles.tierPillActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <ScrollView
+              horizontal
+              decelerationRate="fast"
+              snapToInterval={148}
+              snapToAlignment="start"
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.mixesRow}
+            >
+              {displayedShorts.map((shortItem) => {
+                const reelIdx = Math.max(0, shorts.findIndex((s) => s.id === shortItem.id));
+                const shortViews = formatHighlightedViews(shortItem.views, shortItem.showViews);
+                return (
+                  <TactilePressable
+                    key={shortItem.id}
+                    onPress={() => setActiveShortIndex(reelIdx)}
+                    style={styles.shortCardOuter}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Watch short ${shortItem.title}`}
+                  >
                     <View style={styles.shortPosterFrame}>
                       <StudioImage
                         source={{ uri: shortItem.thumbnail }}
                         style={styles.shortThumb}
                         contentFit="cover"
                       />
-                      {(() => {
-                        const shortViews = formatHighlightedViews(shortItem.views, shortItem.showViews);
-                        const popIdx = shortsMostViewed.findIndex((s) => s.id === shortItem.id);
-                        const rankNum = shortItem.rank ?? (popIdx >= 0 ? popIdx + 1 : null);
-                        const isTopRanked = shortsTier !== 'latest' && Boolean(shortViews) && rankNum !== null;
-                        const isTopOne = isTopRanked && rankNum === 1;
-                        return (
-                          <>
-                            {isTopRanked ? (
-                              <View
-                                style={[
-                                  styles.shortRankBadge,
-                                  isTopOne && styles.shortRankBadgeTop,
-                                ]}
-                              >
-                                <Text
-                                  style={[
-                                    styles.shortRankText,
-                                    isTopOne && styles.shortRankTextTop,
-                                  ]}
-                                >
-                                  #{rankNum < 10 ? `0${rankNum}` : rankNum}
-                                </Text>
-                              </View>
-                            ) : null}
-                            {shortViews ? (
-                              <View style={styles.shortViewsBadge}>
-                                <Feather name="play" size={9} color={Colors.accentWhite} />
-                                <Text style={styles.shortViewsText}>
-                                  {shortViews.replace(' views', '')}
-                                </Text>
-                              </View>
-                            ) : null}
-                          </>
-                        );
-                      })()}
+                      {shortViews ? (
+                        <View style={styles.shortViewsBadge}>
+                          <Feather name="play" size={9} color={Colors.accentWhite} />
+                          <Text style={styles.shortViewsText}>
+                            {shortViews.replace(' views', '')}
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
-                  <Text style={styles.shortCaption} numberOfLines={2}>
-                    {shortItem.title}
-                  </Text>
-                </TactilePressable>
+                    <Text style={styles.shortCaption} numberOfLines={2}>
+                      {shortItem.title}
+                    </Text>
+                  </TactilePressable>
                 );
               })}
             </ScrollView>
@@ -428,27 +406,28 @@ export function HomeScreen() {
         {showVideosFeed ? (
           <View style={styles.videoFeedBlock}>
             <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleGroup}>
-                <Text style={styles.sectionHeading}>Studio Videos</Text>
-                <View style={styles.tierRow}>
-                  {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
-                    const active = videoTier === tier;
-                    const label = tier === 'all' ? 'All' : tier === 'mostViewed' ? 'Top' : 'Latest';
-                    return (
-                      <Pressable
-                        key={tier}
-                        onPress={() => setVideoTier(tier)}
-                        style={[styles.tierPill, active && styles.tierPillActive]}
-                      >
-                        <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
-                          {label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-              <Text style={styles.sectionMetaText}>{filteredVideos.length} releases</Text>
+              <Text style={styles.sectionHeading}>Videos</Text>
+              <Text style={styles.sectionMetaText}>{filteredVideos.length} videos</Text>
+            </View>
+
+            <View style={styles.tierStrip}>
+              {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
+                const active = videoTier === tier;
+                const label = tier === 'all' ? 'All' : tier === 'mostViewed' ? 'Popular' : 'Latest';
+                return (
+                  <Pressable
+                    key={tier}
+                    onPress={() => setVideoTier(tier)}
+                    style={[styles.tierPill, active && styles.tierPillActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
 
             {youtubeLoading && filteredVideos.length === 0 ? (
@@ -511,9 +490,9 @@ export function HomeScreen() {
                             {(() => {
                               const visViews = formatHighlightedViews(vid.views, vid.showViews);
                               if (visViews) {
-                                return `Raoprime · Most Viewed · ${visViews}`;
+                                return `Raoprime · Popular · ${visViews}`;
                               }
-                              return `Raoprime · ${vid.published || vid.tag || 'Latest Release'}`;
+                              return `Raoprime · ${vid.published || 'Recent'}`;
                             })()}
                           </Text>
                         </View>
@@ -544,42 +523,48 @@ export function HomeScreen() {
 
         {showVideosFeed && showQuickMixes ? <HairlineDivider insetHorizontal={Spacing.lg} /> : null}
 
-        {/* DEMO STEMS / MIX LAB PRACTICE CUTS AT THE VERY BOTTOM */}
+        {/* INTERACTIVE STUDIO MIXES AT THE BOTTOM */}
         {showQuickMixes ? (
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={styles.sectionHeading}>Demo Stems · Mix Lab</Text>
+                <Text style={styles.sectionHeading}>Studio Mixes</Text>
                 <Text style={styles.sectionMetaText}>
-                  Interactive 4-stem practice tracks (non-album demo showcases)
+                  Interactive songs with custom vocals & beat sliders
                 </Text>
               </View>
               <TactilePressable
                 onPress={() => setActiveTab('music')}
                 style={styles.sectionAction}
                 accessibilityRole="button"
-                accessibilityLabel="Open 4-stem Mix Lab"
+                accessibilityLabel="Open Music mixer"
               >
-                <Text style={styles.sectionActionText}>Mix Lab</Text>
+                <Text style={styles.sectionActionText}>Open Music</Text>
                 <Feather name="chevron-right" size={14} color={Colors.textSecondary} />
               </TactilePressable>
             </View>
 
             <ScrollView
               horizontal
+              decelerationRate="fast"
+              snapToInterval={140}
+              snapToAlignment="start"
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.mixesRow}
             >
               {tracks.map((track, idx) => {
-                const isCurrent = idx === currentTrackIndex;
+                const isCurrent = playerMode === 'stems' && idx === currentTrackIndex;
                 const playingThis = isCurrent && isPlaying;
                 const cover = BrandAssets.covers[track.slug] || BrandAssets.logo;
                 return (
                   <TactilePressable
                     key={track.slug}
                     onPress={() => {
-                      if (isCurrent) togglePlayPause();
-                      else selectTrack(idx, true);
+                      if (isCurrent) {
+                        setFullPlayerOpen(true);
+                      } else {
+                        selectTrack(idx, true);
+                      }
                     }}
                     onLongPress={() => setFullPlayerOpen(true)}
                     style={styles.mixTile}
@@ -746,29 +731,29 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
-  sectionTitleGroup: {
+  tierStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    flexShrink: 1,
-  },
-  tierRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    paddingHorizontal: Spacing.lg,
+    gap: 8,
   },
   tierPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 999,
+    height: 30,
+    paddingHorizontal: 13,
+    borderRadius: 8,
     backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   tierPillActive: {
     backgroundColor: Colors.accentWhite,
+    borderColor: Colors.accentWhite,
   },
   tierPillText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
+    fontSize: 12,
     color: Colors.textSecondary,
   },
   tierPillTextActive: {
@@ -881,29 +866,6 @@ const styles = StyleSheet.create({
   shortThumb: {
     width: '100%',
     height: '100%',
-  },
-  shortRankBadge: {
-    position: 'absolute',
-    top: 8,
-    left: 8,
-    backgroundColor: 'rgba(8, 8, 10, 0.84)',
-    borderWidth: HairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 6,
-  },
-  shortRankBadgeTop: {
-    borderColor: 'rgba(255, 107, 53, 0.6)',
-  },
-  shortRankText: {
-    fontFamily: Fonts.displayBold,
-    fontSize: 10,
-    color: Colors.accentWhite,
-    fontVariant: ['tabular-nums'],
-  },
-  shortRankTextTop: {
-    color: '#FFD54F',
   },
   shortViewsBadge: {
     position: 'absolute',

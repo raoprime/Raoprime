@@ -10,7 +10,6 @@ import {
 import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as WebBrowser from 'expo-web-browser';
 import {
   APP_VERSION,
   BrandAssets,
@@ -29,6 +28,7 @@ import {
   formatTimeShort,
   getDisplayName,
   getMusicCatalogFromFeed,
+  splitYoutubeFeed,
 } from '../utils/message-helpers';
 import { AvatarBadge } from '../components/avatar-badge';
 import { StudioImage } from '../components/studio-image';
@@ -40,26 +40,11 @@ import {
 } from '../components/ui-primitives';
 import { VerifiedBadge } from '../components/verified-badge';
 
-function IconWell({
-  icon,
-  color = Colors.textPrimary,
-  bg = Colors.surfaceElevated,
-}: {
-  icon: keyof typeof Feather.glyphMap;
-  color?: string;
-  bg?: string;
-}) {
-  return (
-    <View style={[styles.iconWell, { backgroundColor: bg }]}>
-      <Feather name={icon} size={16} color={color} />
-    </View>
-  );
-}
-
 /**
- * Flagship Artist Hub (`YouScreen`):
- * Obsidian radial studio header, completeness indicator, interactive metrics
- * opening built-in Saved Library & Submitted Demos trackers, and grouped settings cards.
+ * Media-First Flagship "You" Tab (`v5.1.0`):
+ * Clean flush channel identity header, horizontal action pill bar,
+ * live History shelf, visual Liked Music & Saved Playlists cards,
+ * and concise Studio shortcuts (Settings gear lives cleanly in TopAppBar).
  */
 export function YouScreen() {
   const {
@@ -74,19 +59,34 @@ export function YouScreen() {
     updateInfo,
     youtubeFeed,
     supportTickets,
-    preferences,
+    playbackHistory,
+    clearPlaybackHistory,
     setActiveTab,
     setActiveWatchVideo,
+    setActiveShortIndex,
     setProfileEditorOpen,
     setWebSyncOpen,
     setUpdateModalOpen,
     openSupportCenter,
     showToast,
   } = useApp();
-  const { playbackRate, selectTrack } = useAudioStudio();
-  const { submittedDemos, savedTrackIds, syncServerDemos, toggleSavedTrack } =
-    useArtistLibrary(chatId);
+  const {
+    playMusicTrack,
+    selectTrack,
+    playerMode,
+    currentMusicSong,
+  } = useAudioStudio();
+  const {
+    submittedDemos,
+    savedTrackIds,
+    likedSongs,
+    syncServerDemos,
+    toggleSavedTrack,
+    toggleLikedSong,
+  } = useArtistLibrary(chatId);
 
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [likedModalOpen, setLikedModalOpen] = useState(false);
   const [savedModalOpen, setSavedModalOpen] = useState(false);
   const [demosModalOpen, setDemosModalOpen] = useState(false);
 
@@ -99,20 +99,14 @@ export function YouScreen() {
     [savedTrackIds],
   );
 
-  const ytmQuickList = useMemo(() => {
-    const parsed = getMusicCatalogFromFeed(youtubeFeed);
-    const list = parsed.musicSongs.length > 0 ? parsed.musicSongs : CURATED_YT_MUSIC_FALLBACK;
-    return list.slice(0, 8);
+  const { ytmSongs, shortsList } = useMemo(() => {
+    const music = getMusicCatalogFromFeed(youtubeFeed);
+    const split = splitYoutubeFeed(youtubeFeed);
+    return {
+      ytmSongs: music.musicSongs.length > 0 ? music.musicSongs : CURATED_YT_MUSIC_FALLBACK,
+      shortsList: split.shorts,
+    };
   }, [youtubeFeed]);
-
-  const completeness = useMemo(() => {
-    let score = 0;
-    if (profile.name?.trim()) score += 25;
-    if (profile.role?.trim()) score += 25;
-    if (profile.bio?.trim()) score += 25;
-    if (authUser || profile.photoUrl) score += 25;
-    return score;
-  }, [authUser, profile.bio, profile.name, profile.photoUrl, profile.role]);
 
   const handleShareProfile = async () => {
     const inviteUrl = `${serverState.resolvedUrl.replace(/\/+$/, '')}/chat?room=${encodeURIComponent(chatId)}`;
@@ -121,6 +115,39 @@ export function YouScreen() {
     showToast(`Copied invite link for @${chatId}`);
   };
 
+  const openHistoryItem = (item: (typeof playbackHistory)[number]) => {
+    if (item.kind === 'music') {
+      const matched = ytmSongs.find((s) => s.id === item.id) || {
+        id: item.id,
+        title: item.title,
+        artist: item.subtitle || 'Raoprime',
+        thumbnail: item.thumbnail,
+        duration: item.duration || '',
+        plays: item.views || 0,
+        showPlays: false,
+        ytMusicUrl: item.ytMusicUrl || `https://music.youtube.com/watch?v=${item.id}`,
+      };
+      playMusicTrack(matched, ytmSongs, true);
+      return;
+    }
+    if (item.kind === 'short') {
+      const idx = shortsList.findIndex((s) => s.id === item.id);
+      if (idx >= 0) {
+        setActiveShortIndex(idx);
+        return;
+      }
+    }
+    setActiveWatchVideo({
+      id: item.id,
+      title: item.title,
+      thumbnail: item.thumbnail,
+      duration: item.duration,
+      views: item.views,
+    });
+  };
+
+  const latestLikedCover = likedSongs[0]?.thumbnail || ytmSongs[0]?.thumbnail;
+
   return (
     <View style={styles.screenRoot}>
       <ScrollView
@@ -128,397 +155,560 @@ export function YouScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Obsidian Studio Spotlight Identity Card */}
-        <LinearGradient
-          colors={['#171820', '#101015', Colors.background]}
-          locations={[0, 0.55, 1]}
-          style={styles.heroWrap}
-        >
-          <View style={styles.heroCard}>
-            <View style={styles.heroTopRow}>
-              <Pressable
-                onPress={() => setProfileEditorOpen(true)}
-                style={styles.avatarTapWrap}
-                accessibilityRole="button"
-                accessibilityLabel="Change profile photo or edit identity"
-              >
-                <AvatarBadge profile={profile} size={74} />
-                <View style={styles.cameraCornerBadge}>
-                  <Feather name="camera" size={11} color={Colors.accentWhite} />
-                </View>
-              </Pressable>
-
-              <View style={styles.identityMetaCol}>
-                <View style={styles.nameBadgeRow}>
-                  <Text style={styles.profileName} numberOfLines={1}>
-                    {displayName}
-                  </Text>
-                  {profile.verified ? <VerifiedBadge size={16} color={Colors.accentBlue} /> : null}
-                </View>
-
-                <View style={styles.handleChipRow}>
-                  <View style={styles.rolePill}>
-                    <Text style={styles.rolePillText} numberOfLines={1}>
-                      {profile.role || 'Indie Artist'}
-                    </Text>
-                  </View>
-                  <Text style={styles.handleSub} numberOfLines={1}>
-                    {authUser ? `@${authUser.username}` : `Room @${chatId}`}
-                  </Text>
-                </View>
-
-                <Pressable onPress={() => setProfileEditorOpen(true)} hitSlop={6}>
-                  <Text
-                    style={[styles.bioPreview, !profile.bio?.trim() && styles.bioPlaceholder]}
-                    numberOfLines={2}
-                  >
-                    {profile.bio?.trim() || 'Add your studio bio, craft & contact info'}
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-
-            {/* Profile Completeness Bar (shown cleanly until 100%) */}
-            {completeness < 100 ? (
-              <Pressable
-                onPress={() => setProfileEditorOpen(true)}
-                style={styles.completenessBox}
-                accessibilityRole="button"
-                accessibilityLabel={`Profile completeness ${completeness} percent`}
-              >
-                <View style={styles.completenessHead}>
-                  <Text style={styles.completenessTitle}>
-                    Studio profile {completeness}% complete
-                  </Text>
-                  <Text style={styles.completenessAction}>Finish setup</Text>
-                </View>
-                <View style={styles.completenessTrack}>
-                  <View style={[styles.completenessFill, { width: `${completeness}%` }]} />
-                </View>
-              </Pressable>
-            ) : null}
-
-            {/* Cloud Account Callout when Guest; Quiet Sync Pill when Signed In */}
-            {!authUser ? (
-              <View style={styles.guestBanner}>
-                <View style={styles.guestBannerLeft}>
-                  <View style={[styles.iconWell, { backgroundColor: Colors.accentBlueMuted }]}>
-                    <Feather name="shield" size={15} color={Colors.accentBlue} />
-                  </View>
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.guestBannerTitle}>Back up your @username</Text>
-                    <Text style={styles.guestBannerSub}>
-                      Sync demos, mixes & chats across phone and web
-                    </Text>
-                  </View>
-                </View>
-                <TactilePressable
-                  onPress={() => setAuthSheetOpen(true)}
-                  style={styles.guestSignInBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel="Sign in or create username"
-                >
-                  <Text style={styles.guestSignInText}>Sign in</Text>
-                </TactilePressable>
-              </View>
-            ) : (
-              <Pressable
-                onPress={() => setAuthSheetOpen(true)}
-                style={styles.syncedPillRow}
-                accessibilityRole="button"
-                accessibilityLabel="Manage studio account"
-              >
-                <LiveStatusDot active color={Colors.accentGreen} size={6} />
-                <Text style={styles.syncedPillText} numberOfLines={1}>
-                  @{authUser.username} · Cloud synced · Room @{chatId}
-                </Text>
-                <Feather name="chevron-right" size={14} color={Colors.textMuted} />
-              </Pressable>
-            )}
-
-            {/* Two Balanced Action Buttons */}
-            <View style={styles.actionPair}>
-              <TactilePressable
-                onPress={() => setProfileEditorOpen(true)}
-                style={styles.primaryActionBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Edit artist profile"
-              >
-                <Feather name="edit-3" size={15} color={Colors.textPrimary} />
-                <Text style={styles.primaryActionText}>Edit Profile</Text>
-              </TactilePressable>
-
-              <TactilePressable
-                onPress={handleShareProfile}
-                style={styles.secondaryActionBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Share studio invite link"
-              >
-                <Feather name="share-2" size={15} color={Colors.textPrimary} />
-                <Text style={styles.secondaryActionText}>Share Pass</Text>
-              </TactilePressable>
-            </View>
-          </View>
-        </LinearGradient>
-
-        {/* Interactive 3-Column Studio Metrics Bar (opens in-Profile sheets!) */}
-        <View style={styles.metricsWrap}>
+        {/* 1. Flush Big-App Identity Header */}
+        <View style={styles.identityHeader}>
           <Pressable
-            onPress={() => setSavedModalOpen(true)}
-            style={({ pressed }) => [styles.metricCard, pressed && styles.cardPressed]}
+            onPress={() => setProfileEditorOpen(true)}
+            style={styles.avatarWrap}
             accessibilityRole="button"
-            accessibilityLabel={`Open ${savedTrackIds.length} saved items`}
+            accessibilityLabel="Edit profile photo"
           >
-            <Text style={styles.metricNum}>{savedTrackIds.length}</Text>
-            <Text style={styles.metricLabel}>Saved</Text>
+            <AvatarBadge profile={profile} size={66} />
+            <View style={styles.avatarEditDot}>
+              <Feather name="edit-2" size={10} color={Colors.accentWhite} />
+            </View>
+          </Pressable>
+
+          <View style={styles.identityTextCol}>
+            <View style={styles.nameRow}>
+              <Text style={styles.displayName} numberOfLines={1}>
+                {displayName}
+              </Text>
+              {profile.verified ? <VerifiedBadge size={16} color={Colors.accentBlue} /> : null}
+            </View>
+
+            <Pressable
+              onPress={() => setAuthSheetOpen(true)}
+              style={styles.handlePressable}
+              accessibilityRole="button"
+              accessibilityLabel={authUser ? `Signed in as @${authUser.username}` : 'Sign in with username'}
+            >
+              <Text style={styles.handleText} numberOfLines={1}>
+                {authUser ? `@${authUser.username} · Room @${chatId}` : `Sign in · Room @${chatId}`}
+              </Text>
+              <Feather name="chevron-right" size={13} color={Colors.textMuted} />
+            </Pressable>
+
+            <Text style={styles.bioLine} numberOfLines={1}>
+              {profile.bio?.trim() ? profile.bio.trim() : profile.role || 'Artist · Raoprime Studio'}
+            </Text>
+          </View>
+        </View>
+
+        {/* 2. Horizontal Quick Action Pills (YouTube You-tab pattern) */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.actionPillsRow}
+        >
+          <Pressable
+            onPress={() => setAuthSheetOpen(true)}
+            style={({ pressed }) => [styles.quickPill, pressed && styles.quickPillPressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Switch account or sign in"
+          >
+            <Feather name="users" size={14} color={Colors.textPrimary} />
+            <Text style={styles.quickPillText}>
+              {authUser ? 'Switch account' : 'Sign in'}
+            </Text>
           </Pressable>
 
           <Pressable
-            onPress={() => {
-              syncServerDemos(serverState.resolvedUrl);
-              setDemosModalOpen(true);
-            }}
-            style={({ pressed }) => [styles.metricCard, pressed && styles.cardPressed]}
+            onPress={() => setProfileEditorOpen(true)}
+            style={({ pressed }) => [styles.quickPill, pressed && styles.quickPillPressed]}
             accessibilityRole="button"
-            accessibilityLabel={`Open ${submittedDemos.length} submitted demos`}
+            accessibilityLabel="Edit profile"
           >
-            <Text style={styles.metricNum}>{submittedDemos.length}</Text>
-            <Text style={styles.metricLabel}>Demos</Text>
+            <Feather name="user" size={14} color={Colors.textPrimary} />
+            <Text style={styles.quickPillText}>Edit profile</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={handleShareProfile}
+            style={({ pressed }) => [styles.quickPill, pressed && styles.quickPillPressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Share studio link"
+          >
+            <Feather name="share-2" size={14} color={Colors.textPrimary} />
+            <Text style={styles.quickPillText}>Share</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setWebSyncOpen(true)}
+            style={({ pressed }) => [styles.quickPill, pressed && styles.quickPillPressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Open Settings"
+          >
+            <Feather name="settings" size={14} color={Colors.textPrimary} />
+            <Text style={styles.quickPillText}>Settings</Text>
           </Pressable>
 
           <Pressable
             onPress={() => openSupportCenter()}
-            style={({ pressed }) => [styles.metricCard, pressed && styles.cardPressed]}
+            style={({ pressed }) => [styles.quickPill, pressed && styles.quickPillPressed]}
             accessibilityRole="button"
-            accessibilityLabel={`Open ${supportTickets.length} support tickets`}
+            accessibilityLabel="Open Support"
           >
-            <Text style={styles.metricNum}>{supportTickets.length}</Text>
-            <Text style={styles.metricLabel}>Tickets</Text>
+            <Feather name="headphones" size={14} color={Colors.textPrimary} />
+            <Text style={styles.quickPillText}>Support</Text>
+            {openTicketsCount > 0 ? <View style={styles.pillDot} /> : null}
           </Pressable>
-        </View>
+        </ScrollView>
 
-        {/* Group 1: Identity & Account */}
-        <View style={styles.groupBlock}>
-          <Text style={styles.groupHeading}>Identity & Account</Text>
-          <View style={styles.groupCard}>
+        <HairlineDivider insetHorizontal={Spacing.lg} />
+
+        {/* 3. History Horizontal Media Carousel */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>History</Text>
             <Pressable
-              onPress={() => setAuthSheetOpen(true)}
-              style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
+              onPress={() => setHistoryModalOpen(true)}
+              style={styles.viewAllChip}
               accessibilityRole="button"
-              accessibilityLabel="Manage Account and Password"
+              accessibilityLabel="View all watch and listening history"
             >
-              <IconWell icon="shield" color={Colors.accentBlue} bg={Colors.accentBlueMuted} />
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Account & Security</Text>
-                <Text style={styles.rowSub} numberOfLines={1}>
-                  {authUser
-                    ? `Signed in as @${authUser.username}`
-                    : 'Sign in or claim an encrypted @username'}
-                </Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={Colors.textMuted} />
-            </Pressable>
-
-            <HairlineDivider insetHorizontal={58} />
-
-            <Pressable
-              onPress={() => setProfileEditorOpen(true)}
-              style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
-              accessibilityRole="button"
-              accessibilityLabel="Edit Name, Craft, Bio and Photo"
-            >
-              <IconWell icon="user" color={Colors.accentGreen} bg={Colors.accentGreenSoft} />
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Artist Identity</Text>
-                <Text style={styles.rowSub} numberOfLines={1}>
-                  Name, avatar, craft role & studio contact
-                </Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={Colors.textMuted} />
-            </Pressable>
-
-            <HairlineDivider insetHorizontal={58} />
-
-            <Pressable
-              onPress={() => setWebSyncOpen(true)}
-              style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
-              accessibilityRole="button"
-              accessibilityLabel="Room Handle and Studio Settings"
-            >
-              <IconWell icon="sliders" color={Colors.accentAmber} bg="rgba(251, 191, 36, 0.14)" />
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Studio Settings & Sync</Text>
-                <Text style={styles.rowSub} numberOfLines={1}>
-                  @{chatId} · {playbackRate}x · Haptics {preferences.hapticsEnabled ? 'On' : 'Off'}
-                </Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+              <Text style={styles.viewAllText}>View all</Text>
             </Pressable>
           </View>
+
+          {playbackHistory.length > 0 ? (
+            <ScrollView
+              horizontal
+              decelerationRate="fast"
+              snapToInterval={154}
+              snapToAlignment="start"
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.carouselRow}
+            >
+              {playbackHistory.slice(0, 12).map((item) => (
+                <TactilePressable
+                  key={`${item.kind}-${item.id}`}
+                  onPress={() => openHistoryItem(item)}
+                  style={styles.historyCard}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Resume ${item.title}`}
+                >
+                  <View style={styles.historyThumbWrap}>
+                    <StudioImage source={{ uri: item.thumbnail }} style={styles.historyThumb} contentFit="cover" />
+                    <View style={styles.historyKindTag}>
+                      <Feather
+                        name={item.kind === 'music' ? 'music' : 'play'}
+                        size={9}
+                        color={Colors.accentWhite}
+                      />
+                      <Text style={styles.historyKindText}>
+                        {item.kind === 'music' ? 'SONG' : item.kind === 'short' ? 'SHORT' : 'VIDEO'}
+                      </Text>
+                    </View>
+                    {item.duration ? (
+                      <View style={styles.historyDurTag}>
+                        <Text style={styles.historyDurText}>{item.duration}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <Text style={styles.historyTitle} numberOfLines={2}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.historySub} numberOfLines={1}>
+                    {item.subtitle}
+                  </Text>
+                </TactilePressable>
+              ))}
+            </ScrollView>
+          ) : (
+            <ScrollView
+              horizontal
+              decelerationRate="fast"
+              snapToInterval={154}
+              snapToAlignment="start"
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.carouselRow}
+            >
+              {ytmSongs.slice(0, 4).map((song) => (
+                <TactilePressable
+                  key={`seed-${song.id}`}
+                  onPress={() => playMusicTrack(song, ytmSongs, true)}
+                  style={styles.historyCard}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Listen to ${song.title}`}
+                >
+                  <View style={styles.historyThumbWrap}>
+                    <StudioImage source={{ uri: song.thumbnail }} style={styles.historyThumb} contentFit="cover" />
+                    <View style={styles.historyKindTag}>
+                      <Feather name="music" size={9} color={Colors.accentWhite} />
+                      <Text style={styles.historyKindText}>SUGGESTED</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.historyTitle} numberOfLines={2}>
+                    {song.title}
+                  </Text>
+                  <Text style={styles.historySub} numberOfLines={1}>
+                    {song.artist}
+                  </Text>
+                </TactilePressable>
+              ))}
+            </ScrollView>
+          )}
         </View>
 
-        {/* Group 2: Creator Library & Desk */}
-        <View style={styles.groupBlock}>
-          <Text style={styles.groupHeading}>Creator Desk & Library</Text>
-          <View style={styles.groupCard}>
+        <HairlineDivider insetHorizontal={Spacing.lg} />
+
+        {/* 4. Visual Playlists & Library Stack Cards */}
+        <View style={styles.sectionBlock}>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Playlists & Library</Text>
             <Pressable
-              onPress={() => setSavedModalOpen(true)}
-              style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
+              onPress={() => setActiveTab('music')}
+              style={styles.viewAllChip}
               accessibilityRole="button"
-              accessibilityLabel="Saved Mixes and Official Tracks"
+              accessibilityLabel="Browse Music"
             >
-              <IconWell icon="heart" color={Colors.ytRed} bg={Colors.ytRedSoft} />
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Saved Library</Text>
-                <Text style={styles.rowSub} numberOfLines={1}>
-                  {savedStemTracks.length > 0
-                    ? `${savedStemTracks.length} bookmarked studio stem${savedStemTracks.length > 1 ? 's' : ''}`
-                    : 'Bookmarks & @raoprime quick listens'}
-                </Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+              <Text style={styles.viewAllText}>Music</Text>
             </Pressable>
+          </View>
 
-            <HairlineDivider insetHorizontal={58} />
+          <ScrollView
+            horizontal
+            decelerationRate="fast"
+            snapToInterval={164}
+            snapToAlignment="start"
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.carouselRow}
+          >
+            {/* Liked Music Visual Playlist Card */}
+            <TactilePressable
+              onPress={() => setLikedModalOpen(true)}
+              style={styles.playlistCard}
+              accessibilityRole="button"
+              accessibilityLabel={`Liked Music, ${likedSongs.length} songs`}
+            >
+              <LinearGradient
+                colors={['#4B1222', '#201018', Colors.surface]}
+                style={styles.playlistArtBox}
+              >
+                {latestLikedCover ? (
+                  <StudioImage source={{ uri: latestLikedCover }} style={styles.playlistBgArt} contentFit="cover" />
+                ) : null}
+                <View style={styles.playlistArtOverlay} />
+                <View style={styles.playlistIconBadge}>
+                  <Feather name="heart" size={20} color={Colors.accentWhite} />
+                </View>
+                <View style={styles.playlistCountPill}>
+                  <Text style={styles.playlistCountText}>{likedSongs.length}</Text>
+                </View>
+              </LinearGradient>
+              <Text style={styles.playlistTitle} numberOfLines={1}>
+                Liked Music
+              </Text>
+              <Text style={styles.playlistSub} numberOfLines={1}>
+                {likedSongs.length} {likedSongs.length === 1 ? 'song' : 'songs'} · Private
+              </Text>
+            </TactilePressable>
 
-            <Pressable
+            {/* Saved Mixes Visual Playlist Card */}
+            <TactilePressable
+              onPress={() => setSavedModalOpen(true)}
+              style={styles.playlistCard}
+              accessibilityRole="button"
+              accessibilityLabel={`Saved Mixes, ${savedStemTracks.length} mixes`}
+            >
+              <LinearGradient
+                colors={['#12284A', '#0F1624', Colors.surface]}
+                style={styles.playlistArtBox}
+              >
+                <View style={styles.playlistIconBadge}>
+                  <Feather name="sliders" size={20} color={Colors.accentWhite} />
+                </View>
+                <View style={styles.playlistCountPill}>
+                  <Text style={styles.playlistCountText}>{savedStemTracks.length}</Text>
+                </View>
+              </LinearGradient>
+              <Text style={styles.playlistTitle} numberOfLines={1}>
+                Saved Mixes
+              </Text>
+              <Text style={styles.playlistSub} numberOfLines={1}>
+                {savedStemTracks.length} studio {savedStemTracks.length === 1 ? 'mix' : 'mixes'}
+              </Text>
+            </TactilePressable>
+
+            {/* My Demos Visual Card */}
+            <TactilePressable
               onPress={() => {
-                syncServerDemos(serverState.resolvedUrl);
+                syncServerDemos(serverState.resolvedUrl).catch(() => {});
                 setDemosModalOpen(true);
               }}
-              style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
+              style={styles.playlistCard}
               accessibilityRole="button"
-              accessibilityLabel="Track Submitted Demos"
+              accessibilityLabel={`My Demos, ${submittedDemos.length} submitted`}
             >
-              <IconWell icon="disc" color={Colors.accentBlue} bg={Colors.accentBlueMuted} />
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Submitted Demos</Text>
-                <Text style={styles.rowSub} numberOfLines={1}>
-                  {submittedDemos.length === 0
-                    ? 'Pitch WAV stems or private release links'
-                    : `${submittedDemos.length} track${submittedDemos.length > 1 ? 's' : ''} · Latest: ${submittedDemos[0].status}`}
-                </Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={Colors.textMuted} />
-            </Pressable>
-
-            <HairlineDivider insetHorizontal={58} />
-
-            <Pressable
-              onPress={() => setActiveTab('chat')}
-              style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
-              accessibilityRole="button"
-              accessibilityLabel="Open Producer Desk Chat"
-            >
-              <IconWell icon="message-circle" color={Colors.accentGreen} bg={Colors.accentGreenSoft} />
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Producer Desk Chat</Text>
-                <Text style={styles.rowSub} numberOfLines={1}>
-                  Direct studio line · {isLive ? 'Live' : 'Connecting'}
-                </Text>
-              </View>
-              <View style={[styles.livePill, !isLive && styles.offlinePill]}>
-                <LiveStatusDot
-                  active={isLive}
-                  color={isLive ? Colors.accentGreen : Colors.textMuted}
-                  size={5.5}
-                />
-                <Text style={[styles.livePillText, !isLive && { color: Colors.textSecondary }]}>
-                  {isLive ? 'Online' : 'Offline'}
-                </Text>
-              </View>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Group 3: Support & App Updates */}
-        <View style={styles.groupBlock}>
-          <Text style={styles.groupHeading}>Support & System</Text>
-          <View style={styles.groupCard}>
-            <Pressable
-              onPress={() => openSupportCenter()}
-              style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
-              accessibilityRole="button"
-              accessibilityLabel="Support Concierge and Tickets"
-            >
-              <IconWell icon="headphones" color={Colors.accentBlue} bg={Colors.accentBlueMuted} />
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>Studio Support Desk</Text>
-                <Text style={styles.rowSub} numberOfLines={1}>
-                  {openTicketsCount > 0
-                    ? `${openTicketsCount} active ticket${openTicketsCount > 1 ? 's' : ''} · Live response`
-                    : 'Guides, diagnostics & priority support'}
-                </Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={Colors.textMuted} />
-            </Pressable>
-
-            <HairlineDivider insetHorizontal={58} />
-
-            <Pressable
-              onPress={() => setUpdateModalOpen(true)}
-              style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
-              accessibilityRole="button"
-              accessibilityLabel="App Version and Updates"
-            >
-              <IconWell
-                icon="download"
-                color={isUpdateAvailable ? Colors.accentGreen : Colors.textSecondary}
-                bg={isUpdateAvailable ? Colors.accentGreenSoft : Colors.surfaceElevated}
-              />
-              <View style={styles.rowTextCol}>
-                <Text style={styles.rowTitle}>App Updates</Text>
-                <Text style={styles.rowSub} numberOfLines={1}>
-                  {isUpdateAvailable
-                    ? `Version ${updateInfo?.latestVersion} available`
-                    : `Up to date · Raoprime v${APP_VERSION}`}
-                </Text>
-              </View>
-              {isUpdateAvailable ? (
-                <View style={styles.updateDotPill}>
-                  <Text style={styles.updateDotText}>New</Text>
+              <LinearGradient
+                colors={['#0F3829', '#0D1C17', Colors.surface]}
+                style={styles.playlistArtBox}
+              >
+                <View style={styles.playlistIconBadge}>
+                  <Feather name="mic" size={20} color={Colors.accentWhite} />
                 </View>
-              ) : (
-                <Feather name="chevron-right" size={16} color={Colors.textMuted} />
-              )}
-            </Pressable>
-          </View>
+                <View style={styles.playlistCountPill}>
+                  <Text style={styles.playlistCountText}>{submittedDemos.length}</Text>
+                </View>
+              </LinearGradient>
+              <Text style={styles.playlistTitle} numberOfLines={1}>
+                My Demos
+              </Text>
+              <Text style={styles.playlistSub} numberOfLines={1}>
+                {submittedDemos.length} {submittedDemos.length === 1 ? 'track' : 'tracks'} pitched
+              </Text>
+            </TactilePressable>
+          </ScrollView>
         </View>
 
-        {/* Official Channels Strip */}
-        <View style={styles.channelsStrip}>
-          <TactilePressable
-            onPress={() =>
-              WebBrowser.openBrowserAsync(
-                youtubeFeed?.musicChannelUrl ||
-                  'https://music.youtube.com/channel/UCjQBwogDQpqaFnS7e_qNYSQ',
-              ).catch(() => {})
-            }
-            style={styles.channelBtn}
-            accessibilityRole="link"
-            accessibilityLabel="Open Raoprime on YouTube Music"
-          >
-            <Feather name="music" size={14} color={Colors.ytRed} />
-            <Text style={styles.channelBtnText}>YouTube Music</Text>
-          </TactilePressable>
+        <HairlineDivider insetHorizontal={Spacing.lg} />
 
-          <TactilePressable
-            onPress={() =>
-              WebBrowser.openBrowserAsync(
-                youtubeFeed?.channel?.url || 'https://www.youtube.com/@raoprime',
-              ).catch(() => {})
-            }
-            style={styles.channelBtn}
-            accessibilityRole="link"
-            accessibilityLabel="Open @raoprime on YouTube"
+        {/* 5. Concise Studio Actions (3 crisp rows) */}
+        <View style={styles.footerGroup}>
+          <Pressable
+            onPress={() => setActiveTab('demo')}
+            style={({ pressed }) => [styles.footerRow, pressed && styles.footerRowPressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Pitch a demo to Raoprime"
           >
-            <Feather name="youtube" size={14} color={Colors.accentRed} />
-            <Text style={styles.channelBtnText}>@raoprime Channel</Text>
-          </TactilePressable>
+            <Feather name="upload-cloud" size={18} color={Colors.textSecondary} />
+            <View style={styles.footerTextCol}>
+              <Text style={styles.footerTitle}>Pitch a Demo</Text>
+              <Text style={styles.footerSub}>Send vocals or beats to Raoprime Studio</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+          </Pressable>
+
+          <HairlineDivider insetHorizontal={52} />
+
+          <Pressable
+            onPress={() => setActiveTab('chat')}
+            style={({ pressed }) => [styles.footerRow, pressed && styles.footerRowPressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Open Producer Chat"
+          >
+            <Feather name="message-circle" size={18} color={Colors.textSecondary} />
+            <View style={styles.footerTextCol}>
+              <Text style={styles.footerTitle}>Producer Chat</Text>
+              <Text style={styles.footerSub}>Room @{chatId}</Text>
+            </View>
+            <LiveStatusDot color={isLive ? Colors.accentGreen : Colors.accentAmber} size={7} />
+            <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+          </Pressable>
+
+          <HairlineDivider insetHorizontal={52} />
+
+          <Pressable
+            onPress={() => setUpdateModalOpen(true)}
+            style={({ pressed }) => [styles.footerRow, pressed && styles.footerRowPressed]}
+            accessibilityRole="button"
+            accessibilityLabel="Check for App Updates"
+          >
+            <Feather name="download" size={18} color={Colors.textSecondary} />
+            <View style={styles.footerTextCol}>
+              <Text style={styles.footerTitle}>App Updates</Text>
+              <Text style={styles.footerSub}>
+                {isUpdateAvailable && updateInfo?.latestVersion
+                  ? `Update ready · v${updateInfo.latestVersion}`
+                  : `Version ${APP_VERSION}`}
+              </Text>
+            </View>
+            {isUpdateAvailable ? <View style={styles.updateDot} /> : null}
+            <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+          </Pressable>
         </View>
       </ScrollView>
 
-      {/* In-Profile Saved Library Modal */}
+      {/* HISTORY MODAL */}
+      <Modal
+        visible={historyModalOpen}
+        animationType="slide"
+        transparent={false}
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setHistoryModalOpen(false)}
+      >
+        <ModalSafeContainer style={styles.modalRoot}>
+          <View style={styles.modalHeader}>
+            <Pressable
+              onPress={() => setHistoryModalOpen(false)}
+              style={styles.modalBackBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Close History"
+            >
+              <Feather name="arrow-left" size={20} color={Colors.textPrimary} />
+            </Pressable>
+            <Text style={styles.modalTitle}>History</Text>
+            {playbackHistory.length > 0 ? (
+              <Pressable
+                onPress={async () => {
+                  await clearPlaybackHistory();
+                  showToast('Cleared watch & listening history');
+                }}
+                hitSlop={8}
+                style={styles.clearBtn}
+              >
+                <Text style={styles.clearBtnText}>Clear all</Text>
+              </Pressable>
+            ) : (
+              <View style={{ width: 56 }} />
+            )}
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalListContent}>
+            {playbackHistory.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Feather name="clock" size={26} color={Colors.textMuted} />
+                <Text style={styles.emptyTitle}>Nothing played yet</Text>
+                <Text style={styles.emptySub}>
+                  Songs, videos, and Shorts you play will appear here for one-tap resume.
+                </Text>
+              </View>
+            ) : (
+              playbackHistory.map((item) => (
+                <Pressable
+                  key={`modal-${item.kind}-${item.id}`}
+                  onPress={() => {
+                    setHistoryModalOpen(false);
+                    openHistoryItem(item);
+                  }}
+                  style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
+                >
+                  <StudioImage source={{ uri: item.thumbnail }} style={styles.listThumb} contentFit="cover" />
+                  <View style={styles.listMeta}>
+                    <Text style={styles.listTitle} numberOfLines={1}>
+                      {item.title}
+                    </Text>
+                    <Text style={styles.listSub} numberOfLines={1}>
+                      {item.subtitle} · {item.kind === 'music' ? 'Song' : item.kind === 'short' ? 'Short' : 'Video'}
+                    </Text>
+                  </View>
+                  <Feather name="play" size={16} color={Colors.textSecondary} />
+                </Pressable>
+              ))
+            )}
+          </ScrollView>
+        </ModalSafeContainer>
+      </Modal>
+
+      {/* LIKED MUSIC MODAL */}
+      <Modal
+        visible={likedModalOpen}
+        animationType="slide"
+        transparent={false}
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setLikedModalOpen(false)}
+      >
+        <ModalSafeContainer style={styles.modalRoot}>
+          <View style={styles.modalHeader}>
+            <Pressable
+              onPress={() => setLikedModalOpen(false)}
+              style={styles.modalBackBtn}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Close Liked Music"
+            >
+              <Feather name="arrow-left" size={20} color={Colors.textPrimary} />
+            </Pressable>
+            <Text style={styles.modalTitle}>Liked Music</Text>
+            {likedSongs.length > 0 ? (
+              <Pressable
+                onPress={() => {
+                  setLikedModalOpen(false);
+                  playMusicTrack(likedSongs[0], likedSongs, true);
+                }}
+                style={styles.playAllBtn}
+              >
+                <Feather name="play" size={12} color={Colors.background} />
+                <Text style={styles.playAllText}>Play all</Text>
+              </Pressable>
+            ) : (
+              <View style={{ width: 64 }} />
+            )}
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalListContent}>
+            {likedSongs.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Feather name="heart" size={26} color={Colors.ytRed} />
+                <Text style={styles.emptyTitle}>No liked songs yet</Text>
+                <Text style={styles.emptySub}>
+                  Tap the heart icon on any song in Music or the audio player to build your collection.
+                </Text>
+              </View>
+            ) : (
+              likedSongs.map((song) => {
+                const isPlayingThis = playerMode === 'music' && currentMusicSong?.id === song.id;
+                return (
+                  <Pressable
+                    key={`liked-${song.id}`}
+                    onPress={() => {
+                      setLikedModalOpen(false);
+                      playMusicTrack(song, likedSongs, true);
+                    }}
+                    style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
+                  >
+                    <StudioImage source={{ uri: song.thumbnail }} style={styles.listThumb} contentFit="cover" />
+                    <View style={styles.listMeta}>
+                      <Text
+                        style={[styles.listTitle, isPlayingThis && { color: Colors.accentBlue }]}
+                        numberOfLines={1}
+                      >
+                        {song.title}
+                      </Text>
+                      <Text style={styles.listSub} numberOfLines={1}>
+                        {song.artist}{song.duration ? ` · ${song.duration}` : ''}
+                      </Text>
+                    </View>
+                    <Pressable
+                      onPress={async (e) => {
+                        e.stopPropagation();
+                        await toggleLikedSong(song);
+                        showToast(`Removed ${song.title}`);
+                      }}
+                      hitSlop={10}
+                      style={{ padding: 6 }}
+                    >
+                      <Feather name="heart" size={17} color={Colors.ytRed} />
+                    </Pressable>
+                  </Pressable>
+                );
+              })
+            )}
+
+            <Text style={styles.modalSectionLabel}>SUGGESTED FROM @RAOPRIME</Text>
+            {ytmSongs.slice(0, 6).map((song) => {
+              const plays = formatHighlightedPlays(song.plays, song.showPlays);
+              return (
+                <Pressable
+                  key={`sug-${song.id}`}
+                  onPress={() => {
+                    setLikedModalOpen(false);
+                    playMusicTrack(song, ytmSongs, true);
+                  }}
+                  style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
+                >
+                  <StudioImage source={{ uri: song.thumbnail }} style={styles.listThumb} contentFit="cover" />
+                  <View style={styles.listMeta}>
+                    <Text style={styles.listTitle} numberOfLines={1}>
+                      {song.title}
+                    </Text>
+                    <Text style={styles.listSub} numberOfLines={1}>
+                      {song.artist}{plays ? ` · ${plays}` : ''}
+                    </Text>
+                  </View>
+                  <Feather name="play" size={16} color={Colors.textSecondary} />
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </ModalSafeContainer>
+      </Modal>
+
+      {/* SAVED MIXES MODAL */}
       <Modal
         visible={savedModalOpen}
         animationType="slide"
@@ -527,129 +717,72 @@ export function YouScreen() {
         navigationBarTranslucent
         onRequestClose={() => setSavedModalOpen(false)}
       >
-        <ModalSafeContainer style={styles.subModalRoot}>
-          <View style={styles.subModalHeader}>
+        <ModalSafeContainer style={styles.modalRoot}>
+          <View style={styles.modalHeader}>
             <Pressable
               onPress={() => setSavedModalOpen(false)}
-              style={styles.subHeaderBack}
+              style={styles.modalBackBtn}
+              hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Back to Profile"
+              accessibilityLabel="Close Saved Mixes"
             >
-              <Feather name="chevron-left" size={22} color={Colors.textPrimary} />
+              <Feather name="arrow-left" size={20} color={Colors.textPrimary} />
             </Pressable>
-            <Text style={styles.subHeaderTitle}>Saved Library</Text>
-            <View style={{ width: 40 }} />
+            <Text style={styles.modalTitle}>Saved Mixes</Text>
+            <View style={{ width: 38 }} />
           </View>
 
-          <ScrollView contentContainerStyle={styles.subScrollBody} showsVerticalScrollIndicator={false}>
-            <Text style={styles.subSectionLabel}>Saved 4-Stem Mixes ({savedStemTracks.length})</Text>
+          <ScrollView contentContainerStyle={styles.modalListContent}>
             {savedStemTracks.length === 0 ? (
-              <View style={styles.subEmptyBox}>
-                <Feather name="heart" size={24} color={Colors.textMuted} />
-                <Text style={styles.subEmptyTitle}>No saved stems yet</Text>
-                <Text style={styles.subEmptySub}>
-                  Tap the heart icon inside Mix Lab on any 4-stem track to bookmark it here.
+              <View style={styles.emptyCard}>
+                <Feather name="sliders" size={26} color={Colors.textMuted} />
+                <Text style={styles.emptyTitle}>No saved studio mixes yet</Text>
+                <Text style={styles.emptySub}>
+                  Heart any interactive mix under Music → Mixer to keep it here.
                 </Text>
-                <TactilePressable
-                  onPress={() => {
-                    setSavedModalOpen(false);
-                    setActiveTab('music');
-                  }}
-                  style={styles.subEmptyBtn}
-                >
-                  <Text style={styles.subEmptyBtnText}>Explore Mix Lab</Text>
-                </TactilePressable>
               </View>
             ) : (
-              <View style={styles.subCardList}>
-                {savedStemTracks.map((track, idx) => {
-                  const catalogIdx = Math.max(
-                    0,
-                    RAOPRIME_TRACKS.findIndex((t) => t.slug === track.slug),
-                  );
-                  return (
-                    <View key={track.slug}>
-                      {idx > 0 ? <HairlineDivider insetHorizontal={66} /> : null}
-                      <Pressable
-                        onPress={() => {
-                          selectTrack(catalogIdx, true);
-                          setSavedModalOpen(false);
-                          setActiveTab('music');
-                        }}
-                        style={styles.subItemRow}
-                      >
-                        <StudioImage
-                          source={BrandAssets.covers[track.slug] || BrandAssets.logo}
-                          style={styles.subThumb}
-                        />
-                        <View style={styles.rowTextCol}>
-                          <Text style={styles.rowTitle} numberOfLines={1}>
-                            {track.title}
-                          </Text>
-                          <Text style={styles.rowSub} numberOfLines={1}>
-                            {track.genre} · {formatDurationSeconds(track.durationSec)}
-                          </Text>
-                        </View>
-                        <Pressable
-                          onPress={() => toggleSavedTrack(track.slug)}
-                          hitSlop={10}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Remove ${track.title} from saved`}
-                        >
-                          <Feather name="heart" size={17} color={Colors.ytRed} />
-                        </Pressable>
-                      </Pressable>
-                    </View>
-                  );
-                })}
-              </View>
-            )}
-
-            <Text style={[styles.subSectionLabel, { marginTop: 22 }]}>
-              @raoprime Official YouTube Music
-            </Text>
-            <View style={styles.subCardList}>
-              {ytmQuickList.map((song, idx) => {
-                const playsText = formatHighlightedPlays(song.plays, song.showPlays);
+              savedStemTracks.map((track) => {
+                const trackIdx = RAOPRIME_TRACKS.findIndex((t) => t.slug === track.slug);
+                const cover = BrandAssets.covers[track.slug] || BrandAssets.logo;
                 return (
-                  <View key={song.id}>
-                    {idx > 0 ? <HairlineDivider insetHorizontal={66} /> : null}
+                  <Pressable
+                    key={track.slug}
+                    onPress={() => {
+                      setSavedModalOpen(false);
+                      selectTrack(Math.max(0, trackIdx), true);
+                    }}
+                    style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
+                  >
+                    <StudioImage source={cover} style={styles.listThumb} />
+                    <View style={styles.listMeta}>
+                      <Text style={styles.listTitle} numberOfLines={1}>
+                        {track.title}
+                      </Text>
+                      <Text style={styles.listSub} numberOfLines={1}>
+                        {track.artist} · {formatDurationSeconds(track.durationSec)}
+                      </Text>
+                    </View>
                     <Pressable
-                      onPress={() => {
-                        setSavedModalOpen(false);
-                        setActiveWatchVideo({
-                          id: song.id,
-                          title: `${song.title} — ${song.artist}`,
-                          thumbnail: song.thumbnail,
-                          views: song.plays,
-                          showViews: song.showPlays,
-                          tag: 'YouTube Music',
-                          duration: song.duration,
-                        });
+                      onPress={async (e) => {
+                        e.stopPropagation();
+                        await toggleSavedTrack(track.slug);
+                        showToast(`Removed ${track.title}`);
                       }}
-                      style={styles.subItemRow}
+                      hitSlop={8}
+                      style={{ padding: 6 }}
                     >
-                      <StudioImage source={{ uri: song.thumbnail }} style={styles.subThumb} />
-                      <View style={styles.rowTextCol}>
-                        <Text style={styles.rowTitle} numberOfLines={1}>
-                          {song.title}
-                        </Text>
-                        <Text style={styles.rowSub} numberOfLines={1}>
-                          {song.artist}
-                          {playsText ? ` · ${playsText}` : ''}
-                        </Text>
-                      </View>
-                      <Feather name="play-circle" size={18} color={Colors.accentWhite} />
+                      <Feather name="heart" size={17} color={Colors.ytRed} />
                     </Pressable>
-                  </View>
+                  </Pressable>
                 );
-              })}
-            </View>
+              })
+            )}
           </ScrollView>
         </ModalSafeContainer>
       </Modal>
 
-      {/* In-Profile Submitted Demos Modal */}
+      {/* MY DEMOS MODAL */}
       <Modal
         visible={demosModalOpen}
         animationType="slide"
@@ -658,91 +791,76 @@ export function YouScreen() {
         navigationBarTranslucent
         onRequestClose={() => setDemosModalOpen(false)}
       >
-        <ModalSafeContainer style={styles.subModalRoot}>
-          <View style={styles.subModalHeader}>
+        <ModalSafeContainer style={styles.modalRoot}>
+          <View style={styles.modalHeader}>
             <Pressable
               onPress={() => setDemosModalOpen(false)}
-              style={styles.subHeaderBack}
+              style={styles.modalBackBtn}
+              hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Back to Profile"
+              accessibilityLabel="Close My Demos"
             >
-              <Feather name="chevron-left" size={22} color={Colors.textPrimary} />
+              <Feather name="arrow-left" size={20} color={Colors.textPrimary} />
             </Pressable>
-            <Text style={styles.subHeaderTitle}>My Demos ({submittedDemos.length})</Text>
+            <Text style={styles.modalTitle}>My Demos</Text>
             <Pressable
               onPress={() => {
                 setDemosModalOpen(false);
                 setActiveTab('demo');
               }}
-              hitSlop={8}
-              style={styles.headerTextBtn}
+              style={styles.playAllBtn}
             >
-              <Text style={styles.headerTextBtnLabel}>New Demo</Text>
+              <Feather name="plus" size={13} color={Colors.background} />
+              <Text style={styles.playAllText}>Pitch</Text>
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.subScrollBody} showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={styles.modalListContent}>
             {submittedDemos.length === 0 ? (
-              <View style={styles.subEmptyBox}>
-                <Feather name="upload-cloud" size={26} color={Colors.textMuted} />
-                <Text style={styles.subEmptyTitle}>No demos pitched yet</Text>
-                <Text style={styles.subEmptySub}>
-                  Send your WAV mix, vocal take, or private streaming link straight to the Studio A&amp;R desk.
+              <View style={styles.emptyCard}>
+                <Feather name="mic" size={26} color={Colors.textMuted} />
+                <Text style={styles.emptyTitle}>No demos pitched yet</Text>
+                <Text style={styles.emptySub}>
+                  Send your vocals, rough mixes, or beats directly to Raoprime Studio.
                 </Text>
-                <TactilePressable
+                <Pressable
                   onPress={() => {
                     setDemosModalOpen(false);
                     setActiveTab('demo');
                   }}
-                  style={styles.subEmptyBtn}
+                  style={styles.emptyPrimaryBtn}
                 >
-                  <Text style={styles.subEmptyBtnText}>Upload First Track</Text>
-                </TactilePressable>
+                  <Text style={styles.emptyPrimaryText}>Submit a Demo</Text>
+                </Pressable>
               </View>
             ) : (
-              <View style={styles.subCardList}>
-                {submittedDemos.map((demo, idx) => {
-                  const statusText = formatDemoStatusLabel(demo.status);
-                  const isShortlisted = statusText === 'Shortlisted';
-                  return (
-                    <View key={demo.id}>
-                      {idx > 0 ? <HairlineDivider insetHorizontal={Spacing.lg} /> : null}
-                      <View style={styles.demoItemRow}>
-                        <View style={[styles.iconWell, { backgroundColor: Colors.accentBlueMuted }]}>
-                          <Feather name="music" size={16} color={Colors.accentBlue} />
-                        </View>
-                        <View style={styles.rowTextCol}>
-                          <Text style={styles.rowTitle} numberOfLines={1}>
-                            {demo.trackTitle}
-                          </Text>
-                          <Text style={styles.rowSub} numberOfLines={1}>
-                            {demo.genre} · {formatTimeShort(demo.submittedAt)}
-                            {demo.fileName ? ` · ${demo.fileName}` : ''}
-                          </Text>
-                        </View>
-                        <View
-                          style={[
-                            styles.statusTag,
-                            isShortlisted && {
-                              backgroundColor: Colors.accentGreenSoft,
-                              borderColor: Colors.accentGreen,
-                            },
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.statusTagText,
-                              isShortlisted && { color: Colors.accentGreen },
-                            ]}
-                          >
-                            {statusText}
-                          </Text>
-                        </View>
-                      </View>
+              submittedDemos.map((demo) => {
+                const statusLabel = formatDemoStatusLabel(demo.status);
+                const cleanStatus = String(demo.status || '').toLowerCase();
+                const statusColor =
+                  cleanStatus.includes('shortlist')
+                    ? Colors.accentGreen
+                    : cleanStatus.includes('review') && cleanStatus !== 'in a&r review'
+                      ? Colors.accentBlue
+                      : Colors.accentAmber;
+                return (
+                  <View key={demo.id} style={styles.demoCard}>
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={styles.listTitle} numberOfLines={1}>
+                        {demo.trackTitle}
+                      </Text>
+                      <Text style={styles.listSub} numberOfLines={1}>
+                        {demo.genre} · {formatTimeShort(demo.submittedAt)}
+                      </Text>
                     </View>
-                  );
-                })}
-              </View>
+                    <View style={[styles.demoStatusBadge, { borderColor: `${statusColor}66` }]}>
+                      <Text style={[styles.demoStatusText, { color: statusColor }]}>
+                        {statusLabel}
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })
             )}
           </ScrollView>
         </ModalSafeContainer>
@@ -760,474 +878,438 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingBottom: 140,
-  },
-  heroWrap: {
-    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
-    paddingBottom: Spacing.sm,
+    paddingBottom: 110,
+    gap: Spacing.lg,
   },
-  heroCard: {
-    backgroundColor: 'rgba(18, 18, 23, 0.92)',
-    borderRadius: Radii.xl,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    padding: Spacing.lg,
-    gap: 14,
-  },
-  heroTopRow: {
+  identityHeader: {
+    paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 15,
+    gap: 14,
   },
-  avatarTapWrap: {
+  avatarWrap: {
     position: 'relative',
   },
-  cameraCornerBadge: {
+  avatarEditDot: {
     position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    right: -1,
+    bottom: -1,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     backgroundColor: Colors.surfaceElevated,
     borderWidth: 1.5,
     borderColor: Colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  identityMetaCol: {
+  identityTextCol: {
     flex: 1,
-    gap: 4,
+    minWidth: 0,
+    gap: 3,
   },
-  nameBadgeRow: {
+  nameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
   },
-  profileName: {
-    fontSize: 21,
-    lineHeight: 26,
+  displayName: {
     fontFamily: Fonts.displayBold,
+    fontSize: 21,
     color: Colors.textPrimary,
-    letterSpacing: -0.35,
+    letterSpacing: -0.4,
     flexShrink: 1,
   },
-  handleChipRow: {
+  handlePressable: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    gap: 3,
+    alignSelf: 'flex-start',
   },
-  rolePill: {
-    backgroundColor: Colors.surfaceElevated,
-    borderRadius: Radii.pill,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-  },
-  rolePillText: {
-    fontSize: 11,
+  handleText: {
     fontFamily: Fonts.bodyMedium,
-    color: Colors.textPrimary,
-  },
-  handleSub: {
-    fontSize: 12,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textSecondary,
-  },
-  bioPreview: {
     fontSize: 12.5,
-    lineHeight: 17.5,
-    fontFamily: Fonts.bodyRegular,
     color: Colors.textSecondary,
-    marginTop: 2,
   },
-  bioPlaceholder: {
+  bioLine: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12,
     color: Colors.textMuted,
   },
-  completenessBox: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.md,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    gap: 7,
-  },
-  completenessHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  completenessTitle: {
-    fontSize: 11.5,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.textSecondary,
-  },
-  completenessAction: {
-    fontSize: 11.5,
-    fontFamily: Fonts.bodySemiBold,
-    color: Colors.accentBlue,
-  },
-  completenessTrack: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: Colors.surfaceHighest,
-    overflow: 'hidden',
-  },
-  completenessFill: {
-    height: '100%',
-    borderRadius: 2,
-    backgroundColor: Colors.accentWhite,
-  },
-  guestBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    padding: 10,
-  },
-  guestBannerLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  guestBannerTitle: {
-    fontSize: 13,
-    fontFamily: Fonts.bodySemiBold,
-    color: Colors.textPrimary,
-  },
-  guestBannerSub: {
-    fontSize: 11.5,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textSecondary,
-  },
-  guestSignInBtn: {
-    backgroundColor: Colors.accentWhite,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: Radii.pill,
-  },
-  guestSignInText: {
-    fontSize: 12.5,
-    fontFamily: Fonts.bodySemiBold,
-    color: Colors.textInverse,
-  },
-  syncedPillRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.md,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  syncedPillText: {
-    flex: 1,
-    fontSize: 12,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.textSecondary,
-  },
-  actionPair: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  primaryActionBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surfaceHighest,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  primaryActionText: {
-    fontSize: 13.5,
-    fontFamily: Fonts.bodySemiBold,
-    color: Colors.textPrimary,
-  },
-  secondaryActionBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  secondaryActionText: {
-    fontSize: 13.5,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.textPrimary,
-  },
-  metricsWrap: {
-    flexDirection: 'row',
-    gap: 10,
+  actionPillsRow: {
     paddingHorizontal: Spacing.lg,
-    marginTop: Spacing.sm,
+    gap: 8,
   },
-  metricCard: {
-    flex: 1,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
+  quickPill: {
+    height: 34,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+    backgroundColor: Colors.surfaceElevated,
     borderWidth: HairlineWidth,
     borderColor: Colors.hairline,
-    paddingVertical: 12,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 2,
+    gap: 6,
   },
-  cardPressed: {
-    backgroundColor: Colors.surfaceElevated,
+  quickPillPressed: {
+    backgroundColor: Colors.surfaceHighest,
   },
-  metricNum: {
+  quickPillText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12.5,
+    color: Colors.textPrimary,
+  },
+  pillDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.accentGreen,
+  },
+  sectionBlock: {
+    gap: Spacing.md,
+  },
+  sectionHeaderRow: {
+    paddingHorizontal: Spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionTitle: {
+    fontFamily: Fonts.displaySemiBold,
     fontSize: 18,
-    lineHeight: 22,
-    fontFamily: Fonts.displayBold,
-    fontVariant: ['tabular-nums'],
     color: Colors.textPrimary,
+    letterSpacing: -0.3,
   },
-  metricLabel: {
-    fontSize: 11.5,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.textSecondary,
-  },
-  groupBlock: {
-    marginTop: 22,
-    paddingHorizontal: Spacing.lg,
-    gap: 8,
-  },
-  groupHeading: {
-    fontSize: 12,
-    fontFamily: Fonts.bodySemiBold,
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
-    paddingLeft: 4,
-  },
-  groupCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
+  viewAllChip: {
+    height: 28,
+    paddingHorizontal: 12,
+    borderRadius: 999,
     borderWidth: HairlineWidth,
     borderColor: Colors.hairline,
-    overflow: 'hidden',
-  },
-  groupRow: {
-    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 13,
+    justifyContent: 'center',
+  },
+  viewAllText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.textPrimary,
+  },
+  carouselRow: {
+    paddingHorizontal: Spacing.lg,
     gap: 12,
   },
-  rowPressed: {
-    backgroundColor: Colors.surfacePressed,
+  historyCard: {
+    width: 142,
+    gap: 6,
   },
-  iconWell: {
-    width: 32,
-    height: 32,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowTextCol: {
-    flex: 1,
-    gap: 2,
-  },
-  rowTitle: {
-    fontSize: 14.5,
-    lineHeight: 19,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.textPrimary,
-  },
-  rowSub: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textSecondary,
-  },
-  livePill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.accentGreenSoft,
-    borderRadius: Radii.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  offlinePill: {
+  historyThumbWrap: {
+    width: 142,
+    height: 82,
+    borderRadius: Radii.md,
+    overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
-  },
-  livePillText: {
-    fontSize: 11,
-    fontFamily: Fonts.bodySemiBold,
-    color: Colors.accentGreen,
-  },
-  updateDotPill: {
-    backgroundColor: Colors.accentGreen,
-    borderRadius: Radii.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2.5,
-  },
-  updateDotText: {
-    fontSize: 11,
-    fontFamily: Fonts.bodySemiBold,
-    color: Colors.textInverse,
-  },
-  channelsStrip: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: Spacing.lg,
-    marginTop: 22,
-  },
-  channelBtn: {
-    flex: 1,
-    height: 40,
-    borderRadius: Radii.lg,
-    backgroundColor: Colors.surface,
     borderWidth: HairlineWidth,
     borderColor: Colors.hairline,
+    position: 'relative',
+  },
+  historyThumb: {
+    width: '100%',
+    height: '100%',
+  },
+  historyKindTag: {
+    position: 'absolute',
+    bottom: 6,
+    left: 6,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
+    gap: 3,
+    backgroundColor: 'rgba(8, 8, 12, 0.84)',
+    paddingHorizontal: 6,
+    paddingVertical: 2.5,
+    borderRadius: 5,
   },
-  channelBtnText: {
-    fontSize: 12.5,
+  historyKindText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 9.5,
+    color: Colors.accentWhite,
+  },
+  historyDurTag: {
+    position: 'absolute',
+    bottom: 6,
+    right: 6,
+    backgroundColor: 'rgba(8, 8, 12, 0.84)',
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  historyDurText: {
     fontFamily: Fonts.bodyMedium,
+    fontSize: 9.5,
+    color: Colors.accentWhite,
+    fontVariant: ['tabular-nums'],
+  },
+  historyTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 12.5,
+    lineHeight: 16,
+    color: Colors.textPrimary,
+  },
+  historySub: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 11.5,
     color: Colors.textSecondary,
   },
-  subModalRoot: {
+  playlistCard: {
+    width: 152,
+    gap: 6,
+  },
+  playlistArtBox: {
+    width: 152,
+    height: 98,
+    borderRadius: Radii.md,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    overflow: 'hidden',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playlistBgArt: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    opacity: 0.42,
+  },
+  playlistArtOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(8, 8, 12, 0.32)',
+  },
+  playlistIconBadge: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playlistCountPill: {
+    position: 'absolute',
+    bottom: 7,
+    right: 7,
+    backgroundColor: 'rgba(8, 8, 12, 0.85)',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  playlistCountText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 11,
+    color: Colors.accentWhite,
+    fontVariant: ['tabular-nums'],
+  },
+  playlistTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 13.5,
+    color: Colors.textPrimary,
+  },
+  playlistSub: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 11.5,
+    color: Colors.textSecondary,
+  },
+  footerGroup: {
+    marginHorizontal: Spacing.lg,
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.lg,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    overflow: 'hidden',
+  },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  footerRowPressed: {
+    backgroundColor: Colors.surfaceElevated,
+  },
+  footerTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  footerTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  footerSub: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  updateDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: Colors.accentBlue,
+  },
+  modalRoot: {
     flex: 1,
     backgroundColor: Colors.background,
   },
-  subModalHeader: {
-    height: 56,
+  modalHeader: {
+    height: 54,
+    paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.sm,
     borderBottomWidth: HairlineWidth,
     borderBottomColor: Colors.hairline,
   },
-  subHeaderBack: {
-    width: 40,
-    height: 40,
+  modalBackBtn: {
+    width: 38,
+    height: 38,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  subHeaderTitle: {
-    fontSize: 17,
+  modalTitle: {
     fontFamily: Fonts.displaySemiBold,
+    fontSize: 17,
     color: Colors.textPrimary,
-    letterSpacing: -0.2,
   },
-  headerTextBtn: {
+  clearBtn: {
     paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingVertical: 5,
   },
-  headerTextBtnLabel: {
-    fontSize: 13.5,
+  clearBtnText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 13,
+    color: Colors.textSecondary,
+  },
+  playAllBtn: {
+    height: 30,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: Colors.accentWhite,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  playAllText: {
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.accentBlue,
+    fontSize: 12,
+    color: Colors.background,
   },
-  subScrollBody: {
+  modalListContent: {
     padding: Spacing.lg,
     paddingBottom: 60,
     gap: 10,
   },
-  subSectionLabel: {
-    fontSize: 12,
+  modalSectionLabel: {
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.textMuted,
-    textTransform: 'uppercase',
+    fontSize: 11,
     letterSpacing: 0.7,
-    marginBottom: 4,
+    color: Colors.textMuted,
+    marginTop: 10,
   },
-  subCardList: {
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 10,
+    borderRadius: Radii.md,
     backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
     borderWidth: HairlineWidth,
     borderColor: Colors.hairline,
-    overflow: 'hidden',
   },
-  subItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    gap: 12,
-  },
-  subThumb: {
-    width: 42,
-    height: 42,
-    borderRadius: Radii.sm,
-  },
-  demoItemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    gap: 12,
-  },
-  statusTag: {
-    borderRadius: Radii.pill,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
+  rowPressed: {
     backgroundColor: Colors.surfaceElevated,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
   },
-  statusTagText: {
-    fontSize: 11,
-    fontFamily: Fonts.bodyMedium,
+  listThumb: {
+    width: 48,
+    height: 48,
+    borderRadius: 8,
+    backgroundColor: Colors.surfaceElevated,
+  },
+  listMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  listTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 14,
+    color: Colors.textPrimary,
+  },
+  listSub: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12,
     color: Colors.textSecondary,
   },
-  subEmptyBox: {
-    backgroundColor: Colors.surface,
+  emptyCard: {
+    paddingVertical: 34,
+    paddingHorizontal: 24,
     borderRadius: Radii.lg,
+    backgroundColor: Colors.surface,
     borderWidth: HairlineWidth,
     borderColor: Colors.hairline,
-    padding: Spacing.xl,
     alignItems: 'center',
     gap: 8,
   },
-  subEmptyTitle: {
-    fontSize: 15,
+  emptyTitle: {
     fontFamily: Fonts.displaySemiBold,
+    fontSize: 16,
     color: Colors.textPrimary,
-    marginTop: 4,
   },
-  subEmptySub: {
-    fontSize: 12.5,
-    lineHeight: 18,
+  emptySub: {
     fontFamily: Fonts.bodyRegular,
+    fontSize: 13,
+    lineHeight: 19,
     color: Colors.textSecondary,
     textAlign: 'center',
   },
-  subEmptyBtn: {
+  emptyPrimaryBtn: {
     marginTop: 6,
-    backgroundColor: Colors.accentWhite,
+    height: 36,
     paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: Radii.pill,
+    borderRadius: 999,
+    backgroundColor: Colors.accentWhite,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  subEmptyBtnText: {
-    fontSize: 13,
+  emptyPrimaryText: {
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.textInverse,
+    fontSize: 13,
+    color: Colors.background,
+  },
+  demoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: Radii.md,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+  },
+  demoStatusBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: HairlineWidth,
+  },
+  demoStatusText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 11,
   },
 });

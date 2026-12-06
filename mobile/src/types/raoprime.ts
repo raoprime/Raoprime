@@ -44,6 +44,7 @@ export interface YouTubeMusicSong {
   id: string;
   title: string;
   artist: string;
+  album?: string;
   duration?: string;
   plays: number;
   showPlays?: boolean;
@@ -269,6 +270,18 @@ export interface AppPreferences {
   hapticsEnabled: boolean;
   autoPlayNextStem: boolean;
   defaultPlaybackRate: number;
+}
+
+export interface MediaHistoryItem {
+  id: string;
+  kind: 'music' | 'video' | 'short';
+  title: string;
+  subtitle: string;
+  thumbnail: string;
+  duration?: string;
+  views?: number;
+  ytMusicUrl?: string;
+  playedAt: string;
 }
 
 export interface LocalCacheSummary {

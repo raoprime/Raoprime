@@ -50,6 +50,7 @@ import type {
   AuthUser,
   ChatMessage,
   LocalCacheSummary,
+  MediaHistoryItem,
   ReplyQuote,
   ServerEndpointState,
   ServerMode,
@@ -150,6 +151,9 @@ interface AppContextValue {
   setActiveShortIndex: (idx: number | null) => void;
   activeStoryIndex: number | null;
   setActiveStoryIndex: (idx: number | null) => void;
+  playbackHistory: MediaHistoryItem[];
+  recordHistoryItem: (item: Omit<MediaHistoryItem, 'playedAt'>) => Promise<void>;
+  clearPlaybackHistory: () => Promise<void>;
   checkAppUpdate: (manual?: boolean) => Promise<void>;
   installAppUpdate: () => Promise<void>;
   preferences: AppPreferences;
@@ -215,9 +219,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isSupportOpen, setSupportOpen] = useState(false);
   const [supportInitialTopic, setSupportInitialTopic] = useState<string | null>(null);
   const [supportTickets, setSupportTickets] = useState<SupportTicketRecord[]>([]);
-  const [activeWatchVideo, setActiveWatchVideo] = useState<YouTubeVideoItem | null>(null);
+  const [activeWatchVideoState, setActiveWatchVideoState] = useState<YouTubeVideoItem | null>(null);
   const [activeShortIndex, setActiveShortIndex] = useState<number | null>(null);
   const [activeStoryIndex, setActiveStoryIndex] = useState<number | null>(null);
+  const [playbackHistory, setPlaybackHistory] = useState<MediaHistoryItem[]>([]);
   const [preferences, setPreferences] = useState<AppPreferences>({
     hapticsEnabled: true,
     autoPlayNextStem: true,
@@ -401,10 +406,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? await AppStorage.saveServerState('custom', initialUrlParams.baseUrl)
         : storedSrv;
 
-      const [storedProfile, cachedMsgs, summary] = await Promise.all([
+      const [storedProfile, cachedMsgs, summary, storedHistory] = await Promise.all([
         AppStorage.loadProfile(storedRoom),
         AppStorage.loadCachedMessages(storedRoom),
         AppStorage.getCacheSummary(storedRoom),
+        AppStorage.loadMediaHistory(),
       ]);
 
       if (!active) return;
@@ -413,6 +419,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAuthToken(storedAuth.token);
       }
 
+      setPlaybackHistory(storedHistory);
       setHapticsEnabled(storedPrefs.hapticsEnabled);
       setPreferences(storedPrefs);
       setCacheSummary(summary);
@@ -1072,6 +1079,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .then((res) => {
         if (!active || !res.user) return;
         setAuthUser(res.user);
+        if (res.profile) {
+          setProfile((prev) => {
+            const merged: UserProfile = {
+              ...prev,
+              chatId: res.user!.chatId || prev.chatId,
+              name: res.profile?.name ?? res.user!.displayName ?? prev.name,
+              role: res.profile?.role ?? res.user!.role ?? prev.role,
+              bio: res.profile?.bio ?? prev.bio,
+              photoUrl: res.profile?.photoUrl ?? res.user!.photoUrl ?? prev.photoUrl,
+              email: res.profile?.email ?? prev.email,
+              phoneNumber: res.profile?.phoneNumber ?? prev.phoneNumber,
+              verified: Boolean(res.user!.verified ?? prev.verified),
+              status: res.user!.verified ? 'verified' : 'account',
+              provider: 'username',
+            };
+            AppStorage.saveProfile(merged);
+            return merged;
+          });
+        }
         if (res.user.chatId && res.user.chatId !== chatIdRef.current) {
           AppStorage.setChatId(res.user.chatId).then((savedRoom) => {
             if (!active) return;
@@ -1083,12 +1109,42 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         if (err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 401) {
           AppStorage.saveAuthSession(null, null);
           setAuthToken(null);
+          setAuthUser(null);
         }
       });
     return () => {
       active = false;
     };
   }, [authToken, authUser, hydrated, serverState.resolvedUrl]);
+
+  const recordHistoryItem = useCallback(async (item: Omit<MediaHistoryItem, 'playedAt'>) => {
+    const next = await AppStorage.addMediaHistoryItem(item);
+    setPlaybackHistory(next);
+  }, []);
+
+  const clearPlaybackHistory = useCallback(async () => {
+    await AppStorage.clearMediaHistory();
+    setPlaybackHistory([]);
+    showToast('Playback history cleared');
+  }, [showToast]);
+
+  const setActiveWatchVideo = useCallback(
+    (vid: YouTubeVideoItem | null) => {
+      setActiveWatchVideoState(vid);
+      if (vid) {
+        recordHistoryItem({
+          id: vid.id,
+          kind: vid.isShort ? 'short' : 'video',
+          title: vid.title,
+          subtitle: vid.tag || 'Raoprime Studio',
+          thumbnail: vid.thumbnail,
+          duration: vid.duration,
+          views: vid.views,
+        });
+      }
+    },
+    [recordHistoryItem],
+  );
 
   useEffect(() => {
     if (!hydrated) return;
@@ -1183,12 +1239,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       refreshSupportTickets,
       createSupportTicket,
       setSupportTicketStatus,
-      activeWatchVideo,
+      activeWatchVideo: activeWatchVideoState,
       setActiveWatchVideo,
       activeShortIndex,
       setActiveShortIndex,
       activeStoryIndex,
       setActiveStoryIndex,
+      playbackHistory,
+      recordHistoryItem,
+      clearPlaybackHistory,
       checkAppUpdate,
       installAppUpdate,
       preferences,
@@ -1257,9 +1316,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       refreshSupportTickets,
       createSupportTicket,
       setSupportTicketStatus,
-      activeWatchVideo,
+      activeWatchVideoState,
+      setActiveWatchVideo,
       activeShortIndex,
       activeStoryIndex,
+      playbackHistory,
+      recordHistoryItem,
+      clearPlaybackHistory,
       checkAppUpdate,
       installAppUpdate,
       preferences,

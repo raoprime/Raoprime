@@ -31,7 +31,7 @@ export function SearchModal() {
     setActiveShortIndex,
     setActiveTab,
   } = useApp();
-  const { tracks, selectTrack } = useAudioStudio();
+  const { tracks, selectTrack, playMusicTrack } = useAudioStudio();
 
   const [query, setQuery] = useState('');
 
@@ -87,7 +87,7 @@ export function SearchModal() {
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Search videos, clips, or stems"
+              placeholder="Search music, videos, or shorts"
               placeholderTextColor={Colors.textMuted}
               autoFocus
               returnKeyType="search"
@@ -154,15 +154,7 @@ export function SearchModal() {
                       scaleTo={0.985}
                       onPress={() => {
                         setSearchOpen(false);
-                        setActiveWatchVideo({
-                          id: song.id,
-                          title: `${song.title} — ${song.artist}`,
-                          thumbnail: song.thumbnail,
-                          views: song.plays,
-                          showViews: song.showPlays,
-                          tag: 'YouTube Music',
-                          duration: song.duration,
-                        });
+                        playMusicTrack(song, musicSongs, true);
                       }}
                       style={styles.rowItem}
                     >
@@ -188,7 +180,7 @@ export function SearchModal() {
 
           {results.tracks.length > 0 ? (
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Demo Mix Lab</Text>
+              <Text style={styles.sectionLabel}>Studio Mixes</Text>
               {results.tracks.map((track, idx) => {
                 const trackIdx = tracks.findIndex((t) => t.slug === track.slug);
                 const cover = BrandAssets.covers[track.slug] || BrandAssets.logo;
@@ -225,7 +217,7 @@ export function SearchModal() {
 
           {results.shorts.length > 0 ? (
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Portrait Clips</Text>
+              <Text style={styles.sectionLabel}>Shorts</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}

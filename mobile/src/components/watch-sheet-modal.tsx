@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useMemo, useRef } from 'react';
+import { Animated, Modal, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
@@ -28,6 +28,49 @@ export function WatchSheetModal() {
     showToast,
   } = useApp();
   const { setFullPlayerOpen } = useAudioStudio();
+
+  const swipeDismissY = useRef(new Animated.Value(0)).current;
+  const closeWatchRef = useRef(() => setActiveWatchVideo(null));
+  closeWatchRef.current = () => setActiveWatchVideo(null);
+
+  const dragResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, gs) =>
+          gs.dy > 10 && Math.abs(gs.dy) > Math.abs(gs.dx) * 1.4,
+        onPanResponderMove: (_, gs) => {
+          swipeDismissY.setValue(Math.max(0, gs.dy));
+        },
+        onPanResponderRelease: (_, gs) => {
+          if (gs.dy > 105 || gs.vy > 0.65) {
+            Animated.timing(swipeDismissY, {
+              toValue: 460,
+              duration: 160,
+              useNativeDriver: true,
+            }).start(() => {
+              swipeDismissY.setValue(0);
+              closeWatchRef.current();
+            });
+          } else {
+            Animated.spring(swipeDismissY, {
+              toValue: 0,
+              damping: 22,
+              stiffness: 260,
+              useNativeDriver: true,
+            }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(swipeDismissY, {
+            toValue: 0,
+            damping: 22,
+            stiffness: 260,
+            useNativeDriver: true,
+          }).start();
+        },
+      }),
+    [swipeDismissY],
+  );
 
   const { videos } = useMemo(() => splitYoutubeFeed(youtubeFeed), [youtubeFeed]);
 
@@ -60,8 +103,21 @@ export function WatchSheetModal() {
       onRequestClose={() => setActiveWatchVideo(null)}
     >
       <ModalSafeContainer style={styles.root}>
-        {/* Top 16:9 In-App Video Frame */}
-        <View style={styles.playerBox}>
+        <Animated.View
+          style={[
+            { flex: 1 },
+            {
+              transform: [{ translateY: swipeDismissY }],
+              opacity: swipeDismissY.interpolate({
+                inputRange: [0, 320],
+                outputRange: [1, 0.35],
+                extrapolate: 'clamp',
+              }),
+            },
+          ]}
+        >
+        {/* Top 16:9 In-App Video Frame (Swipe down to minimize) */}
+        <View {...dragResponder.panHandlers} style={styles.playerBox}>
           <EmbedVideoFrame
             key={activeWatchVideo.id}
             videoId={activeWatchVideo.id}
@@ -185,6 +241,7 @@ export function WatchSheetModal() {
             </View>
           ) : null}
         </ScrollView>
+        </Animated.View>
       </ModalSafeContainer>
     </Modal>
   );

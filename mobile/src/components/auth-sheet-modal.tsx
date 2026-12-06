@@ -66,8 +66,8 @@ export function AuthSheetModal() {
       setUsernameStatus({ text: '', ok: null });
       return;
     }
-    if (!/^[a-z][a-z0-9_]{2,23}$/.test(clean)) {
-      setUsernameStatus({ text: '3-24 chars (a-z, 0-9, _)', ok: false });
+    if (!/^[a-z][a-z0-9_.-]{2,31}$/.test(clean) || /\.\./.test(clean) || /[._-]$/.test(clean)) {
+      setUsernameStatus({ text: '3-32 chars (a-z, 0-9, _, -, .)', ok: false });
       return;
     }
     setUsernameStatus({ text: 'Checking...', ok: null });
