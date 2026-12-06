@@ -112,7 +112,7 @@ interface AppContextValue {
   youtubeFeed: YouTubeFeedResponse | null;
   youtubeLoading: boolean;
   youtubeError: string | null;
-  refreshYoutube: () => Promise<void>;
+  refreshYoutube: (force?: boolean) => Promise<void>;
   updateInfo: AppUpdateInfo | null;
   isUpdateAvailable: boolean;
   isCheckingUpdate: boolean;
@@ -147,6 +147,12 @@ interface AppContextValue {
   ) => Promise<{ ok: boolean; error?: string }>;
   activeWatchVideo: YouTubeVideoItem | null;
   setActiveWatchVideo: (vid: YouTubeVideoItem | null) => void;
+  isWatchMinimized: boolean;
+  setWatchMinimized: (min: boolean) => void;
+  subscribedToChannel: boolean;
+  toggleSubscribeChannel: () => Promise<void>;
+  likedVideoIds: string[];
+  toggleLikeVideo: (videoId: string) => Promise<boolean>;
   activeShortIndex: number | null;
   setActiveShortIndex: (idx: number | null) => void;
   activeStoryIndex: number | null;
@@ -220,6 +226,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [supportInitialTopic, setSupportInitialTopic] = useState<string | null>(null);
   const [supportTickets, setSupportTickets] = useState<SupportTicketRecord[]>([]);
   const [activeWatchVideoState, setActiveWatchVideoState] = useState<YouTubeVideoItem | null>(null);
+  const [isWatchMinimized, setWatchMinimized] = useState(false);
+  const [subscribedToChannel, setSubscribedToChannel] = useState(false);
+  const [likedVideoIds, setLikedVideoIds] = useState<string[]>([]);
   const [activeShortIndex, setActiveShortIndex] = useState<number | null>(null);
   const [activeStoryIndex, setActiveStoryIndex] = useState<number | null>(null);
   const [playbackHistory, setPlaybackHistory] = useState<MediaHistoryItem[]>([]);
@@ -282,11 +291,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Stable callback ref avoids recreating & aborting chat fetches when YouTube feed hydrates
-  const loadYoutube = useCallback(async (baseUrl: string, signal?: AbortSignal) => {
+  const loadYoutube = useCallback(async (baseUrl: string, signal?: AbortSignal, forceRefresh = false) => {
     if (!hasYoutubeFeedRef.current) setYoutubeLoading(true);
     setYoutubeError(null);
     try {
-      const data = await fetchYoutubeFeed(baseUrl, signal);
+      const data = await fetchYoutubeFeed(baseUrl, signal, forceRefresh);
       hasYoutubeFeedRef.current = true;
       setYoutubeFeed(data);
       await AppStorage.saveCachedYoutubeFeed(data);
@@ -406,11 +415,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? await AppStorage.saveServerState('custom', initialUrlParams.baseUrl)
         : storedSrv;
 
-      const [storedProfile, cachedMsgs, summary, storedHistory] = await Promise.all([
+      const [storedProfile, cachedMsgs, summary, storedHistory, storedLikedVideos, storedSub] = await Promise.all([
         AppStorage.loadProfile(storedRoom),
         AppStorage.loadCachedMessages(storedRoom),
         AppStorage.getCacheSummary(storedRoom),
         AppStorage.loadMediaHistory(),
+        AppStorage.loadLikedVideos(),
+        AppStorage.loadSubscribedChannel(),
       ]);
 
       if (!active) return;
@@ -419,6 +430,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAuthToken(storedAuth.token);
       }
 
+      setLikedVideoIds(storedLikedVideos);
+      setSubscribedToChannel(storedSub);
       setPlaybackHistory(storedHistory);
       setHapticsEnabled(storedPrefs.hapticsEnabled);
       setPreferences(storedPrefs);
@@ -810,8 +823,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await loadRoomData(serverState.resolvedUrl, chatId);
   }, [chatId, loadRoomData, serverState.resolvedUrl]);
 
-  const refreshYoutube = useCallback(async () => {
-    await loadYoutube(serverState.resolvedUrl);
+  const refreshYoutube = useCallback(async (force = false) => {
+    await loadYoutube(serverState.resolvedUrl, undefined, force);
   }, [loadYoutube, serverState.resolvedUrl]);
 
   const checkAppUpdate = useCallback(
@@ -1132,6 +1145,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (vid: YouTubeVideoItem | null) => {
       setActiveWatchVideoState(vid);
       if (vid) {
+        setWatchMinimized(false);
         recordHistoryItem({
           id: vid.id,
           kind: vid.isShort ? 'short' : 'video',
@@ -1141,9 +1155,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           duration: vid.duration,
           views: vid.views,
         });
+      } else {
+        setWatchMinimized(false);
       }
     },
     [recordHistoryItem],
+  );
+
+  const toggleSubscribeChannel = useCallback(async () => {
+    const next = !subscribedToChannel;
+    setSubscribedToChannel(next);
+    await AppStorage.setSubscribedChannel(next);
+    triggerSuccessHaptic();
+    showToast(next ? 'Subscribed to @raoprime' : 'Unsubscribed');
+  }, [showToast, subscribedToChannel]);
+
+  const toggleLikeVideo = useCallback(
+    async (videoId: string) => {
+      const { liked, list } = await AppStorage.toggleLikedVideo(videoId);
+      setLikedVideoIds(list);
+      if (liked) triggerSuccessHaptic();
+      showToast(liked ? 'Added to Liked videos' : 'Removed like');
+      return liked;
+    },
+    [showToast],
   );
 
   useEffect(() => {
@@ -1241,6 +1276,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSupportTicketStatus,
       activeWatchVideo: activeWatchVideoState,
       setActiveWatchVideo,
+      isWatchMinimized,
+      setWatchMinimized,
+      subscribedToChannel,
+      toggleSubscribeChannel,
+      likedVideoIds,
+      toggleLikeVideo,
       activeShortIndex,
       setActiveShortIndex,
       activeStoryIndex,
@@ -1318,6 +1359,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSupportTicketStatus,
       activeWatchVideoState,
       setActiveWatchVideo,
+      isWatchMinimized,
+      subscribedToChannel,
+      toggleSubscribeChannel,
+      likedVideoIds,
+      toggleLikeVideo,
       activeShortIndex,
       activeStoryIndex,
       playbackHistory,

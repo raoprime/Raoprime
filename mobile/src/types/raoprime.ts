@@ -88,6 +88,8 @@ export interface YouTubeFeedResponse {
   musicSongs?: YouTubeMusicSong[];
   musicAlbums?: YouTubeMusicAlbum[];
   musicChannelUrl?: string;
+  syncedAt?: string;
+  directAudioAvailable?: boolean;
 }
 
 export interface AuthUser {

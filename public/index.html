@@ -392,7 +392,11 @@
               <i data-lucide="search" class="w-3.5 h-3.5 text-[#8E918F] shrink-0"></i>
               <input id="ytMusicSearchInput" type="search" oninput="filterYoutubeMusicCatalog(this.value)" placeholder="Search songs..." class="w-full bg-transparent text-xs text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
             </div>
-            <a href="https://music.youtube.com/channel/UCjQBwogDQpqaFnS7e_qNYSQ" target="_blank" rel="noopener noreferrer" class="press-btn px-4 py-2 rounded-full bg-[#FF0033] hover:bg-[#E0002D] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+            <button type="button" onclick="loadLiveYoutubeFeed(true)" id="ytmWebSyncBtn" class="press-btn px-3.5 py-2 rounded-full bg-[#272727] hover:bg-[#3A3A3A] text-white text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Sync Music</span>
+            </button>
+            <a href="https://music.youtube.com/channel/UCvPDJnGcviiuxluDW1zdBFg" target="_blank" rel="noopener noreferrer" class="press-btn px-4 py-2 rounded-full bg-[#FF0033] hover:bg-[#E0002D] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
               <span>YouTube Music</span>
               <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
             </a>
@@ -1149,8 +1153,8 @@
   <!-- ======================================================== -->
   <audio id="ytMusicAudioEl" preload="metadata" class="hidden"></audio>
   <div id="ytmAudioDock" class="fixed bottom-20 md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[390px] z-40 hidden">
-    <div id="ytmHiddenIframeHost" class="fixed bottom-0 right-0 w-px h-px opacity-0 pointer-events-none overflow-hidden" aria-hidden="true"></div>
     <div class="bg-[#18181D]/95 backdrop-blur-2xl border border-white/[0.12] rounded-2xl p-3 shadow-2xl space-y-2.5">
+      <div id="ytmDockEmbedWrap" class="hidden w-full aspect-video max-h-[168px] rounded-xl overflow-hidden bg-black"></div>
       <div class="flex items-center gap-3">
         <img id="ytmDockThumb" src="/assets/rp-logo.jpg" alt="Music cover" class="w-11 h-11 rounded-lg object-cover shrink-0 bg-[#27272A]">
         <div class="flex-1 min-w-0">
@@ -1244,7 +1248,7 @@
         <div class="md:col-span-3 space-y-3">
           <div class="text-xs font-medium text-[#F1F1F1]">Studio Operations</div>
           <ul class="space-y-2 text-xs text-[#8E918F]">
-            <li><a href="/download/android" download="Raoprime-v5.1.0.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
+            <li><a href="/download/android" download="Raoprime-v5.2.0.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
             <li><button type="button" onclick="openHomeSupportModal()" class="hover:text-[#F1F1F1] transition-colors cursor-pointer text-left">Priority Studio Support</button></li>
             <li><a href="/admin" class="hover:text-[#F1F1F1] transition-colors">Producer Desk Login</a></li>
             <li><a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="hover:text-[#F1F1F1] transition-colors">Watch Live Sessions</a></li>
@@ -1437,7 +1441,7 @@
             <div id="homeSyncRoomCode" class="text-[11px] text-[#AAAAAA] truncate">@studio</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <a href="/download/android" download="Raoprime-v5.1.0.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
+            <a href="/download/android" download="Raoprime-v5.2.0.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
             <button type="button" onclick="copyHomeSyncRoomCode()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#3EA6FF] cursor-pointer shrink-0">Copy Room ID</button>
           </div>
         </div>
@@ -1982,9 +1986,11 @@
       return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K views';
     }
 
-    async function loadLiveYoutubeFeed() {
+    async function loadLiveYoutubeFeed(forceRefresh = false) {
+      const syncBtn = document.getElementById('ytmWebSyncBtn');
+      if (forceRefresh && syncBtn) syncBtn.classList.add('opacity-60');
       try {
-        const res = await fetch('/api/youtube/videos');
+        const res = await fetch('/api/youtube/videos' + (forceRefresh ? '?refresh=1&t=' + Date.now() : ''));
         if (!res.ok) return;
         const data = await res.json();
         if (data.success) {
@@ -1998,8 +2004,11 @@
           if (hVal && data.channel) hVal.textContent = data.channel.subscribers;
           if (hSub && data.channel) hSub.textContent = data.channel.videoCount + ' YouTube videos';
           switchYoutubeTab('all');
+          if (forceRefresh) showToast('Music & YouTube synced (' + (data.musicSongs?.length || 0) + ' songs)');
         }
-      } catch (e) {}
+      } catch (e) {} finally {
+        if (syncBtn) syncBtn.classList.remove('opacity-60');
+      }
     }
 
     function escapeYtAttr(s) {
@@ -2366,86 +2375,63 @@
     }
 
     let ytmUsingYtBridge = false;
-    let ytmYtPlayer = null;
-    let ytmYtReady = false;
-    let ytmYtPendingId = null;
-    let ytmYtPollTimer = null;
+    let ytmBridgeMsgWired = false;
+    let ytmBridgePlaying = false;
     let ytmCurrentSongId = '';
+
+    function sendWebBridgeCmd(cmd, val) {
+      const iframe = document.getElementById('ytmBridgeIframe');
+      if (iframe && iframe.contentWindow) {
+        try { iframe.contentWindow.postMessage(JSON.stringify({ rpCmd: cmd, val }), '*'); } catch (e) {}
+      }
+    }
 
     function stopYtmYtBridge() {
       ytmUsingYtBridge = false;
-      ytmYtPendingId = null;
-      if (ytmYtPollTimer) { clearInterval(ytmYtPollTimer); ytmYtPollTimer = null; }
-      if (ytmYtPlayer && typeof ytmYtPlayer.pauseVideo === 'function') {
-        try { ytmYtPlayer.pauseVideo(); } catch (e) {}
+      ytmBridgePlaying = false;
+      const wrap = document.getElementById('ytmDockEmbedWrap');
+      if (wrap) {
+        wrap.innerHTML = '';
+        wrap.classList.add('hidden');
       }
     }
 
     function activateYtmIframeAudioFallback(videoId) {
       if (!videoId) return;
       ytmUsingYtBridge = true;
-      ytmYtPendingId = videoId;
+      ytmBridgePlaying = true;
       updateYtmDockIcons(true);
-      const startBridgePlayer = () => {
-        const host = document.getElementById('ytmHiddenIframeHost');
-        if (!host || !window.YT || !window.YT.Player) return;
-        if (ytmYtPlayer && typeof ytmYtPlayer.loadVideoById === 'function') {
+      const wrap = document.getElementById('ytmDockEmbedWrap');
+      if (wrap) {
+        const activeSong = activeYtmPlaylistSongs[activeYtmIndex] || null;
+        wrap.style.backgroundImage = activeSong && activeSong.thumbnail ? 'url("' + activeSong.thumbnail + '")' : 'none';
+        wrap.style.backgroundSize = 'cover';
+        wrap.style.backgroundPosition = 'center';
+        wrap.classList.remove('hidden');
+        wrap.innerHTML = '<iframe id="ytmBridgeIframe" src="/embed/' + encodeURIComponent(videoId) + '?bridge=1&autoplay=1" class="w-full h-full border-0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+      }
+      if (!ytmBridgeMsgWired) {
+        ytmBridgeMsgWired = true;
+        window.addEventListener('message', (ev) => {
           try {
-            ytmYtPlayer.loadVideoById(ytmYtPendingId);
-            ytmYtPlayer.playVideo();
-          } catch (e) {}
-          return;
-        }
-        host.innerHTML = '<div id="ytmYtPlayerNode"></div>';
-        ytmYtPlayer = new window.YT.Player('ytmYtPlayerNode', {
-          height: '1',
-          width: '1',
-          videoId: ytmYtPendingId,
-          playerVars: { autoplay: 1, controls: 0, playsinline: 1, modestbranding: 1 },
-          events: {
-            onReady: (ev) => {
-              ytmYtReady = true;
-              try { ev.target.playVideo(); } catch (e) {}
-            },
-            onStateChange: (ev) => {
-              if (ev.data === 1) updateYtmDockIcons(true);
-              else if (ev.data === 2) updateYtmDockIcons(false);
-              else if (ev.data === 0) {
+            const d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+            if (!d || d.type !== 'yt-bridge' || !ytmUsingYtBridge) return;
+            const cur = Number(d.currentTime || 0);
+            const dur = Number(d.duration || 0);
+            const lbl = document.getElementById('ytmDockTime');
+            const seek = document.getElementById('ytmDockSeek');
+            if (lbl && dur > 0) lbl.textContent = fmtAudioSecs(cur) + ' / ' + fmtAudioSecs(dur);
+            if (seek && dur > 0) seek.value = String(Math.round((cur / dur) * 100));
+            if (d.event === 'state') {
+              if (d.state === 1) { ytmBridgePlaying = true; updateYtmDockIcons(true); }
+              else if (d.state === 2) { ytmBridgePlaying = false; updateYtmDockIcons(false); }
+              else if (d.state === 0) {
                 if (activeYtmPlaylistSongs.length > 1) stepMusicModal(1);
-                else updateYtmDockIcons(false);
+                else { ytmBridgePlaying = false; updateYtmDockIcons(false); }
               }
             }
-          }
+          } catch (e) {}
         });
-      };
-
-      if (ytmYtPollTimer) clearInterval(ytmYtPollTimer);
-      ytmYtPollTimer = setInterval(() => {
-        if (!ytmUsingYtBridge || !ytmYtPlayer || typeof ytmYtPlayer.getCurrentTime !== 'function') return;
-        try {
-          const cur = Number(ytmYtPlayer.getCurrentTime() || 0);
-          const dur = Number(ytmYtPlayer.getDuration() || 0);
-          const lbl = document.getElementById('ytmDockTime');
-          const seek = document.getElementById('ytmDockSeek');
-          if (lbl && dur > 0) lbl.textContent = fmtAudioSecs(cur) + ' / ' + fmtAudioSecs(dur);
-          if (seek && dur > 0) seek.value = String(Math.round((cur / dur) * 100));
-        } catch (e) {}
-      }, 450);
-
-      if (window.YT && window.YT.Player) {
-        startBridgePlayer();
-        return;
-      }
-      const prevCb = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        if (typeof prevCb === 'function') try { prevCb(); } catch (e) {}
-        if (ytmUsingYtBridge && ytmYtPendingId) startBridgePlayer();
-      };
-      if (!document.querySelector('script[src*="youtube.com/iframe_api"]')) {
-        const s = document.createElement('script');
-        s.src = 'https://www.youtube.com/iframe_api';
-        s.async = true;
-        document.head.appendChild(s);
       }
     }
 
@@ -2490,20 +2476,23 @@
     function pauseYtmAudioOnly() {
       const el = document.getElementById('ytMusicAudioEl');
       if (el && !el.paused) el.pause();
-      if (ytmUsingYtBridge && ytmYtPlayer && typeof ytmYtPlayer.pauseVideo === 'function') {
-        try { ytmYtPlayer.pauseVideo(); } catch (e) {}
+      if (ytmUsingYtBridge) {
+        sendWebBridgeCmd('pause');
+        ytmBridgePlaying = false;
+        updateYtmDockIcons(false);
       }
     }
 
     function toggleYtmAudioDock() {
-      if (ytmUsingYtBridge && ytmYtPlayer && typeof ytmYtPlayer.getPlayerState === 'function') {
-        const st = ytmYtPlayer.getPlayerState();
-        if (st === 1) {
-          ytmYtPlayer.pauseVideo();
+      if (ytmUsingYtBridge) {
+        if (ytmBridgePlaying) {
+          sendWebBridgeCmd('pause');
+          ytmBridgePlaying = false;
           updateYtmDockIcons(false);
         } else {
           if (typeof isPlaying !== 'undefined' && isPlaying && typeof toggleMainPlayer === 'function') toggleMainPlayer(false);
-          ytmYtPlayer.playVideo();
+          sendWebBridgeCmd('play');
+          ytmBridgePlaying = true;
           updateYtmDockIcons(true);
         }
         return;
@@ -2521,9 +2510,8 @@
     }
 
     function seekYtmAudioDock(pctVal) {
-      if (ytmUsingYtBridge && ytmYtPlayer && typeof ytmYtPlayer.getDuration === 'function') {
-        const dur = Number(ytmYtPlayer.getDuration() || 0);
-        if (dur > 0) ytmYtPlayer.seekTo((Number(pctVal || 0) / 100) * dur, true);
+      if (ytmUsingYtBridge) {
+        sendWebBridgeCmd('seek', (Number(pctVal || 0) / 100) * 180);
         return;
       }
       const el = document.getElementById('ytMusicAudioEl');
@@ -2569,9 +2557,15 @@
       if (seekEl) seekEl.value = '0';
       if (extLink) extLink.href = song.ytMusicUrl || ('https://music.youtube.com/watch?v=' + encodeURIComponent(song.id));
       if (dock) dock.classList.remove('hidden');
-      if (el) {
+
+      const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
+      const useDirectAudio = ytFeedData ? Boolean(ytFeedData.directAudioAvailable) : isLocal;
+      if (useDirectAudio && el) {
         el.src = '/api/youtube/audio/' + encodeURIComponent(song.id);
-        el.play().catch(() => {});
+        el.play().catch(() => activateYtmIframeAudioFallback(song.id));
+      } else {
+        if (el) { el.pause(); el.removeAttribute('src'); }
+        activateYtmIframeAudioFallback(song.id);
       }
       if ('mediaSession' in navigator) {
         try {
@@ -2973,7 +2967,7 @@
             description: document.getElementById('hsDescription').value.trim(),
             contact: homeProfileState.email || homeProfileState.phoneNumber || '',
             escalateToChat: true,
-            diagnostics: { platform: 'web', appVersion: '5.1.0', serverMode: 'production', wsStatus: 'web' }
+            diagnostics: { platform: 'web', appVersion: '5.2.0', serverMode: 'production', wsStatus: 'web' }
           })
         });
         const d = await res.json();

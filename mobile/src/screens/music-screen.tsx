@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
@@ -39,7 +39,7 @@ type MusicTabKey = (typeof MUSIC_TABS)[number]['key'];
  * liked library syncing, albums, and clean interactive studio mixes.
  */
 export function MusicScreen() {
-  const { chatId, youtubeFeed, showToast } = useApp();
+  const { chatId, youtubeFeed, youtubeLoading, refreshYoutube, showToast } = useApp();
   const {
     tracks,
     currentTrack,
@@ -65,8 +65,16 @@ export function MusicScreen() {
 
   const { savedTrackIds, toggleSavedTrack, likedSongs, toggleLikedSong } = useArtistLibrary(chatId);
   const [activeSection, setActiveSection] = useState<MusicTabKey>('all');
+  const [refreshing, setRefreshing] = useState(false);
   const [scrubWidth, setScrubWidth] = useState(1);
   const [dragPct, setDragPct] = useState<number | null>(null);
+
+  const handleManualSync = async () => {
+    setRefreshing(true);
+    await refreshYoutube(true);
+    setRefreshing(false);
+    showToast('Music synced with @raoprime & YouTube Music');
+  };
 
   const scrubWidthRef = useRef(1);
   scrubWidthRef.current = scrubWidth;
@@ -138,30 +146,49 @@ export function MusicScreen() {
       style={styles.root}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing || youtubeLoading}
+          onRefresh={handleManualSync}
+          tintColor={Colors.accentWhite}
+        />
+      }
     >
-      {/* Clean Page Header */}
+      {/* Clean Page Header with Live Sync Action */}
       <View style={styles.header}>
         <View style={styles.headerTextCol}>
           <Text style={styles.pageTitle}>Music</Text>
           <Text style={styles.pageSub}>
-            Official Raoprime songs · Background audio
+            Synced live · {allYtmSongs.length} songs · Background audio
           </Text>
         </View>
-        <Pressable
-          onPress={() =>
-            WebBrowser.openBrowserAsync(
-              youtubeFeed?.musicChannelUrl ||
-                'https://music.youtube.com/channel/UCjQBwogDQpqaFnS7e_qNYSQ',
-            ).catch(() => {})
-          }
-          hitSlop={8}
-          style={styles.ytmExternalBtn}
-          accessibilityRole="button"
-          accessibilityLabel="Open Raoprime YouTube Music channel"
-        >
-          <Feather name="external-link" size={14} color={Colors.textSecondary} />
-          <Text style={styles.ytmExternalText}>YTM</Text>
-        </Pressable>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Pressable
+            onPress={handleManualSync}
+            hitSlop={8}
+            style={styles.ytmExternalBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Sync latest music"
+          >
+            <Feather name="refresh-cw" size={13} color={Colors.textSecondary} />
+            <Text style={styles.ytmExternalText}>{refreshing ? 'Syncing' : 'Sync'}</Text>
+          </Pressable>
+          <Pressable
+            onPress={() =>
+              WebBrowser.openBrowserAsync(
+                youtubeFeed?.musicChannelUrl ||
+                  'https://music.youtube.com/channel/UCvPDJnGcviiuxluDW1zdBFg',
+              ).catch(() => {})
+            }
+            hitSlop={8}
+            style={styles.ytmExternalBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Open Raoprime YouTube Music channel"
+          >
+            <Feather name="external-link" size={14} color={Colors.textSecondary} />
+            <Text style={styles.ytmExternalText}>YTM</Text>
+          </Pressable>
+        </View>
       </View>
 
       {/* Aligned Category Chip Strip */}

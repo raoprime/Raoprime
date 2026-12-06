@@ -307,11 +307,16 @@ export function HomeScreen() {
 
         {showMusicCatalog && showShortsShelf ? <HairlineDivider insetHorizontal={Spacing.lg} /> : null}
 
-        {/* Clean Portrait Shorts Rail (zero rank badge clutter, tight snap physics) */}
+        {/* Clean Portrait Shorts Rail (YouTube Shorts icon header + tight snap physics) */}
         {showShortsShelf && shorts.length > 0 ? (
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionHeading}>Shorts</Text>
+              <View style={styles.shortsHeadCluster}>
+                <View style={styles.shortsIconBadge}>
+                  <Feather name="zap" size={12} color={Colors.accentWhite} />
+                </View>
+                <Text style={styles.sectionHeading}>Shorts</Text>
+              </View>
               <TactilePressable
                 onPress={() => setActiveShortIndex(0)}
                 style={styles.sectionAction}
@@ -452,7 +457,7 @@ export function HomeScreen() {
                 {filteredVideos.map((vid, idx) => (
                   <View key={vid.id}>
                     <TactilePressable
-                      scaleTo={0.985}
+                      scaleTo={0.99}
                       onPress={() => setActiveWatchVideo(vid)}
                       style={styles.videoRowCard}
                       accessibilityRole="button"
@@ -464,16 +469,6 @@ export function HomeScreen() {
                           style={styles.videoThumb}
                           contentFit="cover"
                         />
-                        {(() => {
-                          const popularViews = formatHighlightedViews(vid.views, vid.showViews);
-                          if (!popularViews) return null;
-                          return (
-                            <View style={styles.popularBadge}>
-                              <Feather name="trending-up" size={11} color="#FFAB91" />
-                              <Text style={styles.popularBadgeText}>{popularViews}</Text>
-                            </View>
-                          );
-                        })()}
                         {vid.duration ? (
                           <View style={styles.durationBadge}>
                             <Text style={styles.durationText}>{vid.duration}</Text>
@@ -482,6 +477,9 @@ export function HomeScreen() {
                       </View>
 
                       <View style={styles.videoMetaRow}>
+                        <View style={styles.ytChanAvatarWrap}>
+                          <StudioImage source={BrandAssets.logo} style={styles.ytChanAvatar} contentFit="cover" />
+                        </View>
                         <View style={styles.videoMetaCol}>
                           <Text style={styles.videoTitle} numberOfLines={2}>
                             {vid.title}
@@ -490,7 +488,7 @@ export function HomeScreen() {
                             {(() => {
                               const visViews = formatHighlightedViews(vid.views, vid.showViews);
                               if (visViews) {
-                                return `Raoprime · Popular · ${visViews}`;
+                                return `Raoprime · ${visViews}${vid.published ? ` · ${vid.published}` : ''}`;
                               }
                               return `Raoprime · ${vid.published || 'Recent'}`;
                             })()}
@@ -723,6 +721,19 @@ const styles = StyleSheet.create({
   },
   sectionBlock: {
     gap: Spacing.md,
+  },
+  shortsHeadCluster: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  shortsIconBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    backgroundColor: Colors.ytRed,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sectionHeader: {
     paddingHorizontal: Spacing.lg,
@@ -969,18 +980,25 @@ const styles = StyleSheet.create({
     gap: Spacing.lg,
   },
   videoRowCard: {
-    paddingHorizontal: Spacing.lg,
     gap: 10,
   },
   videoThumbWrap: {
     width: '100%',
     aspectRatio: 16 / 9,
-    borderRadius: Radii.lg - 2,
+    backgroundColor: Colors.surfaceElevated,
+    position: 'relative',
+  },
+  ytChanAvatarWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    position: 'relative',
+    marginTop: 2,
+  },
+  ytChanAvatar: {
+    width: 36,
+    height: 36,
   },
   videoThumb: {
     width: '100%',
@@ -1022,9 +1040,10 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   videoMetaRow: {
+    paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 11,
   },
   videoMetaCol: {
     flex: 1,

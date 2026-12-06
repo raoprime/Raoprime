@@ -537,8 +537,8 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Official Android APK Direct Download (redirects to GitHub Releases CDN if APK_DOWNLOAD_URL configured)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v5.1.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.1.0.apk', '/downloads/Raoprime-v5.0.0.apk', '/downloads/Raoprime-v4.2.0.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v5.2.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.2.0.apk', '/downloads/Raoprime-v5.1.0.apk', '/downloads/Raoprime-v5.0.0.apk', '/downloads/Raoprime-v4.2.0.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   const externalApkUrl = (process.env.APK_DOWNLOAD_URL || '').trim();
   if (externalApkUrl && /^https:\/\//i.test(externalApkUrl)) {
     return res.redirect(302, externalApkUrl);
@@ -547,7 +547,7 @@ app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v5.1.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v5.2.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -571,11 +571,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '5.1.0',
-    latestVersionCode: 20,
+    latestVersion: '5.2.0',
+    latestVersionCode: 21,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v5.1.0: Dedicated Audio-Only YouTube Music player with background playback, YouTube-style Media-First You tab with History & Liked Music, persistent username login, swipe-down player & Shorts snap physics, and cleaner layout spacing.'
+    releaseNotes: 'Raoprime Studio v5.2.0: Live YouTube Music sync from @raoprime, guaranteed dual-engine audio playback, YouTube-style minimizable Watch mini-player, full-bleed channel feed cards, and Shorts action rail.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -3752,7 +3752,7 @@ function decorateYtMusicSong(item, rank = null) {
   };
 }
 
-async function ytmBrowseRequest(browseId, timeoutMs = 4500) {
+async function ytmBrowseRequest(browseId, timeoutMs = 5000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -3761,10 +3761,10 @@ async function ytmBrowseRequest(browseId, timeoutMs = 4500) {
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
       },
       body: JSON.stringify({
-        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20241120.01.00', hl: 'en', gl: 'IN' } },
+        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20260101.01.00', hl: 'en', gl: 'IN' } },
         browseId,
       }),
     });
@@ -3814,11 +3814,58 @@ function extractYtmReleaseTracks(data, fallbackArtist, fallbackThumb, browseId, 
   return { artist: headerArtist, tracks };
 }
 
+const YTM_PRIMARY_ARTIST_ID = 'UCjQBwogDQpqaFnS7e_qNYSQ';
+const YTM_TOP_SONGS_PLAYLIST_ID = 'VLOLAK5uy_kp7ZKL4ck3fzaohzeyjPpx6BbVYkFKd7o';
 let ytMusicCache = { fetchedAt: 0, payload: null };
 
-async function fetchYoutubeMusicCatalog() {
+function extractDirectYtmItems(data, defaultArtist) {
+  const songs = [];
+  const releases = [];
+  if (!data) return { songs, releases };
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.musicResponsiveListItemRenderer) {
+      const it = n.musicResponsiveListItemRenderer;
+      const vid = it.playlistItemData?.videoId
+        || it.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint?.videoId;
+      const cols = (it.flexColumns || [])
+        .map((c) => c.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.map((r) => r.text).join(''))
+        .filter(Boolean);
+      const dur = it.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer?.text?.runs?.map((r) => r.text).join('') || '';
+      const thumb = it.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails?.slice(-1)[0]?.url;
+      const playsCol = cols.find((c) => /plays|views/i.test(c)) || '';
+      const artistCol = cols[1] && !/plays|views/i.test(cols[1]) ? cols[1] : defaultArtist;
+      if (vid && cols[0] && !/#shorts?\b/i.test(cols[0])) {
+        songs.push({ id: vid, title: cols[0], artist: artistCol, duration: dur, plays: playsCol, thumbnail: thumb });
+      }
+    }
+    if (n.musicTwoRowItemRenderer) {
+      const it = n.musicTwoRowItemRenderer;
+      const bid = it.navigationEndpoint?.browseEndpoint?.browseId;
+      const vid = it.navigationEndpoint?.watchEndpoint?.videoId;
+      const pid = it.thumbnailOverlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchPlaylistEndpoint?.playlistId;
+      const title = it.title?.runs?.map((r) => r.text).join('');
+      const sub = it.subtitle?.runs?.map((r) => r.text).join('');
+      const thumb = it.thumbnailRenderer?.musicThumbnailRenderer?.thumbnail?.thumbnails?.slice(-1)[0]?.url;
+      if (vid && title && !/#shorts?\b/i.test(title)) {
+        const subParts = String(sub || '').split('•').map((s) => s.trim());
+        const viewsStr = subParts.find((p) => /views?|plays?/i.test(p)) || '';
+        const artStr = subParts[0] && !/views?|plays?/i.test(subParts[0]) ? subParts[0] : defaultArtist;
+        songs.push({ id: vid, title, artist: artStr, duration: '', plays: viewsStr, releaseType: 'Channel Music', thumbnail: thumb });
+      } else if (bid && title) {
+        releases.push({ browseId: bid, playlistId: pid, title, sub, thumbnail: thumb });
+      }
+    }
+    Object.values(n).forEach(walk);
+  };
+  walk(data);
+  return { songs, releases };
+}
+
+async function fetchYoutubeMusicCatalog(forceRefresh = false) {
   const now = Date.now();
-  if (ytMusicCache.payload && (now - ytMusicCache.fetchedAt < 30 * 60 * 1000)) {
+  if (!forceRefresh && ytMusicCache.payload && (now - ytMusicCache.fetchedAt < 10 * 60 * 1000)) {
     return ytMusicCache.payload;
   }
 
@@ -3827,28 +3874,35 @@ async function fetchYoutubeMusicCatalog() {
   const latestOrderIds = [];
 
   try {
-    const mp = await ytmBrowseRequest('MPAD' + RAOPRIME_YT_CHANNEL_ID, 4800);
-    const releases = [];
-    if (mp) {
-      const walk = (n) => {
-        if (!n || typeof n !== 'object') return;
-        if (Array.isArray(n)) { n.forEach(walk); return; }
-        if (n.musicTwoRowItemRenderer) {
-          const it = n.musicTwoRowItemRenderer;
-          const bid = it.navigationEndpoint?.browseEndpoint?.browseId;
-          const pid = it.thumbnailOverlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchPlaylistEndpoint?.playlistId;
-          const title = it.title?.runs?.map((r) => r.text).join('');
-          const sub = it.subtitle?.runs?.map((r) => r.text).join('');
-          const thumb = it.thumbnailRenderer?.musicThumbnailRenderer?.thumbnail?.thumbnails?.slice(-1)[0]?.url;
-          if (bid && title) releases.push({ browseId: bid, playlistId: pid, title, sub, thumbnail: thumb });
-        }
-        Object.values(n).forEach(walk);
-      };
-      walk(mp);
+    // Query BOTH Raoprime's own YTM uploads, Artist channel, Top Songs playlist & Releases in parallel
+    const [raoprimeBrowse, artistBrowse, topSongsBrowse, releasesBrowse] = await Promise.all([
+      ytmBrowseRequest(RAOPRIME_YT_CHANNEL_ID, 5200),
+      ytmBrowseRequest(YTM_PRIMARY_ARTIST_ID, 5200),
+      ytmBrowseRequest(YTM_TOP_SONGS_PLAYLIST_ID, 5200),
+      ytmBrowseRequest('MPAD' + YTM_PRIMARY_ARTIST_ID, 5200),
+    ]);
+
+    const rpDirect = extractDirectYtmItems(raoprimeBrowse, 'Raoprime');
+    const artistDirect = extractDirectYtmItems(artistBrowse, 'Amit Saini Rohtakiya');
+    const topDirect = extractDirectYtmItems(topSongsBrowse, 'Amit Saini Rohtakiya');
+    const relDirect = extractDirectYtmItems(releasesBrowse, 'Amit Saini Rohtakiya');
+
+    // Prioritize fresh live @raoprime channel songs + live top songs
+    for (const s of [...rpDirect.songs, ...topDirect.songs, ...artistDirect.songs]) {
+      if (!s?.id || songMap.has(s.id)) continue;
+      latestOrderIds.push(s.id);
+      songMap.set(s.id, s);
     }
 
-    // Resolve top 20 releases on YouTube Music in parallel
-    const resolved = await Promise.all(releases.slice(0, 20).map(async (rel) => {
+    // Merge unique album/single releases from both artist overview & MPAD releases shelf
+    const relMap = new Map();
+    for (const rel of [...artistDirect.releases, ...relDirect.releases]) {
+      if (rel?.browseId && rel.browseId.startsWith('MPREb_') && !relMap.has(rel.browseId)) {
+        relMap.set(rel.browseId, rel);
+      }
+    }
+    const uniqueReleases = Array.from(relMap.values()).slice(0, 18);
+    const resolved = await Promise.all(uniqueReleases.map(async (rel) => {
       const detail = await ytmBrowseRequest(rel.browseId, 4200);
       const parsed = extractYtmReleaseTracks(detail, 'Raoprime', rel.thumbnail, rel.browseId, rel.playlistId);
       return { rel, parsed };
@@ -3856,7 +3910,7 @@ async function fetchYoutubeMusicCatalog() {
 
     for (const { rel, parsed } of resolved) {
       if (!parsed.tracks.length) continue;
-      if (parsed.tracks.length === 1 && !(rel.sub || '').startsWith('Album')) {
+      if (parsed.tracks.length === 1 && !/album/i.test(rel.sub || '')) {
         const s = parsed.tracks[0];
         if (!songMap.has(s.id)) {
           latestOrderIds.push(s.id);
@@ -3930,6 +3984,8 @@ async function fetchYoutubeMusicCatalog() {
   const payload = {
     success: true,
     channelUrl: 'https://music.youtube.com/channel/' + RAOPRIME_YT_CHANNEL_ID,
+    syncedAt: new Date(now).toISOString(),
+    directAudioAvailable: await checkHostDirectAudioSupport(),
     songsMostPlayed: mostPlayed,
     songsLatest: latestList,
     songs: Array.from(combined.values()),
@@ -4123,8 +4179,9 @@ let ytFeedCache = { fetchedAt: 0, payload: null };
 
 app.get('/api/youtube/videos', async (req, res) => {
   const now = Date.now();
-  res.setHeader('Cache-Control', 'public, max-age=300');
-  if (ytFeedCache.payload && (now - ytFeedCache.fetchedAt < 30 * 60 * 1000)) {
+  const forceRefresh = req.query.refresh === '1' || req.query.sync === '1';
+  res.setHeader('Cache-Control', forceRefresh ? 'no-cache' : 'public, max-age=180');
+  if (!forceRefresh && ytFeedCache.payload && (now - ytFeedCache.fetchedAt < 10 * 60 * 1000)) {
     return res.json(ytFeedCache.payload);
   }
 
@@ -4169,7 +4226,7 @@ app.get('/api/youtube/videos', async (req, res) => {
   const [videosTab, shortsTab, ytmCatalog] = await Promise.all([
     fetchYoutubeTabWithPopular('https://www.youtube.com/@raoprime/videos', false),
     fetchYoutubeTabWithPopular('https://www.youtube.com/@raoprime/shorts', true),
-    fetchYoutubeMusicCatalog(),
+    fetchYoutubeMusicCatalog(forceRefresh),
     rssPromise,
   ]);
 
@@ -4187,7 +4244,7 @@ app.get('/api/youtube/videos', async (req, res) => {
     .filter(v => v.views >= MIN_VISIBLE_YT_VIEWS && !v.isShort)
     .sort((a, b) => b.views - a.views)
     .slice(0, 10)
-    .map((v, idx) => decorateYtItem({ ...v, tag: idx === 0 ? '#1 MOST VIEWED' : 'MOST VIEWED' }, idx + 1));
+    .map((v, idx) => decorateYtItem({ ...v, tag: idx === 0 ? 'POPULAR' : 'MOST VIEWED' }, null));
 
   const longPopIds = new Set(longVideosMostViewed.map(v => v.id));
   const longLatestMap = new Map();
@@ -4208,7 +4265,7 @@ app.get('/api/youtube/videos', async (req, res) => {
     .filter(s => s.views >= MIN_VISIBLE_YT_VIEWS)
     .sort((a, b) => b.views - a.views)
     .slice(0, 12)
-    .map((s, idx) => decorateYtItem({ ...s, isShort: true, tag: idx === 0 ? '#1 SHORT HIT' : 'MOST VIEWED' }, idx + 1));
+    .map((s) => decorateYtItem({ ...s, isShort: true, tag: 'POPULAR' }, null));
 
   const shortsPopIds = new Set(shortsMostViewed.map(s => s.id));
   const shortsLatestMap = new Map();
@@ -4251,14 +4308,17 @@ app.get('/api/youtube/videos', async (req, res) => {
     musicSongs: ytmCatalog.songs,
     musicAlbums: ytmCatalog.albums,
     musicChannelUrl: ytmCatalog.channelUrl,
+    syncedAt: ytmCatalog.syncedAt || new Date(now).toISOString(),
+    directAudioAvailable: Boolean(ytmCatalog.directAudioAvailable),
   };
   ytFeedCache = { fetchedAt: now, payload };
   res.json(payload);
 });
 
 app.get('/api/youtube/music', async (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=300');
-  const catalog = await fetchYoutubeMusicCatalog();
+  const forceRefresh = req.query.refresh === '1' || req.query.sync === '1';
+  res.setHeader('Cache-Control', forceRefresh ? 'no-cache' : 'public, max-age=180');
+  const catalog = await fetchYoutubeMusicCatalog(forceRefresh);
   res.json(catalog);
 });
 
@@ -4278,7 +4338,26 @@ app.get('/api/youtube/music/album/:browseId', async (req, res) => {
 });
 
 // Dedicated Audio-Only Stream Proxy for Music Player (supports HTTP 206 Seeking & Background Playback)
+const YT_IOS_USER_AGENT = 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_1 like Mac OS X;)';
 const ytAudioStreamCache = new Map();
+let hostAudioProbeCache = { checkedAt: 0, available: false };
+
+async function checkHostDirectAudioSupport() {
+  const now = Date.now();
+  if (hostAudioProbeCache.checkedAt && now - hostAudioProbeCache.checkedAt < 15 * 60 * 1000) {
+    return hostAudioProbeCache.available;
+  }
+  try {
+    const res = await resolveYoutubeAudioOnlyUrl('3XoWYQwEy7w');
+    const available = Boolean(res?.url);
+    hostAudioProbeCache = { checkedAt: now, available };
+    return available;
+  } catch {
+    hostAudioProbeCache = { checkedAt: now, available: false };
+    return false;
+  }
+}
+
 async function resolveYoutubeAudioOnlyUrl(videoId) {
   const cached = ytAudioStreamCache.get(videoId);
   if (cached && cached.expiresAt > Date.now()) return cached;
@@ -4339,7 +4418,7 @@ app.get('/api/youtube/audio/:videoId', async (req, res) => {
     if (!resolved?.url) {
       return res.status(404).json({ success: false, error: 'Audio stream unavailable' });
     }
-    const headers = {};
+    const headers = { 'User-Agent': YT_IOS_USER_AGENT };
     if (req.headers.range) headers.Range = req.headers.range;
     const upstream = await fetch(resolved.url, { headers });
     if (!upstream.ok && upstream.status !== 206) {
@@ -4704,7 +4783,7 @@ app.all('/api/support/tickets/:id/status', async (req, res) => {
   return res.json({ success: true, ticket: target });
 });
 
-// Safe HTTPS YouTube player wrapper for Android In-App Watch & Shorts WebViews (prevents Error 150/153)
+// Safe HTTPS YouTube player wrapper for Android In-App Watch, Shorts & Audio Bridge WebViews
 app.get('/embed/:videoId', (req, res) => {
   const videoId = String(req.params.videoId || '').trim();
   if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
@@ -4712,7 +4791,50 @@ app.get('/embed/:videoId', (req, res) => {
   }
   const muted = req.query.mute === '1' ? '1' : '0';
   const loop = req.query.loop === '1' ? `&loop=1&playlist=${videoId}` : '';
+  const isBridge = req.query.bridge === '1';
   const origin = `${req.protocol}://${req.get('host') || 'raoprime.onrender.com'}`;
+  if (isBridge) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0;padding:0;box-sizing:border-box}html,body,#p{width:100%;height:100%;background:#08080A;overflow:hidden}</style></head><body><div id="p"></div><script>
+      var ytPlayer=null,curId=${JSON.stringify(videoId)},timer=null;
+      function emit(ev,extra){
+        var payload=JSON.stringify(Object.assign({type:'yt-bridge',event:ev},extra||{}));
+        try{if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(payload);}catch(e){}
+        try{if(window.parent&&window.parent!==window)window.parent.postMessage(payload,'*');}catch(e){}
+      }
+      window.__rpCmd=function(cmd,val){
+        if(!ytPlayer)return;
+        try{
+          if(cmd==='play'){if(val&&val!==curId){curId=val;ytPlayer.loadVideoById(val);}else{ytPlayer.playVideo();}}
+          else if(cmd==='pause'){ytPlayer.pauseVideo();}
+          else if(cmd==='seek'){ytPlayer.seekTo(Number(val||0),true);}
+          else if(cmd==='mute'){ytPlayer.mute();}
+          else if(cmd==='unmute'){ytPlayer.unMute();}
+          else if(cmd==='rate'){if(ytPlayer.setPlaybackRate)ytPlayer.setPlaybackRate(Number(val||1));}
+        }catch(e){}
+      };
+      window.addEventListener('message',function(e){try{var d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(d&&d.rpCmd)window.__rpCmd(d.rpCmd,d.val);}catch(err){}});
+      window.onYouTubeIframeAPIReady=function(){
+        ytPlayer=new YT.Player('p',{
+          width:'100%',height:'100%',videoId:curId,
+          playerVars:{autoplay:1,controls:0,playsinline:1,rel:0,modestbranding:1,iv_load_policy:3,enablejsapi:1,origin:${JSON.stringify(origin)}},
+          events:{
+            onReady:function(e){emit('ready');try{if(${muted === '1' ? 'true' : 'false'})e.target.mute();e.target.playVideo();}catch(err){}},
+            onStateChange:function(e){
+              var d=0,t=0;try{d=ytPlayer.getDuration()||0;t=ytPlayer.getCurrentTime()||0;}catch(err){}
+              emit('state',{state:e.data,currentTime:t,duration:d});
+            },
+            onError:function(e){emit('error',{code:e.data});}
+          }
+        });
+        timer=setInterval(function(){
+          if(!ytPlayer||typeof ytPlayer.getCurrentTime!=='function')return;
+          try{emit('tick',{state:ytPlayer.getPlayerState(),currentTime:ytPlayer.getCurrentTime()||0,duration:ytPlayer.getDuration()||0});}catch(e){}
+        },500);
+      };
+      var sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
+    </script></body></html>`);
+  }
   const src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&enablejsapi=1&origin=${encodeURIComponent(origin)}&mute=${muted}${loop}`;
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   return res.send(`<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/><style>*{margin:0;padding:0;box-sizing:border-box}html,body{width:100%;height:100%;background:#08080A;overflow:hidden}iframe{width:100%;height:100%;border:0}</style></head><body><iframe id="p" src="${src}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><script>var p=document.getElementById('p');p.addEventListener('load',function(){try{window.ReactNativeWebView&&window.ReactNativeWebView.postMessage('yt-ready')}catch(e){}});</script></body></html>`);

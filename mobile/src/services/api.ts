@@ -142,8 +142,10 @@ export async function fetchAppUpdateInfo(
 export async function fetchYoutubeFeed(
   baseUrl: string,
   signal?: AbortSignal,
+  forceRefresh = false,
 ): Promise<YouTubeFeedResponse> {
-  const url = `${baseUrl.replace(/\/+$/, '')}/api/youtube/videos`;
+  const clean = baseUrl.replace(/\/+$/, '');
+  const url = `${clean}/api/youtube/videos${forceRefresh ? `?refresh=1&t=${Date.now()}` : ''}`;
   return requestJson<YouTubeFeedResponse>(url, { method: 'GET' }, 22000, signal);
 }
 

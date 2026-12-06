@@ -27,6 +27,7 @@ import {
   Inter_600SemiBold,
 } from '@expo-google-fonts/inter';
 import { BottomTabBar } from './src/components/bottom-tab-bar';
+import { EmbedAudioBridge } from './src/components/embed-audio-bridge';
 import { FullPlayerSheet } from './src/components/full-player-sheet';
 import { MiniPlayerBar } from './src/components/mini-player-bar';
 import { NotificationsSheet } from './src/components/notifications-sheet';
@@ -82,6 +83,8 @@ function RaoprimeShell() {
     setSupportOpen,
     activeWatchVideo,
     setActiveWatchVideo,
+    isWatchMinimized,
+    setWatchMinimized,
     activeShortIndex,
     setActiveShortIndex,
     activeStoryIndex,
@@ -150,6 +153,7 @@ function RaoprimeShell() {
     activeStoryIndex,
     activeShortIndex,
     activeWatchVideo,
+    isWatchMinimized,
     isFullPlayerOpen,
     setUpdateModalOpen,
     setSearchOpen,
@@ -161,6 +165,7 @@ function RaoprimeShell() {
     setActiveStoryIndex,
     setActiveShortIndex,
     setActiveWatchVideo,
+    setWatchMinimized,
     setFullPlayerOpen,
     popTabHistory,
   });
@@ -175,6 +180,7 @@ function RaoprimeShell() {
     activeStoryIndex,
     activeShortIndex,
     activeWatchVideo,
+    isWatchMinimized,
     isFullPlayerOpen,
     setUpdateModalOpen,
     setSearchOpen,
@@ -186,6 +192,7 @@ function RaoprimeShell() {
     setActiveStoryIndex,
     setActiveShortIndex,
     setActiveWatchVideo,
+    setWatchMinimized,
     setFullPlayerOpen,
     popTabHistory,
   };
@@ -202,7 +209,7 @@ function RaoprimeShell() {
       if (s.isWebSyncOpen) { s.setWebSyncOpen(false); return true; }
       if (s.activeStoryIndex !== null) { s.setActiveStoryIndex(null); return true; }
       if (s.activeShortIndex !== null) { s.setActiveShortIndex(null); return true; }
-      if (s.activeWatchVideo) { s.setActiveWatchVideo(null); return true; }
+      if (s.activeWatchVideo && !s.isWatchMinimized) { s.setWatchMinimized(true); return true; }
       if (s.isFullPlayerOpen) { s.setFullPlayerOpen(false); return true; }
       return s.popTabHistory();
     });
@@ -218,7 +225,9 @@ function RaoprimeShell() {
   }
 
   const showChromeBottom = !isKeyboardOpen;
-  const showMiniPlayer = showChromeBottom && activeTab !== 'chat' && activeTab !== 'music';
+  const showWatchMiniBar = Boolean(activeWatchVideo && isWatchMinimized);
+  const showMiniPlayer =
+    showChromeBottom && activeTab !== 'chat' && activeTab !== 'music' && !showWatchMiniBar;
 
   return (
     <DeviceInsetsProvider insets={insets}>
@@ -277,9 +286,12 @@ function RaoprimeShell() {
         {showMiniPlayer ? <MiniPlayerBar /> : null}
         {showChromeBottom ? <BottomTabBar /> : null}
 
+        {/* Persistent Watch Overlay (Full Screen or Docked Mini Bar) + Headless Audio Bridge */}
+        <WatchSheetModal />
+        <EmbedAudioBridge />
+
         {/* Modals & Overlays */}
         <FullPlayerSheet />
-        <WatchSheetModal />
         <ShortsViewerModal />
         <StoryViewerModal />
         <SearchModal />

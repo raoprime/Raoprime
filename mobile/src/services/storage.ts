@@ -20,6 +20,8 @@ const KEYS = {
   demosPrefix: 'raoprime_mobile_demos_',
   savedTracks: 'raoprime_mobile_saved_tracks',
   likedMusicSongs: 'raoprime_mobile_liked_songs',
+  likedVideos: 'raoprime_mobile_liked_videos',
+  subscribedChannel: 'raoprime_mobile_subscribed_channel',
   mediaHistory: 'raoprime_mobile_media_history',
   preferences: 'raoprime_mobile_prefs',
 } as const;
@@ -408,5 +410,41 @@ export const AppStorage = {
         await AsyncStorage.removeItem(KEYS.messagesPrefix + chatId);
       }
     } catch {}
+  },
+
+  async loadLikedVideos(): Promise<string[]> {
+    try {
+      const raw = await AsyncStorage.getItem(KEYS.likedVideos);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async toggleLikedVideo(videoId: string): Promise<{ liked: boolean; list: string[] }> {
+    const clean = String(videoId || '').trim();
+    const cur = await this.loadLikedVideos();
+    const exists = cur.includes(clean);
+    const next = exists ? cur.filter((id) => id !== clean) : [clean, ...cur].slice(0, 120);
+    try {
+      await AsyncStorage.setItem(KEYS.likedVideos, JSON.stringify(next));
+    } catch {}
+    return { liked: !exists, list: next };
+  },
+
+  async loadSubscribedChannel(): Promise<boolean> {
+    try {
+      return (await AsyncStorage.getItem(KEYS.subscribedChannel)) === '1';
+    } catch {
+      return false;
+    }
+  },
+
+  async setSubscribedChannel(val: boolean): Promise<boolean> {
+    try {
+      await AsyncStorage.setItem(KEYS.subscribedChannel, val ? '1' : '0');
+    } catch {}
+    return val;
   },
 };

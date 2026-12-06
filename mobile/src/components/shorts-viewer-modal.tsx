@@ -34,6 +34,10 @@ export function ShortsViewerModal() {
     setActiveShortIndex,
     youtubeFeed,
     serverState,
+    likedVideoIds,
+    toggleLikeVideo,
+    subscribedToChannel,
+    toggleSubscribeChannel,
     setActiveTab,
     showToast,
   } = useApp();
@@ -170,9 +174,10 @@ export function ShortsViewerModal() {
             }}
             renderItem={({ item, index }) => {
               const isCurrent = index === currentIdx;
+              const isLiked = likedVideoIds.includes(item.id);
+              const vLabel = formatHighlightedViews(item.views, item.showViews);
               return (
                 <View style={[styles.slide, { height: slideHeight }]}>
-                  {/* Clean Portrait Frame with ZERO UI Overlays */}
                   <View style={styles.videoStage}>
                     {isCurrent ? (
                       <EmbedVideoFrame
@@ -181,51 +186,46 @@ export function ShortsViewerModal() {
                         posterUri={item.thumbnail}
                         muted={muted}
                         loop
-                        contentFit="contain"
+                        contentFit="cover"
                       />
                     ) : (
                       <StudioImage
                         source={{ uri: item.thumbnail }}
                         style={styles.posterImg}
-                        contentFit="contain"
+                        contentFit="cover"
                       />
                     )}
-                  </View>
 
-                  <HairlineDivider />
+                    {/* Floating Right-Side YouTube Shorts Rail */}
+                    <View style={styles.rightActionRail}>
+                      <Pressable
+                        onPress={() => toggleLikeVideo(item.id)}
+                        style={[styles.railBtn, isLiked && styles.railBtnActive]}
+                        accessibilityRole="button"
+                        accessibilityLabel="Like Short"
+                      >
+                        <Feather
+                          name="thumbs-up"
+                          size={19}
+                          color={isLiked ? Colors.background : Colors.accentWhite}
+                        />
+                        <Text style={[styles.railLbl, isLiked && styles.railLblActive]}>
+                          {isLiked ? 'Liked' : 'Like'}
+                        </Text>
+                      </Pressable>
 
-                  {/* Structured Caption & Tools Footer Safely Above Gesture Bar */}
-                  <View style={styles.footerDock}>
-                    <View style={styles.captionCol}>
-                      <View style={styles.channelCluster}>
-                        <View style={styles.chanLogoWrap}>
-                          <StudioImage source={BrandAssets.logo} style={styles.chanLogo} />
-                        </View>
-                        <Text style={styles.chanHandle}>@raoprime</Text>
-                        <VerifiedBadge size={12} color={Colors.accentBlue} />
-                        {(() => {
-                          const vLabel = formatHighlightedViews(item.views, item.showViews);
-                          return vLabel ? <Text style={styles.viewTag}>· {vLabel}</Text> : null;
-                        })()}
-                      </View>
-                      <Text style={styles.shortTitle} numberOfLines={2}>
-                        {item.title}
-                      </Text>
-                    </View>
-
-                    <View style={styles.toolsRow}>
                       <Pressable
                         onPress={() => setMuted((m) => !m)}
-                        style={styles.toolBtn}
-                        hitSlop={8}
+                        style={styles.railBtn}
                         accessibilityRole="button"
                         accessibilityLabel={muted ? 'Unmute Clip' : 'Mute Clip'}
                       >
                         <Feather
                           name={muted ? 'volume-x' : 'volume-2'}
-                          size={18}
-                          color={Colors.textPrimary}
+                          size={19}
+                          color={Colors.accentWhite}
                         />
+                        <Text style={styles.railLbl}>{muted ? 'Muted' : 'Sound'}</Text>
                       </Pressable>
 
                       <Pressable
@@ -233,22 +233,26 @@ export function ShortsViewerModal() {
                           setActiveShortIndex(null);
                           setActiveTab('chat');
                         }}
-                        style={styles.toolBtn}
-                        hitSlop={8}
+                        style={styles.railBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Discuss in Chat"
                       >
-                        <Feather name="message-circle" size={18} color={Colors.textPrimary} />
+                        <Feather name="message-circle" size={19} color={Colors.accentWhite} />
+                        <Text style={styles.railLbl}>Chat</Text>
                       </Pressable>
 
                       <Pressable
                         onPress={async () => {
                           triggerSelectionHaptic();
                           await Clipboard.setStringAsync(`https://www.youtube.com/shorts/${item.id}`);
-                          showToast('Copied clip link');
+                          showToast('Copied Short link');
                         }}
-                        style={styles.toolBtn}
-                        hitSlop={8}
+                        style={styles.railBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Share Short"
                       >
-                        <Feather name="share-2" size={18} color={Colors.textPrimary} />
+                        <Feather name="share-2" size={19} color={Colors.accentWhite} />
+                        <Text style={styles.railLbl}>Share</Text>
                       </Pressable>
 
                       <Pressable
@@ -257,12 +261,44 @@ export function ShortsViewerModal() {
                             () => {},
                           );
                         }}
-                        style={styles.toolBtn}
-                        hitSlop={8}
+                        style={styles.railBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Open on YouTube"
                       >
-                        <Feather name="external-link" size={17} color={Colors.textSecondary} />
+                        <Feather name="external-link" size={18} color={Colors.accentWhite} />
+                        <Text style={styles.railLbl}>YT</Text>
                       </Pressable>
                     </View>
+                  </View>
+
+                  <HairlineDivider />
+
+                  {/* Bottom Channel + Subscribe + Caption Strip */}
+                  <View style={styles.footerDock}>
+                    <View style={styles.channelCluster}>
+                      <View style={styles.chanLogoWrap}>
+                        <StudioImage source={BrandAssets.logo} style={styles.chanLogo} />
+                      </View>
+                      <Text style={styles.chanHandle}>@raoprime</Text>
+                      <VerifiedBadge size={12} color={Colors.accentBlue} />
+                      <Pressable
+                        onPress={() => toggleSubscribeChannel()}
+                        style={[styles.shortSubPill, subscribedToChannel && styles.shortSubPillActive]}
+                      >
+                        <Text
+                          style={[
+                            styles.shortSubText,
+                            subscribedToChannel && styles.shortSubTextActive,
+                          ]}
+                        >
+                          {subscribedToChannel ? 'Subscribed' : 'Subscribe'}
+                        </Text>
+                      </Pressable>
+                      {vLabel ? <Text style={styles.viewTag}>· {vLabel}</Text> : null}
+                    </View>
+                    <Text style={styles.shortTitle} numberOfLines={2}>
+                      {item.title}
+                    </Text>
                   </View>
                 </View>
               );
@@ -316,12 +352,61 @@ const styles = StyleSheet.create({
   videoStage: {
     flex: 1,
     backgroundColor: '#000',
-    marginHorizontal: Spacing.md,
-    marginVertical: Spacing.sm,
+    marginHorizontal: Spacing.sm,
+    marginVertical: 6,
     borderRadius: Radii.lg,
     overflow: 'hidden',
     borderWidth: HairlineWidth,
     borderColor: Colors.hairline,
+    position: 'relative',
+  },
+  rightActionRail: {
+    position: 'absolute',
+    right: 10,
+    bottom: 64,
+    gap: 8,
+    alignItems: 'center',
+  },
+  railBtn: {
+    width: 44,
+    paddingVertical: 7,
+    borderRadius: 22,
+    backgroundColor: 'rgba(12, 12, 16, 0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  railBtnActive: {
+    backgroundColor: Colors.accentWhite,
+  },
+  railLbl: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 9.5,
+    color: Colors.accentWhite,
+  },
+  railLblActive: {
+    color: Colors.background,
+    fontFamily: Fonts.bodySemiBold,
+  },
+  shortSubPill: {
+    marginLeft: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: Colors.accentWhite,
+  },
+  shortSubPillActive: {
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+  },
+  shortSubText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 10.5,
+    color: Colors.background,
+  },
+  shortSubTextActive: {
+    color: Colors.textPrimary,
   },
   posterImg: {
     width: '100%',
