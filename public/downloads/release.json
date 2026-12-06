@@ -1,8 +1,8 @@
 {
   "appName": "Raoprime Studio",
-  "latestVersion": "4.1.0",
-  "latestVersionCode": 17,
+  "latestVersion": "4.2.0",
+  "latestVersionCode": 18,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v4.1.0: YouTube-style Most Viewed & Latest Shorts, Most Viewed & Latest Long Videos (low counts hidden), encrypted @username + password accounts, and smooth scrolling animations."
+  "releaseNotes": "Raoprime Studio v4.2.0: Live YouTube Music songs & albums right at the top of Studio Streams/Home, demo practice stems moved cleanly below, and friendlier navigation & search."
 }

@@ -3,6 +3,8 @@ import type {
   StudioTrack,
   UserProfile,
   YouTubeFeedResponse,
+  YouTubeMusicAlbum,
+  YouTubeMusicSong,
   YouTubeVideoItem,
 } from '../types/raoprime';
 
@@ -118,6 +120,37 @@ export function isShortVideoItem(item: YouTubeVideoItem): boolean {
   const title = (item.title ?? '').toLowerCase();
   const dur = (item.duration ?? '').toLowerCase();
   return tag.includes('short') || title.includes('#short') || dur === 'short';
+}
+
+export function formatHighlightedPlays(plays?: number, showPlays?: boolean): string | null {
+  if (showPlays === false) return null;
+  const n = Number(plays ?? 0);
+  if (!Number.isFinite(n) || n < 1000) return null;
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M plays`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K plays`;
+  return null;
+}
+
+export function getMusicCatalogFromFeed(feed: YouTubeFeedResponse | null | undefined): {
+  musicSongs: YouTubeMusicSong[];
+  musicMostPlayed: YouTubeMusicSong[];
+  musicAlbums: YouTubeMusicAlbum[];
+} {
+  if (!feed) return { musicSongs: [], musicMostPlayed: [], musicAlbums: [] };
+  const songMap = new Map<string, YouTubeMusicSong>();
+  for (const s of [...(feed.musicSongs ?? []), ...(feed.musicLatest ?? []), ...(feed.musicMostPlayed ?? [])]) {
+    if (s?.id && !songMap.has(s.id)) songMap.set(s.id, s);
+  }
+  const all = Array.from(songMap.values());
+  const mostPlayed = (feed.musicMostPlayed && feed.musicMostPlayed.length > 0)
+    ? feed.musicMostPlayed
+    : all.filter((s) => (s.plays ?? 0) >= 1000).sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0));
+
+  return {
+    musicSongs: all,
+    musicMostPlayed: mostPlayed,
+    musicAlbums: Array.isArray(feed.musicAlbums) ? feed.musicAlbums : [],
+  };
 }
 
 export function normalizeUsername(raw: string): string {

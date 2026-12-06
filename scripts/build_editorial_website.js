@@ -251,10 +251,10 @@ const htmlContent = `<!DOCTYPE html>
 
       <!-- Clean Borderless Text Links (Zero Pill Boxes) -->
       <div class="hidden md:flex items-center gap-7">
-        <a href="#music" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">Releases</a>
+        <a href="#music" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">YouTube Music</a>
         <a href="#mixer" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">Mix Lab</a>
         <a href="#manifesto" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">Charter</a>
-        <a href="#youtube" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">YouTube</a>
+        <a href="#youtube" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">Videos &amp; Shorts</a>
         <a href="#demodrop" class="text-[13px] font-medium text-[#AAAAAA] hover:text-[#F1F1F1] transition-colors whitespace-nowrap">Submit Demo</a>
       </div>
 
@@ -361,27 +361,137 @@ const htmlContent = `<!DOCTYPE html>
   </section>
 
   <!-- ======================================================== -->
-  <!-- 3. RELEASES SHELF & BORDERLESS SOUNDSTAGE (YT MUSIC)     -->
+  <!-- 3. STUDIO STREAMS (YOUTUBE MUSIC ON TOP · DEMO STEMS BELOW) -->
   <!-- ======================================================== -->
   <section id="music" class="py-16 sm:py-24 px-4 sm:px-6 border-t border-white/[0.04] scroll-mt-16">
     <div id="soundtrack" class="sr-only"></div>
 
-    <div class="max-w-[1340px] mx-auto space-y-8">
-      
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h2 class="font-display text-2xl sm:text-3xl font-medium text-[#F1F1F1]">
-            Releases & 4-Stem Soundstage
-          </h2>
-          <p class="text-sm text-[#AAAAAA] mt-1">
-            Select a cut, scrub the master waveform, and solo individual stems on the Mix Lab below.
-          </p>
+    <div class="max-w-[1340px] mx-auto space-y-10">
+
+      <!-- TOP PART: OFFICIAL @RAOPRIME YOUTUBE MUSIC CATALOG -->
+      <div id="ytMusicShowcaseSection" class="space-y-6">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="inline-flex items-center gap-2 text-xs font-medium text-[#FF8A80]">
+              <span class="w-5 h-5 rounded-full bg-[#FF0033] text-white inline-flex items-center justify-center shrink-0">
+                <svg class="w-3 h-3 fill-current ml-0.5" viewBox="0 0 24 24" aria-hidden="true"><polygon points="8 5 19 12 8 19 8 5"/></svg>
+              </span>
+              <span>Official YouTube Music · @raoprime</span>
+            </div>
+            <h2 class="font-display text-2xl sm:text-3xl font-medium text-[#F1F1F1]">
+              Studio Streams · YouTube Music
+            </h2>
+            <p class="text-sm text-[#AAAAAA] max-w-2xl">
+              Every official release streaming on YouTube Music — tap any song or album to listen right here, or jump straight to YouTube Music.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div class="yt-recessed-well rounded-full px-3.5 py-1.5 flex items-center gap-2 w-full sm:w-56">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-[#8E918F] shrink-0"></i>
+              <input id="ytMusicSearchInput" type="search" oninput="filterYoutubeMusicCatalog(this.value)" placeholder="Search songs..." class="w-full bg-transparent text-xs text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+            </div>
+            <a href="https://music.youtube.com/channel/UCjQBwogDQpqaFnS7e_qNYSQ" target="_blank" rel="noopener noreferrer" class="press-btn px-4 py-2 rounded-full bg-[#FF0033] hover:bg-[#E0002D] text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span>YouTube Music</span>
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            </a>
+          </div>
         </div>
-        <span id="stemEngineStateLabel" class="inline-flex items-center gap-2 text-xs font-medium text-[#AAAAAA] shrink-0 self-start sm:self-auto">
-          <span class="w-2 h-2 rounded-full bg-[#2BA640]"></span>
-          <span>Lossless 4-Stem WAV Engine</span>
-        </span>
+
+        <!-- Clean User-Friendly Category Tabs -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="ytmTabAll" onclick="switchYoutubeMusicTab('all')" class="px-4 py-1.5 rounded-full text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-all">All Songs</button>
+            <button type="button" id="ytmTabTop" onclick="switchYoutubeMusicTab('mostPlayed')" class="px-4 py-1.5 rounded-full text-xs font-medium bg-[#272727] hover:bg-[#3A3A3A] text-[#F1F1F1] cursor-pointer transition-all">Most Played</button>
+            <button type="button" id="ytmTabAlbums" onclick="switchYoutubeMusicTab('albums')" class="px-4 py-1.5 rounded-full text-xs font-medium bg-[#272727] hover:bg-[#3A3A3A] text-[#F1F1F1] cursor-pointer transition-all">Albums</button>
+          </div>
+          <span id="ytmCountLabel" class="text-xs text-[#8E918F] tabular-nums">Official @raoprime Catalog</span>
+        </div>
+
+        <!-- Songs Grid (Official YouTube Music Releases) -->
+        <div id="ytMusicSongsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <button type="button" onclick="openVideoModal('Rohtak 4 — Amit Saini Rohtakiya', 'https://www.youtube.com/embed/3XoWYQwEy7w?autoplay=1', false)" class="yt-surface-card p-3 rounded-2xl text-left group cursor-pointer flex sm:flex-col gap-3.5 hover:border-white/20 transition-all">
+            <div class="relative w-20 h-20 sm:w-full sm:h-auto sm:aspect-square rounded-xl overflow-hidden bg-[#141418] shrink-0">
+              <img src="https://yt3.googleusercontent.com/xx4xjNlAkaZdF9Njg_ulUO6ia0rt3MjZxDqZHB3h0R7rP4rRZkW9wAIc_GFWbtoDiFNZ6DtdZRdDtBP3=w544-h544-l90-rj" alt="Rohtak 4" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300">
+              <span class="hidden sm:flex absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#FF0033] text-white items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200"><i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i></span>
+              <span class="hidden sm:inline-block absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 border border-white/15 text-[10px] font-semibold text-white">4.8M plays</span>
+            </div>
+            <div class="min-w-0 flex-1 space-y-1">
+              <h4 class="text-sm font-semibold text-[#F1F1F1] truncate">Rohtak 4</h4>
+              <p class="text-xs text-[#AAAAAA] truncate">Amit Saini Rohtakiya · 2:48</p>
+              <span class="inline-block sm:hidden text-[11px] font-semibold text-[#FF8A80]">4.8M plays</span>
+            </div>
+          </button>
+
+          <button type="button" onclick="openVideoModal('Dudh Ke Dhoye — Amit Saini Rohtakiya', 'https://www.youtube.com/embed/L6rE9fgHzkU?autoplay=1', false)" class="yt-surface-card p-3 rounded-2xl text-left group cursor-pointer flex sm:flex-col gap-3.5 hover:border-white/20 transition-all">
+            <div class="relative w-20 h-20 sm:w-full sm:h-auto sm:aspect-square rounded-xl overflow-hidden bg-[#141418] shrink-0">
+              <img src="https://yt3.googleusercontent.com/7eJOfZ5b-MiNbRdE9A9jnzXTZzsy6Vx7hegHRPrnGw9U-1QO1lxscJMSxHQvxpH7KkgIJe-1igaI8892Eg=w544-h544-l90-rj" alt="Dudh Ke Dhoye" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300">
+              <span class="hidden sm:flex absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#FF0033] text-white items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200"><i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i></span>
+              <span class="hidden sm:inline-block absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 border border-[#FF6B35]/50 text-[10px] font-semibold text-[#FFD54F]">37M plays</span>
+            </div>
+            <div class="min-w-0 flex-1 space-y-1">
+              <h4 class="text-sm font-semibold text-[#F1F1F1] truncate">Dudh Ke Dhoye</h4>
+              <p class="text-xs text-[#AAAAAA] truncate">Amit Saini Rohtakiya · 2:50</p>
+              <span class="inline-block sm:hidden text-[11px] font-semibold text-[#FFD54F]">37M plays</span>
+            </div>
+          </button>
+
+          <button type="button" onclick="openVideoModal('Beleda Ke Nishan — Amit Saini Rohtakiya', 'https://www.youtube.com/embed/yRW1TIpEk5w?autoplay=1', false)" class="yt-surface-card p-3 rounded-2xl text-left group cursor-pointer flex sm:flex-col gap-3.5 hover:border-white/20 transition-all">
+            <div class="relative w-20 h-20 sm:w-full sm:h-auto sm:aspect-square rounded-xl overflow-hidden bg-[#141418] shrink-0">
+              <img src="https://yt3.googleusercontent.com/Cb1andya09E1FPdYOsjESwMQp1B6KQUDi-kyzetKtHDD0RaO9Pw5_vkGpefFU-BabG9hmpaLGsv1JKYa=w544-h544-l90-rj" alt="Beleda Ke Nishan" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300">
+              <span class="hidden sm:flex absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#FF0033] text-white items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200"><i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i></span>
+              <span class="hidden sm:inline-block absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 border border-white/15 text-[10px] font-semibold text-white">29M plays</span>
+            </div>
+            <div class="min-w-0 flex-1 space-y-1">
+              <h4 class="text-sm font-semibold text-[#F1F1F1] truncate">Beleda Ke Nishan</h4>
+              <p class="text-xs text-[#AAAAAA] truncate">Amit Saini Rohtakiya · 3:20</p>
+              <span class="inline-block sm:hidden text-[11px] font-semibold text-[#FF8A80]">29M plays</span>
+            </div>
+          </button>
+
+          <button type="button" onclick="openVideoModal('Khappar Bharni — Amit Saini Rohtakiya', 'https://www.youtube.com/embed/rSsUdbtsoLw?autoplay=1', false)" class="yt-surface-card p-3 rounded-2xl text-left group cursor-pointer flex sm:flex-col gap-3.5 hover:border-white/20 transition-all">
+            <div class="relative w-20 h-20 sm:w-full sm:h-auto sm:aspect-square rounded-xl overflow-hidden bg-[#141418] shrink-0">
+              <img src="https://yt3.googleusercontent.com/Sb9Z6bFFE2NpjSXZl2veOL2dcv_-az3iPNmIqouo9gfHW3S8B1ICMzc_Vbkkti_443a1gubwK6svSR5U=w544-h544-l90-rj" alt="Khappar Bharni" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300">
+              <span class="hidden sm:flex absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#FF0033] text-white items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200"><i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i></span>
+              <span class="hidden sm:inline-block absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 border border-white/15 text-[10px] font-semibold text-white">6.2M plays</span>
+            </div>
+            <div class="min-w-0 flex-1 space-y-1">
+              <h4 class="text-sm font-semibold text-[#F1F1F1] truncate">Khappar Bharni</h4>
+              <p class="text-xs text-[#AAAAAA] truncate">Amit Saini Rohtakiya · 3:14</p>
+              <span class="inline-block sm:hidden text-[11px] font-semibold text-[#FF8A80]">6.2M plays</span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Albums Row (Hidden unless albums exist / selected) -->
+        <div id="ytMusicAlbumsWrap" class="hidden pt-2 space-y-3">
+          <div class="flex items-center justify-between text-xs text-[#8E918F]">
+            <span class="font-medium text-[#E4E4E7]">Official Albums &amp; Compilations</span>
+            <span>@raoprime</span>
+          </div>
+          <div id="ytMusicAlbumsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
       </div>
+
+      <!-- BOTTOM PART: DEMO PRACTICE STEMS & INTERACTIVE 4-STEM MIX LAB -->
+      <div id="demoStemsShowcaseWrap" class="pt-10 border-t border-white/[0.07] space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-[11px] font-medium text-[#CCCCCC] mb-2">
+              Studio Demo Cuts · Practice Stems
+            </div>
+            <h3 class="font-display text-xl sm:text-2xl font-medium text-[#F1F1F1]">
+              4-Stem Mix Lab &amp; Demo Showcase
+            </h3>
+            <p class="text-xs sm:text-sm text-[#AAAAAA] mt-1">
+              Sample multi-track cuts (non-album demo showcases) to test soloing vocals, chords, bass, and room ambience.
+            </p>
+          </div>
+          <span id="stemEngineStateLabel" class="inline-flex items-center gap-2 text-xs font-medium text-[#AAAAAA] shrink-0 self-start sm:self-auto">
+            <span class="w-2 h-2 rounded-full bg-[#2BA640]"></span>
+            <span>Lossless 4-Stem WAV Engine</span>
+          </span>
+        </div>
 
       <!-- Elevated Tonal Player Strip (Specular Hardware Rim — Clean Unified Scrubber) -->
       <div class="yt-surface-card rounded-2xl p-5 sm:p-6">
@@ -596,6 +706,7 @@ const htmlContent = `<!DOCTYPE html>
         </div>
       </div>
 
+      </div>
     </div>
   </section>
 
@@ -1099,7 +1210,7 @@ const htmlContent = `<!DOCTYPE html>
         <div class="md:col-span-3 space-y-3">
           <div class="text-xs font-medium text-[#F1F1F1]">Studio Operations</div>
           <ul class="space-y-2 text-xs text-[#8E918F]">
-            <li><a href="/download/android" download="Raoprime-v4.1.0.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
+            <li><a href="/download/android" download="Raoprime-v4.2.0.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
             <li><button type="button" onclick="openHomeSupportModal()" class="hover:text-[#F1F1F1] transition-colors cursor-pointer text-left">Priority Studio Support</button></li>
             <li><a href="/admin" class="hover:text-[#F1F1F1] transition-colors">Producer Desk Login</a></li>
             <li><a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="hover:text-[#F1F1F1] transition-colors">Watch Live Sessions</a></li>
@@ -1157,6 +1268,15 @@ const htmlContent = `<!DOCTYPE html>
       </div>
       <div id="videoIframeWrap" class="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-2xl ring-1 ring-white/[0.1]">
         <iframe id="videoIframe" class="w-full h-full" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+      </div>
+      <div id="videoModalMusicBar" class="hidden pt-1 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="stepMusicModal(-1)" class="px-3.5 py-1.5 rounded-full bg-[#212124] hover:bg-[#323238] border border-white/[0.1] text-xs font-medium text-[#F1F1F1] cursor-pointer">Previous</button>
+          <button type="button" onclick="stepMusicModal(1)" class="px-3.5 py-1.5 rounded-full bg-[#212124] hover:bg-[#323238] border border-white/[0.1] text-xs font-medium text-[#F1F1F1] cursor-pointer">Next Track</button>
+        </div>
+        <a id="videoModalYtmLink" href="https://music.youtube.com" target="_blank" rel="noopener noreferrer" class="px-4 py-1.5 rounded-full bg-[#FF0033] hover:bg-[#E0002D] text-xs font-semibold text-white inline-flex items-center gap-1.5">
+          <span>Open in YouTube Music</span>
+        </a>
       </div>
     </div>
   </div>
@@ -1278,7 +1398,7 @@ const htmlContent = `<!DOCTYPE html>
             <div id="homeSyncRoomCode" class="text-[11px] text-[#AAAAAA] truncate">@studio</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <a href="/download/android" download="Raoprime-v4.1.0.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
+            <a href="/download/android" download="Raoprime-v4.2.0.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
             <button type="button" onclick="copyHomeSyncRoomCode()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#3EA6FF] cursor-pointer shrink-0">Copy Room ID</button>
           </div>
         </div>
@@ -1958,6 +2078,9 @@ const htmlContent = `<!DOCTYPE html>
       if (typeof renderYoutubeShortsSection === 'function') {
         renderYoutubeShortsSection(activeShortsMode);
       }
+      if (typeof renderYoutubeMusicCatalog === 'function') {
+        renderYoutubeMusicCatalog();
+      }
     }
 
     let islandDismissed = false;
@@ -2131,10 +2254,17 @@ const htmlContent = `<!DOCTYPE html>
       }
     }
 
-    function openVideoModal(title, embedUrl, isShort) {
+    let ytmCatalogMode = 'all'; // 'all' | 'mostPlayed' | 'albums'
+    let ytmSearchQuery = '';
+    let activeYtmPlaylistSongs = [];
+    let activeYtmIndex = -1;
+
+    function openVideoModal(title, embedUrl, isShort, musicContext) {
       const dialog = document.getElementById('videoModalDialog');
       const wrap = document.getElementById('videoIframeWrap');
       const badge = document.getElementById('videoModalBadge');
+      const musicBar = document.getElementById('videoModalMusicBar');
+      const ytmLink = document.getElementById('videoModalYtmLink');
       if (dialog && wrap) {
         if (isShort) {
           dialog.className = 'w-full max-w-[390px] space-y-3 transition-all duration-200';
@@ -2144,10 +2274,150 @@ const htmlContent = `<!DOCTYPE html>
           wrap.className = 'w-full aspect-video rounded-xl overflow-hidden bg-black shadow-2xl ring-1 ring-white/[0.1]';
         }
       }
-      if (badge) badge.classList.toggle('hidden', !isShort);
+      if (badge) {
+        badge.textContent = musicContext ? 'YouTube Music' : 'Shorts';
+        badge.classList.toggle('hidden', !isShort && !musicContext);
+      }
+      if (musicBar && ytmLink) {
+        if (musicContext && musicContext.ytMusicUrl) {
+          musicBar.classList.remove('hidden');
+          ytmLink.href = musicContext.ytMusicUrl;
+        } else {
+          musicBar.classList.add('hidden');
+          activeYtmIndex = -1;
+        }
+      }
       document.getElementById('videoModalTitle').textContent = title;
       document.getElementById('videoIframe').src = embedUrl;
       document.getElementById('videoLightboxModal').classList.remove('hidden');
+    }
+
+    function openYoutubeMusicSong(idx) {
+      const list = activeYtmPlaylistSongs.length ? activeYtmPlaylistSongs : getFilteredYtmSongs();
+      const s = list[idx];
+      if (!s) return;
+      activeYtmIndex = idx;
+      const embed = 'https://www.youtube.com/embed/' + encodeURIComponent(s.id) + '?autoplay=1';
+      openVideoModal((s.title || 'Track') + ' — ' + (s.artist || 'Raoprime'), embed, false, s);
+    }
+
+    function stepMusicModal(delta) {
+      const list = activeYtmPlaylistSongs.length ? activeYtmPlaylistSongs : getFilteredYtmSongs();
+      if (!list.length) return;
+      const next = (activeYtmIndex + delta + list.length) % list.length;
+      openYoutubeMusicSong(next);
+    }
+
+    function getFilteredYtmSongs() {
+      if (!ytFeedData) return [];
+      const base = ytmCatalogMode === 'mostPlayed'
+        ? (ytFeedData.musicMostPlayed || ytFeedData.musicSongs || [])
+        : (ytFeedData.musicSongs || ytFeedData.musicMostPlayed || []);
+      const q = ytmSearchQuery.trim().toLowerCase();
+      if (!q) return base;
+      return base.filter((s) =>
+        (s.title || '').toLowerCase().includes(q) || (s.artist || '').toLowerCase().includes(q)
+      );
+    }
+
+    function filterYoutubeMusicCatalog(val) {
+      ytmSearchQuery = String(val || '');
+      renderYoutubeMusicCatalog();
+    }
+
+    function switchYoutubeMusicTab(mode) {
+      ytmCatalogMode = mode;
+      const btns = { all: 'ytmTabAll', mostPlayed: 'ytmTabTop', albums: 'ytmTabAlbums' };
+      const act = 'px-4 py-1.5 rounded-full text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-all';
+      const idl = 'px-4 py-1.5 rounded-full text-xs font-medium bg-[#272727] hover:bg-[#3A3A3A] text-[#F1F1F1] cursor-pointer transition-all';
+      Object.entries(btns).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (el) el.className = mode === k ? act : idl;
+      });
+      renderYoutubeMusicCatalog();
+    }
+
+    function renderYoutubeMusicCatalog() {
+      if (!ytFeedData) return;
+      const grid = document.getElementById('ytMusicSongsGrid');
+      const albWrap = document.getElementById('ytMusicAlbumsWrap');
+      const albGrid = document.getElementById('ytMusicAlbumsGrid');
+      const countLbl = document.getElementById('ytmCountLabel');
+      if (!grid) return;
+
+      const songs = getFilteredYtmSongs().slice(0, ytmSearchQuery ? 24 : (ytmCatalogMode === 'mostPlayed' ? 12 : 12));
+      activeYtmPlaylistSongs = songs;
+      const albums = Array.isArray(ytFeedData.musicAlbums) ? ytFeedData.musicAlbums : [];
+
+      if (countLbl) {
+        countLbl.textContent = ytmCatalogMode === 'albums'
+          ? albums.length + ' Albums on YouTube Music'
+          : songs.length + ' Songs on YouTube Music';
+      }
+
+      if (ytmCatalogMode === 'albums') {
+        grid.classList.add('hidden');
+      } else {
+        grid.classList.remove('hidden');
+        if (songs.length === 0) {
+          grid.innerHTML = '<div class="col-span-full py-8 text-center text-xs text-[#8E918F]">No matching YouTube Music songs found.</div>';
+        } else {
+          grid.innerHTML = songs.map((s, i) => {
+            const title = escapeYtHtml(s.title);
+            const artist = escapeYtHtml((s.artist || 'Raoprime') + (s.duration ? ' · ' + s.duration : ''));
+            const thumb = escapeYtHtml(s.thumbnail || ('https://i.ytimg.com/vi/' + encodeURIComponent(s.id) + '/hqdefault.jpg'));
+            const plays = s.showPlays && s.playsLabel ? escapeYtHtml(s.playsLabel) : '';
+            const isTop = s.rank === 1;
+            const badgeCls = isTop
+              ? 'border border-[#FF6B35]/50 text-[#FFD54F]'
+              : 'border border-white/15 text-white';
+
+            return \`
+              <button type="button" style="--yt-idx:\${i}" onclick="openYoutubeMusicSong(\${i})" class="yt-surface-card p-3 rounded-2xl text-left group cursor-pointer flex sm:flex-col gap-3.5 hover:border-white/25 transition-all">
+                <div class="relative w-20 h-20 sm:w-full sm:h-auto sm:aspect-square rounded-xl overflow-hidden bg-[#141418] shrink-0">
+                  <img src="\${thumb}" alt="\${title}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300">
+                  <span class="hidden sm:flex absolute bottom-2.5 right-2.5 w-10 h-10 rounded-full bg-[#FF0033] text-white items-center justify-center shadow-xl opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200"><svg class="w-4 h-4 fill-current ml-0.5" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg></span>
+                  \${plays ? \`<span class="hidden sm:inline-block absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 \${badgeCls} text-[10px] font-semibold">\${plays}</span>\` : ''}
+                </div>
+                <div class="min-w-0 flex-1 space-y-1">
+                  <h4 class="text-sm font-semibold text-[#F1F1F1] truncate">\${title}</h4>
+                  <p class="text-xs text-[#AAAAAA] truncate">\${artist}</p>
+                  \${plays ? \`<span class="inline-block sm:hidden text-[11px] font-semibold \${isTop ? 'text-[#FFD54F]' : 'text-[#FF8A80]'}">\${plays}</span>\` : ''}
+                </div>
+              </button>\`;
+          }).join('');
+        }
+      }
+
+      if (albWrap && albGrid) {
+        const showAlbs = albums.length > 0 && (ytmCatalogMode === 'albums' || ytmCatalogMode === 'all') && !ytmSearchQuery;
+        albWrap.classList.toggle('hidden', !showAlbs);
+        if (showAlbs) {
+          albGrid.innerHTML = albums.map((a) => {
+            const safeTitle = escapeYtHtml(a.title);
+            const safeArtist = escapeYtHtml((a.artist || 'Raoprime') + ' · ' + (a.trackCount || 0) + ' tracks');
+            const thumb = escapeYtHtml(a.thumbnail || '/assets/rp-logo.jpg');
+            const first = (a.tracks && a.tracks[0]) || null;
+            const ytmHref = escapeYtHtml(a.ytMusicUrl || 'https://music.youtube.com');
+            const clickAttr = first
+              ? \`onclick="openVideoModal('\${escapeYtAttr(a.title + ' — ' + first.title)}', 'https://www.youtube.com/embed/\${encodeURIComponent(first.id)}?autoplay=1', false, {ytMusicUrl:'\${escapeYtAttr(ytmHref)}'})"\`
+              : \`onclick="window.open('\${escapeYtAttr(ytmHref)}','_blank')"\`;
+            return \`
+              <div class="yt-surface-card p-3.5 rounded-2xl flex items-center gap-4 hover:border-white/25 transition-all">
+                <button type="button" \${clickAttr} class="relative w-20 h-20 rounded-xl overflow-hidden bg-[#141418] shrink-0 cursor-pointer group">
+                  <img src="\${thumb}" alt="\${safeTitle}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform">
+                  <span class="absolute inset-0 flex items-center justify-center bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity"><svg class="w-5 h-5 text-white fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg></span>
+                </button>
+                <div class="min-w-0 flex-1 space-y-1">
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-[#FF8A80]">\${escapeYtHtml(a.sub || 'Album')}</span>
+                  <h4 class="text-sm font-semibold text-[#F1F1F1] truncate">\${safeTitle}</h4>
+                  <p class="text-xs text-[#AAAAAA] truncate">\${safeArtist}</p>
+                </div>
+                <a href="\${ytmHref}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-full bg-white/[0.08] hover:bg-[#FF0033] text-xs font-medium text-white shrink-0 transition-colors">Play Album</a>
+              </div>\`;
+          }).join('');
+        }
+      }
     }
 
     function closeVideoModal() {
@@ -2393,7 +2663,7 @@ const htmlContent = `<!DOCTYPE html>
             description: document.getElementById('hsDescription').value.trim(),
             contact: homeProfileState.email || homeProfileState.phoneNumber || '',
             escalateToChat: true,
-            diagnostics: { platform: 'web', appVersion: '4.1.0', serverMode: 'production', wsStatus: 'web' }
+            diagnostics: { platform: 'web', appVersion: '4.2.0', serverMode: 'production', wsStatus: 'web' }
           })
         });
         const d = await res.json();

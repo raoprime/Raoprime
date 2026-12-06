@@ -1,21 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
-import { BrandAssets, CURATED_SHORTS_FALLBACK } from '../constants/catalog';
+import { BrandAssets, CURATED_SHORTS_FALLBACK, CURATED_YT_MUSIC_FALLBACK } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import {
-  formatCompactViews,
   formatDurationSeconds,
+  formatHighlightedPlays,
+  formatHighlightedViews,
+  getMusicCatalogFromFeed,
   searchMediaCatalog,
   splitYoutubeFeed,
 } from '../utils/message-helpers';
 import { StudioImage } from './studio-image';
 import { HairlineDivider, ModalSafeContainer, TactilePressable } from './ui-primitives';
 
-const SUGGESTIONS = ['Amit Saini', 'Hunkaar', 'Shorts', 'Lofi', 'Bhajan', 'Midnight Ragas'];
+const SUGGESTIONS = ['Rohtak 4', 'Amit Saini', 'Khappar Bharni', 'Shorts', 'Lofi', 'Bhai Sahab'];
 
 /**
  * Clean Search Overlay with bare Feather glyphs, clean suggestion tags, and
@@ -34,13 +36,23 @@ export function SearchModal() {
 
   const [query, setQuery] = useState('');
 
-  const { videos, shorts } = useMemo(() => {
+  const { videos, shorts, musicSongs } = useMemo(() => {
     const split = splitYoutubeFeed(youtubeFeed);
+    const catalog = getMusicCatalogFromFeed(youtubeFeed);
     return {
       videos: split.videos,
       shorts: split.shorts.length ? split.shorts : CURATED_SHORTS_FALLBACK,
+      musicSongs: catalog.musicSongs.length ? catalog.musicSongs : CURATED_YT_MUSIC_FALLBACK,
     };
   }, [youtubeFeed]);
+
+  const matchingMusic = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return musicSongs.slice(0, 4);
+    return musicSongs.filter(
+      (s) => s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q),
+    );
+  }, [musicSongs, query]);
 
   const results = useMemo(
     () => searchMediaCatalog(query, videos, shorts, tracks),
@@ -48,7 +60,7 @@ export function SearchModal() {
   );
 
   const hasResults =
-    results.tracks.length > 0 || results.videos.length > 0 || results.shorts.length > 0;
+    matchingMusic.length > 0 || results.tracks.length > 0 || results.videos.length > 0 || results.shorts.length > 0;
 
   return (
     <Modal
@@ -135,9 +147,52 @@ export function SearchModal() {
             </View>
           ) : null}
 
+          {matchingMusic.length > 0 ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>YouTube Music</Text>
+              {matchingMusic.slice(0, 6).map((song, idx) => {
+                const playsStr = formatHighlightedPlays(song.plays, song.showPlays);
+                return (
+                  <View key={song.id}>
+                    <TactilePressable
+                      scaleTo={0.985}
+                      onPress={() => {
+                        setSearchOpen(false);
+                        setActiveWatchVideo({
+                          id: song.id,
+                          title: `${song.title} — ${song.artist}`,
+                          thumbnail: song.thumbnail,
+                          views: song.plays,
+                          showViews: song.showPlays,
+                          tag: 'YouTube Music',
+                          duration: song.duration,
+                        });
+                      }}
+                      style={styles.rowItem}
+                    >
+                      <View style={styles.squareThumbWrap}>
+                        <StudioImage source={{ uri: song.thumbnail }} style={styles.squareThumb} contentFit="cover" />
+                      </View>
+                      <View style={styles.rowMeta}>
+                        <Text style={styles.rowTitle} numberOfLines={1}>
+                          {song.title}
+                        </Text>
+                        <Text style={styles.rowSub} numberOfLines={1}>
+                          {song.artist}{playsStr ? ` · ${playsStr}` : ''}
+                        </Text>
+                      </View>
+                      <Feather name="play" size={16} color={Colors.textSecondary} />
+                    </TactilePressable>
+                    {idx < matchingMusic.slice(0, 6).length - 1 ? <HairlineDivider style={{ marginTop: 10 }} /> : null}
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
           {results.tracks.length > 0 ? (
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>Studio Audio</Text>
+              <Text style={styles.sectionLabel}>Demo Mix Lab</Text>
               {results.tracks.map((track, idx) => {
                 const trackIdx = tracks.findIndex((t) => t.slug === track.slug);
                 const cover = BrandAssets.covers[track.slug] || BrandAssets.logo;
@@ -233,7 +288,10 @@ export function SearchModal() {
                         {vid.title}
                       </Text>
                       <Text style={styles.rowSub} numberOfLines={1}>
-                        Raoprime · {formatCompactViews(vid.views)}
+                        {(() => {
+                          const vis = formatHighlightedViews(vid.views, vid.showViews);
+                          return vis ? `Raoprime · ${vis}` : 'Raoprime';
+                        })()}
                       </Text>
                     </View>
                   </TactilePressable>

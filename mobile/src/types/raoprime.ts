@@ -40,6 +40,36 @@ export interface YouTubeChannelInfo {
   videoCount: string;
 }
 
+export interface YouTubeMusicSong {
+  id: string;
+  title: string;
+  artist: string;
+  duration?: string;
+  plays: number;
+  showPlays?: boolean;
+  playsLabel?: string | null;
+  rank?: number | null;
+  isMostPlayed?: boolean;
+  releaseType?: string;
+  browseId?: string | null;
+  playlistId?: string | null;
+  thumbnail: string;
+  ytMusicUrl: string;
+  youtubeUrl?: string;
+}
+
+export interface YouTubeMusicAlbum {
+  browseId: string;
+  playlistId?: string | null;
+  title: string;
+  artist: string;
+  sub: string;
+  thumbnail: string;
+  trackCount: number;
+  tracks: YouTubeMusicSong[];
+  ytMusicUrl: string;
+}
+
 export interface YouTubeFeedResponse {
   success: boolean;
   channel: YouTubeChannelInfo;
@@ -52,6 +82,11 @@ export interface YouTubeFeedResponse {
   videos?: YouTubeVideoItem[];
   shorts?: YouTubeVideoItem[];
   latest: YouTubeVideoItem[];
+  musicMostPlayed?: YouTubeMusicSong[];
+  musicLatest?: YouTubeMusicSong[];
+  musicSongs?: YouTubeMusicSong[];
+  musicAlbums?: YouTubeMusicAlbum[];
+  musicChannelUrl?: string;
 }
 
 export interface AuthUser {

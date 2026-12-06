@@ -468,8 +468,8 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Official Android APK Direct Download (redirects to GitHub Releases CDN if APK_DOWNLOAD_URL configured)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v4.1.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v4.2.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v4.2.0.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   const externalApkUrl = (process.env.APK_DOWNLOAD_URL || '').trim();
   if (externalApkUrl && /^https:\/\//i.test(externalApkUrl)) {
     return res.redirect(302, externalApkUrl);
@@ -478,7 +478,7 @@ app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v4.
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v4.1.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v4.2.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -502,11 +502,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '4.1.0',
-    latestVersionCode: 17,
+    latestVersion: '4.2.0',
+    latestVersionCode: 18,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v4.1.0: Secure @username + password login, live Most Viewed YouTube Shorts & Long Videos lists with view-count protection, and YouTube-smooth scrolling.'
+    releaseNotes: 'Raoprime Studio v4.2.0: Live YouTube Music songs & albums right on top of Home/Studio Streams, demo stems organized below, and upgraded search & discovery.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -3561,7 +3561,7 @@ function decodeYtEntities(str) {
 
 function parseYoutubeViewCount(raw) {
   if (typeof raw === 'number' && Number.isFinite(raw)) return Math.max(0, Math.round(raw));
-  const clean = String(raw || '').toLowerCase().replace(/views?|,/g, '').trim();
+  const clean = String(raw || '').toLowerCase().replace(/views?|plays?|,/g, '').trim();
   const match = clean.match(/^([\d.]+)\s*([kmb])?$/i);
   if (!match) return 0;
   const num = parseFloat(match[1]);
@@ -3571,6 +3571,274 @@ function parseYoutubeViewCount(raw) {
   if (unit === 'm') return Math.round(num * 1000000);
   if (unit === 'b') return Math.round(num * 1000000000);
   return Math.round(num);
+}
+
+const CURATED_YT_MUSIC_SONGS = [
+  { id: '3XoWYQwEy7w', title: 'Rohtak 4', artist: 'Amit Saini Rohtakiya, Dj Sky & Kanhoriaalashayar', duration: '2:48', plays: 4800000, releaseType: 'Single • 2026', browseId: 'MPREb_CczBA8xNtK1', playlistId: 'OLAK5uy_kJY5xoHd093_GOQc07JpTf3wwWYN17qzI', thumbnail: 'https://yt3.googleusercontent.com/xx4xjNlAkaZdF9Njg_ulUO6ia0rt3MjZxDqZHB3h0R7rP4rRZkW9wAIc_GFWbtoDiFNZ6DtdZRdDtBP3=w544-h544-l90-rj' },
+  { id: 'G-EyotCNHfc', title: 'Dhara 30 (feat. Jatin Tyagi)', artist: 'Amit Saini Rohtakiya & Kala Dighal', duration: '2:12', plays: 1400000, releaseType: 'Single • 2026', browseId: 'MPREb_NpaHq6UxuqV', playlistId: 'OLAK5uy_nMaxTsXQQa__ZdAJj-LU8MbgHhAfIp5hU', thumbnail: 'https://yt3.googleusercontent.com/SglHyPhMzHCTDDL9EKoxCFRFmAKrk49_dPvXS_v0mCnr067b0topf0uxcwi2P15hzM8XC0UielL8tUxkNg=w544-h544-l90-rj' },
+  { id: 'yRW1TIpEk5w', title: 'Beleda Ke Nishan', artist: 'Amit Saini Rohtakiya', duration: '3:20', plays: 29000000, releaseType: 'Single • 2026', browseId: 'MPREb_gJJoMIQrnsS', playlistId: 'OLAK5uy_nBqvsA8SbmNSZOj103qhhz4wy3TPQEypk', thumbnail: 'https://yt3.googleusercontent.com/Cb1andya09E1FPdYOsjESwMQp1B6KQUDi-kyzetKtHDD0RaO9Pw5_vkGpefFU-BabG9hmpaLGsv1JKYa=w544-h544-l90-rj' },
+  { id: 'AGO9SIYQ2Eg', title: 'On Road (From "Movie Angad")', artist: 'Amit Saini Rohtakiya', duration: '3:08', plays: 7800000, releaseType: 'Single • 2026', browseId: 'MPREb_gF7ATQr3qN8', playlistId: 'OLAK5uy_npni54cPYooz2WJmajLPLMCKx5n7M0Lko', thumbnail: 'https://yt3.googleusercontent.com/x1zlLXQpZFYTwKMVMnnccQNG_iiAv8fMq94CLKRpDCtOaRXQiFX8IEw9ZLdD59RdmeN9jbbM-ovt9_EK=w544-h544-l90-rj' },
+  { id: 'dd7tE9Dvlj0', title: 'Gandas', artist: 'Amit Saini Rohtakiya', duration: '2:01', plays: 1100000, releaseType: 'Single • 2026', browseId: 'MPREb_iAcUnbUH6wR', playlistId: 'OLAK5uy_npf3Doi2xeu6hOSeIUA7kH6K86TzTfTR8', thumbnail: 'https://yt3.googleusercontent.com/ZLc2Ki-i4DzeNCdHUXf5Ciemu9FkJtkIHQJeg1N7hztPXWm1UGmN-K84gZos_zlVm3E-1X75ZILuIIJu=w544-h544-l90-rj' },
+  { id: 'bOcupIcckbs', title: 'Bhai Sahab', artist: 'Amit Saini Rohtakiya', duration: '1:52', plays: 641000, releaseType: 'Single • 2026', browseId: 'MPREb_3n4rjotXA7M', playlistId: 'OLAK5uy_mqQEazifVVEdaPKTGq4VYksPs-9xtd7Pw', thumbnail: 'https://yt3.googleusercontent.com/wJnaoHrMsgGILBRyMYe544WS19Eynq5bkLlzTvfsxPMVnIxVzGcjNbMzqN0wBEdlT_aeM8kDjYKRg4gx=w544-h544-l90-rj' },
+  { id: 'PsDUMOTXsJc', title: 'Nazrane (feat. Mahi Dhaka)', artist: 'Amit Saini Rohtakiya & Aditya Lakra', duration: '2:29', plays: 388000, releaseType: 'Single • 2026', browseId: 'MPREb_Wxq07mNauwm', playlistId: 'OLAK5uy_kHSWQ2scsHvip083PNUM1Dqw3YRwNs738', thumbnail: 'https://yt3.googleusercontent.com/hLOAYdQJne-iJQeLuBr0ibIjhJ3k8fP89RnybxN-u1UAZd83Q14qK5U4HlKOdrE5ZR_uvbs3wG5ahb6b=w544-h544-l90-rj' },
+  { id: 'i4UrO2bX2vU', title: 'Jind Mein Modi', artist: 'Amit Saini Rohtakiya', duration: '1:29', plays: 99000, releaseType: 'Single • 2026', browseId: 'MPREb_Z4eTTeq3Zsv', playlistId: 'OLAK5uy_lAjRBrjmssPO2n4nfFypwTg0EKkWq8n7o', thumbnail: 'https://yt3.googleusercontent.com/YZfctRP8f2G0FFqNRd-LgQv2gXYoh-GzkQU8h3awXzbYG9f-VzjX43WTXe0bIjT8rD0_sjhqKO8eMw78=w544-h544-l90-rj' },
+  { id: 'IyfF08gIagA', title: 'Tandav', artist: 'Kamal Digiya & Amit Saini Rohtakiya', duration: '2:50', plays: 1600000, releaseType: 'Single • 2026', browseId: 'MPREb_nDl0dYGpodl', playlistId: 'OLAK5uy_nSKwk7QfaxG1hKBOR_sICGAIbCQfXVE7Y', thumbnail: 'https://yt3.googleusercontent.com/tKGsGw31ku4Fw2Spc472fSMCzwXZonmqJAw4ox4iUE1HaRR75liVZz9XmOAwxJJOHc35v4qKeN3sd7JD=w544-h544-l90-rj' },
+  { id: 'ANM5XHC1Fdw', title: 'Meri Gail-Lofi Version', artist: 'Amit Saini Rohtakiya', duration: '2:58', plays: 2500000, releaseType: 'Single • 2026', browseId: 'MPREb_8zTVQ5uVB8r', playlistId: 'OLAK5uy_mE-gvJC8YFTfPkn8inJaEngh_Qrv9mXt0', thumbnail: 'https://yt3.googleusercontent.com/qanJOyANBd7JOkse3qyWpOBbAoW1olA5DeK_MsfjXGajwqwztieseavmCObnbgDgyq5Uke7e99b-tw5R=w544-h544-l90-rj' },
+  { id: 'itw-OsjTXlI', title: 'Jawani', artist: 'Amit Saini Rohtakiya, Bamboo Beats & Maharaaj', duration: '2:46', plays: 4600000, releaseType: 'Single • 2026', browseId: 'MPREb_ySt33HSGhbv', playlistId: 'OLAK5uy_lyXNuCFj63ww05B8OPvp-NClniYcBIoWA', thumbnail: 'https://yt3.googleusercontent.com/KnKhRYMZ-v2hCGz4CA1prXTbM61eLRgqXh1WhLt_sSb4KL0KPApa3F0luIgKDSF7MR0VE2X6R37h15MN=w544-h544-l90-rj' },
+  { id: 'uiBFSxSqqME', title: 'Galat Baat-Lofi Version', artist: 'Amit Saini Rohtakiya', duration: '3:48', plays: 7200000, releaseType: 'Single • 2026', browseId: 'MPREb_ksKhWb2nkEJ', playlistId: 'OLAK5uy_me0XSkF-tffE7mlL6IwvO7oUOaLqDsr2o', thumbnail: 'https://yt3.googleusercontent.com/WjNJ0-i-_W2WpXdEDxAzjvfFncChdDPmf8trN8rsik1J9uWxOXdBhRHqD2w-6qPCw-RfoOz18DFYuyA=w544-h544-l90-rj' },
+  { id: 'rSsUdbtsoLw', title: 'Khappar Bharni', artist: 'Amit Saini Rohtakiya & Kanhoriaalashayar', duration: '3:14', plays: 6200000, releaseType: 'Single • 2026', browseId: 'MPREb_RVck9XDqpXw', playlistId: 'OLAK5uy_lOSx4_jsfLH6TkhIdqaaej2on7eHenR-Q', thumbnail: 'https://yt3.googleusercontent.com/Sb9Z6bFFE2NpjSXZl2veOL2dcv_-az3iPNmIqouo9gfHW3S8B1ICMzc_Vbkkti_443a1gubwK6svSR5U=w544-h544-l90-rj' },
+  { id: 'pNAbXBL9lyc', title: 'Naam Ke Jai Jai Kaar', artist: 'Amit Saini Rohtakiya', duration: '2:19', plays: 1500, releaseType: 'Single • 2026', browseId: 'MPREb_EY9K1sTdC7x', playlistId: 'OLAK5uy_nst-KFMDBgAHUC016o2gnx5pEipmsvE4A', thumbnail: 'https://yt3.googleusercontent.com/mrTm1iLdNdZriwU91DPwpw91DhEAWOVSZLB4hD_bNaNq1BrHdnzKbj3MeNren2_fKzRjo_l2q_YZ_P4f4Q=w544-h544-l90-rj' },
+  { id: 'xG0du8EyrGY', title: 'Khokhe', artist: 'Amit Saini Rohtakiya', duration: '2:48', plays: 11000000, releaseType: 'Single • 2026', browseId: 'MPREb_nlzLmySDXH2', playlistId: 'OLAK5uy_lHOIMIcW4gpnCyL0INeEt7M6-IeNM2UZM', thumbnail: 'https://yt3.googleusercontent.com/jZLKIurC8nKR7AYHMkLpi8iBjiTb8Yr1X_awS2CZ3orgmwHHIbf_yWQ1U_5UeHrowWNrn-JCCAEiqLQ=w544-h544-l90-rj' },
+  { id: '1ENNJAPUPbs', title: 'Khalnayak', artist: 'Amit Saini Rohtakiya, Gurlez Akhtar & Rk Crew', duration: '3:05', plays: 5000000, releaseType: 'Single • 2026', browseId: 'MPREb_rqJTpjoLrdB', playlistId: 'OLAK5uy_lrc_agwjPtI-NH0L1IGDs89WguU1rSv2w', thumbnail: 'https://yt3.googleusercontent.com/dsMowfX3_ytETQ8Lu3vLoSR65djQpecMtz3fTDsLO1K1SNFsU8mfynJB9Iid80mB1ZoCUwlL0RKK3XjL=w544-h544-l90-rj' },
+  { id: 'vWIh5jyXX3s', title: 'Bhagdad (feat. Vaishali Chaudhary)', artist: 'Amit Saini Rohtakiya & Kala Dighal', duration: '2:46', plays: 4000000, releaseType: 'Single • 2026', browseId: 'MPREb_rjBNdxQyGp6', playlistId: 'OLAK5uy_mDpDYhfI9RqGjFJq3hSANm9I9wfFuOey0', thumbnail: 'https://yt3.googleusercontent.com/CcS4J6QcvouTiSqHgAk8L02MfOT15Fc38sPfWF1hE3H0cDPJiTLam88GH3HoiuS-naszMeeMyDI54F_J=w544-h544-l90-rj' },
+  { id: 'ECpNSRye-dA', title: 'Golibaaj', artist: 'Amit Saini Rohtakiya, NJ Nindaniya & DJ Sky', duration: '2:18', plays: 1400000, releaseType: 'Single • 2026', browseId: 'MPREb_1bC4F2zy5yH', playlistId: 'OLAK5uy_n8JBUkU5kTLFxW28cYnHPWeNU0PXkXXK4', thumbnail: 'https://yt3.googleusercontent.com/qdClULnODmCxwCsjrcVRUqeB8ijLN_gJ_7cqshR5p1PVrELCi9XdV9F8ZKhtNOCE-N8HfGDNbwFO9_6V=w544-h544-l90-rj' },
+  { id: 'L6rE9fgHzkU', title: 'Dudh Ke Dhoye', artist: 'Amit Saini Rohtakiya', duration: '2:50', plays: 37000000, releaseType: 'Single • 2026', browseId: 'MPREb_nfuHljBtsd8', playlistId: 'OLAK5uy_maiN_IqZm5BnxDi_teZ0YoBLeiU7pV9wI', thumbnail: 'https://yt3.googleusercontent.com/7eJOfZ5b-MiNbRdE9A9jnzXTZzsy6Vx7hegHRPrnGw9U-1QO1lxscJMSxHQvxpH7KkgIJe-1igaI8892Eg=w544-h544-l90-rj' },
+  { id: 'en0Sz5cFyt8', title: 'Ram Ravan', artist: 'Amit Saini Rohtakiya', duration: '2:48', plays: 3000000, releaseType: 'Single • 2026', browseId: 'MPREb_qz64Jne3Eq2', playlistId: 'OLAK5uy_mGSInt858nE4ROKeMj2XYtxVnNbVK-nuA', thumbnail: 'https://yt3.googleusercontent.com/Zk-A-jWCEqgpPAe7Y2O0SxvVFshKuEAjJKrVebul9MwITkpgxxST9Hvf1QppomEU9k4p-T7-BaqBMihyeg=w544-h544-l90-rj' },
+];
+
+const CURATED_YT_MUSIC_ALBUMS = [
+  {
+    browseId: 'MPREb_wNxfwGu2z0D',
+    playlistId: 'OLAK5uy_m4yZ8j8ojdc21O3kKBW0AXMNWzpth9zZ8',
+    title: 'Jaat Route Mix',
+    artist: 'Khasa Aala Chahar, Bintu Pabra & Amit Saini Rohtakiya',
+    sub: 'Album • 2026',
+    thumbnail: 'https://yt3.googleusercontent.com/RMZoDRhJpgc-V0pCwp6EDKVj64bTqSZE10aRmx6FjQJ7LOTO6cqjvpSfte40UKhmzuavrimphLgy6iFu=w544-h544-l90-rj',
+    tracks: [
+      { id: 're7lNVjsfUQ', title: 'Top Things', artist: 'Khasa Aala Chahar & Shiva Choudhary', duration: '2:36', plays: 4600000 },
+      { id: 'w5FscocHVpU', title: 'Old Money', artist: 'Khasa Aala Chahar & Manya Yadav', duration: '3:07', plays: 29000000 },
+      { id: 'u4lIBKBZ2sQ', title: 'Aawas', artist: 'Bintu Pabra, Shiva Choudhary & Sihag Muzik', duration: '3:13', plays: 20000000 },
+      { id: '-7FZ8goEGGY', title: 'Satyanashi', artist: 'Masoom Sharma, Shiva Choudhary & Gold E Gill', duration: '2:39', plays: 6000000 },
+      { id: '8Rd-v00EW5M', title: 'Yaar Kaleshi', artist: 'Masoom Sharma & Gold E Gill', duration: '2:28', plays: 5400000 },
+      { id: 'MXsqQm6y_jc', title: 'Bahu Bhateri', artist: 'Amit Saini Rohtakiya, GR Music & Sumit Balambiya', duration: '2:52', plays: 4700000 },
+    ],
+  },
+  {
+    browseId: 'MPREb_mVm7M8CT3XW',
+    playlistId: 'OLAK5uy_m2zpFgk5cepdZvD-1qAsH81tWCWwXAEwY',
+    title: 'Haryanvi Viral Vibes',
+    artist: 'Bintu Pabra, Amit Saini Rohtakiya & Masoom Sharma',
+    sub: 'Album • 2026',
+    thumbnail: 'https://yt3.googleusercontent.com/xOf5JKwv104IkjgkteDJPEeEUVF42WTCQGMw0d64cgo1c9Ue6j_oKwtob8JKegTvPJxdOUVJe1Ar37BHcA=w544-h544-l90-rj',
+    tracks: [
+      { id: 'al1pyITTxFA', title: 'Aawas', artist: 'Bintu Pabra, Shiva Choudhary & Sihag Muzik', duration: '3:13', plays: 20000000 },
+      { id: 'd_2wWkGEyNc', title: 'Khappar Bharni', artist: 'Amit Saini Rohtakiya & Kanhoriaalashayar', duration: '3:14', plays: 6300000 },
+      { id: 'nYxOTfAIygo', title: 'Satyanashi', artist: 'Masoom Sharma, Shiva Choudhary & Gold E Gill', duration: '2:39', plays: 6000000 },
+      { id: 'gDSGn2RoCO4', title: 'Classic Connection', artist: 'Khasa Aala Chahar & Anjali 99', duration: '2:58', plays: 11000000 },
+      { id: 'LREjZPK5q-0', title: 'Bahu Bhateri', artist: 'Amit Saini Rohtakiya, GR Music & Sumit Balambiya', duration: '2:52', plays: 4700000 },
+      { id: 'C9vHh1oXNCM', title: 'Naqaab', artist: 'GR Music & Amit Saini Rohtakiya', duration: '4:23', plays: 24000000 },
+    ],
+  },
+];
+
+function decorateYtMusicSong(item, rank = null) {
+  const numericPlays = parseYoutubeViewCount(item.plays);
+  const showPlays = numericPlays >= MIN_VISIBLE_YT_VIEWS;
+  const thumb = item.thumbnail || `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg`;
+  return {
+    id: item.id,
+    title: decodeYtEntities(item.title || 'Untitled Release'),
+    artist: decodeYtEntities(item.artist || 'Raoprime'),
+    duration: item.duration || '',
+    plays: numericPlays,
+    showPlays,
+    playsLabel: showPlays ? formatYtViewsCompact(numericPlays).replace(/views?$/i, 'plays') : null,
+    rank,
+    isMostPlayed: rank !== null && showPlays,
+    releaseType: item.releaseType || 'Single · 2026',
+    browseId: item.browseId || null,
+    playlistId: item.playlistId || null,
+    thumbnail: thumb,
+    ytMusicUrl: `https://music.youtube.com/watch?v=${encodeURIComponent(item.id)}${item.playlistId ? `&list=${encodeURIComponent(item.playlistId)}` : ''}`,
+    youtubeUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(item.id)}`,
+  };
+}
+
+async function ytmBrowseRequest(browseId, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const r = await fetch('https://music.youtube.com/youtubei/v1/browse?prettyPrint=false', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+      },
+      body: JSON.stringify({
+        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20241120.01.00', hl: 'en', gl: 'IN' } },
+        browseId,
+      }),
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function extractYtmReleaseTracks(data, fallbackArtist, fallbackThumb, browseId, playlistId) {
+  if (!data) return { artist: fallbackArtist, tracks: [] };
+  const hdr = data?.contents?.twoColumnBrowseResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.sectionListRenderer?.contents?.[0]?.musicResponsiveHeaderRenderer;
+  const headerArtist = hdr?.straplineTextOne?.runs?.map((r) => r.text).join('') || fallbackArtist;
+  const tracks = [];
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) { n.forEach(walk); return; }
+    if (n.musicResponsiveListItemRenderer) {
+      const it = n.musicResponsiveListItemRenderer;
+      const vid = it.playlistItemData?.videoId
+        || it.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint?.videoId;
+      const cols = (it.flexColumns || [])
+        .map((c) => c.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.map((r) => r.text).join(''))
+        .filter(Boolean);
+      const dur = it.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer?.text?.runs?.map((r) => r.text).join('') || '';
+      const playsCol = cols.find((c) => /plays|views/i.test(c)) || '';
+      const artistCol = cols[1] && !/plays|views/i.test(cols[1]) ? cols[1] : headerArtist;
+      if (vid && cols[0]) {
+        tracks.push({
+          id: vid,
+          title: cols[0],
+          artist: artistCol,
+          duration: dur,
+          plays: playsCol,
+          browseId,
+          playlistId,
+          thumbnail: fallbackThumb,
+        });
+      }
+    }
+    Object.values(n).forEach(walk);
+  };
+  walk(data);
+  return { artist: headerArtist, tracks };
+}
+
+let ytMusicCache = { fetchedAt: 0, payload: null };
+
+async function fetchYoutubeMusicCatalog() {
+  const now = Date.now();
+  if (ytMusicCache.payload && (now - ytMusicCache.fetchedAt < 30 * 60 * 1000)) {
+    return ytMusicCache.payload;
+  }
+
+  const songMap = new Map();
+  const albumMap = new Map();
+  const latestOrderIds = [];
+
+  try {
+    const mp = await ytmBrowseRequest('MPAD' + RAOPRIME_YT_CHANNEL_ID, 4800);
+    const releases = [];
+    if (mp) {
+      const walk = (n) => {
+        if (!n || typeof n !== 'object') return;
+        if (Array.isArray(n)) { n.forEach(walk); return; }
+        if (n.musicTwoRowItemRenderer) {
+          const it = n.musicTwoRowItemRenderer;
+          const bid = it.navigationEndpoint?.browseEndpoint?.browseId;
+          const pid = it.thumbnailOverlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchPlaylistEndpoint?.playlistId;
+          const title = it.title?.runs?.map((r) => r.text).join('');
+          const sub = it.subtitle?.runs?.map((r) => r.text).join('');
+          const thumb = it.thumbnailRenderer?.musicThumbnailRenderer?.thumbnail?.thumbnails?.slice(-1)[0]?.url;
+          if (bid && title) releases.push({ browseId: bid, playlistId: pid, title, sub, thumbnail: thumb });
+        }
+        Object.values(n).forEach(walk);
+      };
+      walk(mp);
+    }
+
+    // Resolve top 20 releases on YouTube Music in parallel
+    const resolved = await Promise.all(releases.slice(0, 20).map(async (rel) => {
+      const detail = await ytmBrowseRequest(rel.browseId, 4200);
+      const parsed = extractYtmReleaseTracks(detail, 'Raoprime', rel.thumbnail, rel.browseId, rel.playlistId);
+      return { rel, parsed };
+    }));
+
+    for (const { rel, parsed } of resolved) {
+      if (!parsed.tracks.length) continue;
+      if (parsed.tracks.length === 1 && !(rel.sub || '').startsWith('Album')) {
+        const s = parsed.tracks[0];
+        if (!songMap.has(s.id)) {
+          latestOrderIds.push(s.id);
+          songMap.set(s.id, { ...s, releaseType: rel.sub || 'Single • 2026' });
+        }
+      } else {
+        const tracksClean = parsed.tracks.map((t) => decorateYtMusicSong({ ...t, releaseType: rel.title }, null));
+        albumMap.set(rel.browseId, {
+          browseId: rel.browseId,
+          playlistId: rel.playlistId,
+          title: rel.title,
+          artist: parsed.artist,
+          sub: rel.sub || 'Album • 2026',
+          thumbnail: rel.thumbnail,
+          trackCount: tracksClean.length,
+          tracks: tracksClean,
+          ytMusicUrl: rel.playlistId ? `https://music.youtube.com/playlist?list=${encodeURIComponent(rel.playlistId)}` : `https://music.youtube.com/browse/${encodeURIComponent(rel.browseId)}`,
+        });
+        for (const t of parsed.tracks) {
+          if (!songMap.has(t.id)) {
+            songMap.set(t.id, { ...t, releaseType: `${rel.title} (${rel.sub || 'Album'})` });
+          }
+        }
+      }
+    }
+  } catch {}
+
+  for (const fallback of CURATED_YT_MUSIC_SONGS) {
+    if (!songMap.has(fallback.id)) {
+      latestOrderIds.push(fallback.id);
+      songMap.set(fallback.id, fallback);
+    }
+  }
+  for (const alb of CURATED_YT_MUSIC_ALBUMS) {
+    if (!albumMap.has(alb.browseId)) {
+      albumMap.set(alb.browseId, {
+        ...alb,
+        trackCount: alb.tracks.length,
+        tracks: alb.tracks.map((t) => decorateYtMusicSong({ ...t, thumbnail: alb.thumbnail, browseId: alb.browseId, playlistId: alb.playlistId, releaseType: alb.title }, null)),
+        ytMusicUrl: alb.playlistId ? `https://music.youtube.com/playlist?list=${encodeURIComponent(alb.playlistId)}` : `https://music.youtube.com/browse/${encodeURIComponent(alb.browseId)}`,
+      });
+    }
+  }
+
+  const allRaw = Array.from(songMap.values());
+  const mostPlayed = allRaw
+    .map((s) => decorateYtMusicSong(s, null))
+    .filter((s) => s.plays >= MIN_VISIBLE_YT_VIEWS)
+    .sort((a, b) => b.plays - a.plays)
+    .slice(0, 16)
+    .map((s, idx) => decorateYtMusicSong(s, idx + 1));
+
+  const latestList = [];
+  const seenLatest = new Set();
+  for (const id of latestOrderIds) {
+    if (seenLatest.has(id) || !songMap.has(id)) continue;
+    seenLatest.add(id);
+    latestList.push(decorateYtMusicSong(songMap.get(id), null));
+  }
+  for (const s of allRaw) {
+    if (seenLatest.has(s.id)) continue;
+    seenLatest.add(s.id);
+    latestList.push(decorateYtMusicSong(s, null));
+  }
+
+  const combined = new Map();
+  for (const s of [...latestList, ...mostPlayed]) {
+    if (!combined.has(s.id)) combined.set(s.id, s);
+  }
+
+  const payload = {
+    success: true,
+    channelUrl: 'https://music.youtube.com/channel/' + RAOPRIME_YT_CHANNEL_ID,
+    songsMostPlayed: mostPlayed,
+    songsLatest: latestList,
+    songs: Array.from(combined.values()),
+    albums: Array.from(albumMap.values()),
+  };
+  ytMusicCache = { fetchedAt: now, payload };
+  return payload;
 }
 
 function formatYtViewsCompact(count) {
@@ -3800,9 +4068,10 @@ app.get('/api/youtube/videos', async (req, res) => {
     } catch {}
   })();
 
-  const [videosTab, shortsTab] = await Promise.all([
+  const [videosTab, shortsTab, ytmCatalog] = await Promise.all([
     fetchYoutubeTabWithPopular('https://www.youtube.com/@raoprime/videos', false),
     fetchYoutubeTabWithPopular('https://www.youtube.com/@raoprime/shorts', true),
+    fetchYoutubeMusicCatalog(),
     rssPromise,
   ]);
 
@@ -3879,9 +4148,35 @@ app.get('/api/youtube/videos', async (req, res) => {
     videos: Array.from(videoMap.values()),
     shorts: Array.from(shortMap.values()),
     latest: longVideosLatest.length ? longVideosLatest : latestFromRss.map(v => decorateYtItem(v, null)),
+    musicMostPlayed: ytmCatalog.songsMostPlayed,
+    musicLatest: ytmCatalog.songsLatest,
+    musicSongs: ytmCatalog.songs,
+    musicAlbums: ytmCatalog.albums,
+    musicChannelUrl: ytmCatalog.channelUrl,
   };
   ytFeedCache = { fetchedAt: now, payload };
   res.json(payload);
+});
+
+app.get('/api/youtube/music', async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  const catalog = await fetchYoutubeMusicCatalog();
+  res.json(catalog);
+});
+
+app.get('/api/youtube/music/album/:browseId', async (req, res) => {
+  const browseId = String(req.params.browseId || '').trim();
+  if (!/^MPREb_[A-Za-z0-9_-]{4,40}$/.test(browseId)) {
+    return res.status(400).json({ success: false, error: 'Invalid album id' });
+  }
+  const detail = await ytmBrowseRequest(browseId, 5000);
+  const parsed = extractYtmReleaseTracks(detail, 'Raoprime', null, browseId, null);
+  return res.json({
+    success: true,
+    browseId,
+    artist: parsed.artist,
+    tracks: parsed.tracks.map((t) => decorateYtMusicSong(t, null)),
+  });
 });
 
 // ──────────────────────────────────────────────────────────────

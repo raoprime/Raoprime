@@ -5,9 +5,11 @@ import {
   formatCompactViews,
   formatDemoStatusLabel,
   formatDurationSeconds,
+  formatHighlightedPlays,
   formatHighlightedViews,
   getAvatarInitial,
   getDisplayName,
+  getMusicCatalogFromFeed,
   isShortVideoItem,
   mergeChatMessages,
   normalizeUsername,
@@ -248,5 +250,17 @@ describe('Raoprime Ecosystem Mobile Helpers', () => {
     expect(ordered.shortsMostViewed.map((s) => s.id)).toEqual(['sh_hit1', 'sh_hit2']);
     expect(ordered.shortsLatest.map((s) => s.id)).toEqual(['sh_low']);
     expect(normalizeUsername(' @Arjun_Beats ')).toBe('arjun_beats');
+    expect(formatHighlightedPlays(4800000, true)).toBe('4.8M plays');
+    expect(formatHighlightedPlays(450)).toBeNull();
+    const ytm = getMusicCatalogFromFeed({
+      success: true,
+      channel: { handle: '@raoprime', name: 'Raoprime', url: '', subscribers: '', videoCount: '' },
+      featured: [],
+      latest: [],
+      musicSongs: [
+        { id: '3XoWYQwEy7w', title: 'Rohtak 4', artist: 'Amit Saini Rohtakiya', plays: 4800000, showPlays: true, thumbnail: 't', ytMusicUrl: 'u' },
+      ],
+    });
+    expect(ytm.musicSongs.map((m) => m.id)).toEqual(['3XoWYQwEy7w']);
   });
 });

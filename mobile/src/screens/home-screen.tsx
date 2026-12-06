@@ -11,7 +11,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
-import { BrandAssets, CURATED_SHORTS_FALLBACK } from '../constants/catalog';
+import { BrandAssets, CURATED_SHORTS_FALLBACK, CURATED_YT_MUSIC_FALLBACK } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
@@ -19,7 +19,9 @@ import type { YouTubeVideoItem } from '../types/raoprime';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import {
   formatDurationSeconds,
+  formatHighlightedPlays,
   formatHighlightedViews,
+  getMusicCatalogFromFeed,
   splitYoutubeFeed,
 } from '../utils/message-helpers';
 import { StudioImage } from '../components/studio-image';
@@ -30,7 +32,7 @@ import {
   TactilePressable,
 } from '../components/ui-primitives';
 
-const VIDEO_FILTERS = ['All', 'Clips', 'Shorts', 'Stems', 'Live'] as const;
+const VIDEO_FILTERS = ['All', 'YouTube Music', 'Shorts', 'Videos', 'Mix Lab'] as const;
 type HomeFilter = (typeof VIDEO_FILTERS)[number];
 
 /**
@@ -60,6 +62,7 @@ export function HomeScreen() {
   } = useAudioStudio();
 
   const [filter, setFilter] = useState<HomeFilter>('All');
+  const [musicTier, setMusicTier] = useState<'all' | 'mostPlayed' | 'albums'>('all');
   const [shortsTier, setShortsTier] = useState<'all' | 'mostViewed' | 'latest'>('all');
   const [videoTier, setVideoTier] = useState<'all' | 'mostViewed' | 'latest'>('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -71,9 +74,14 @@ export function HomeScreen() {
     setRefreshing(false);
   };
 
-  const { videos, shorts, videosMostViewed, videosLatest, shortsMostViewed, shortsLatest } = useMemo(() => {
+  const { videos, shorts, videosMostViewed, videosLatest, shortsMostViewed, shortsLatest, musicSongs, musicMostPlayed, musicAlbums } = useMemo(() => {
     const split = splitYoutubeFeed(youtubeFeed);
     const allShorts = split.shorts.length > 0 ? split.shorts : CURATED_SHORTS_FALLBACK;
+    const ytm = getMusicCatalogFromFeed(youtubeFeed);
+    const allSongs = ytm.musicSongs.length > 0 ? ytm.musicSongs : CURATED_YT_MUSIC_FALLBACK;
+    const topSongs = ytm.musicMostPlayed.length > 0
+      ? ytm.musicMostPlayed
+      : allSongs.filter((s) => (s.plays ?? 0) >= 1000).sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0));
     return {
       videos: split.videos,
       shorts: allShorts,
@@ -83,8 +91,16 @@ export function HomeScreen() {
         ? split.shortsMostViewed
         : allShorts.filter((s) => (s.views ?? 0) >= 1000),
       shortsLatest: split.shortsLatest,
+      musicSongs: allSongs,
+      musicMostPlayed: topSongs,
+      musicAlbums: ytm.musicAlbums,
     };
   }, [youtubeFeed]);
+
+  const displayedSongs = useMemo(() => {
+    if (musicTier === 'mostPlayed') return musicMostPlayed;
+    return musicSongs;
+  }, [musicMostPlayed, musicSongs, musicTier]);
 
   const displayedShorts = useMemo(() => {
     if (shortsTier === 'mostViewed') return shortsMostViewed;
@@ -96,21 +112,13 @@ export function HomeScreen() {
     let base = videos;
     if (videoTier === 'mostViewed') base = videosMostViewed;
     else if (videoTier === 'latest') base = videosLatest.length > 0 ? videosLatest : videos;
-
-    if (filter === 'Live') {
-      return base.filter(
-        (v) =>
-          (v.tag ?? '').toLowerCase().includes('live') ||
-          v.title.toLowerCase().includes('session') ||
-          v.title.toLowerCase().includes('live'),
-      );
-    }
     return base;
-  }, [filter, videoTier, videos, videosLatest, videosMostViewed]);
+  }, [videoTier, videos, videosLatest, videosMostViewed]);
 
-  const showQuickMixes = filter === 'All' || filter === 'Stems';
+  const showMusicCatalog = filter === 'All' || filter === 'YouTube Music';
   const showShortsShelf = filter === 'All' || filter === 'Shorts';
-  const showVideosFeed = filter === 'All' || filter === 'Clips' || filter === 'Live';
+  const showVideosFeed = filter === 'All' || filter === 'Videos';
+  const showQuickMixes = filter === 'All' || filter === 'Mix Lab';
 
   return (
     <View style={styles.root}>
@@ -156,71 +164,151 @@ export function HomeScreen() {
           />
         }
       >
-        {/* Unobstructed Studio Stems Horizontal Rail */}
-        {showQuickMixes ? (
+        {/* OFFICIAL YOUTUBE MUSIC CATALOG ON TOP (@raoprime YouTube Music) */}
+        {showMusicCatalog ? (
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionHeading}>Studio Stems</Text>
+              <View style={styles.sectionTitleGroup}>
+                <Text style={styles.sectionHeading}>YouTube Music</Text>
+                <View style={styles.tierRow}>
+                  {(['all', 'mostPlayed', 'albums'] as const).map((tier) => {
+                    const active = musicTier === tier;
+                    const label = tier === 'all' ? 'All' : tier === 'mostPlayed' ? 'Top' : 'Albums';
+                    return (
+                      <Pressable
+                        key={tier}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setMusicTier(tier);
+                        }}
+                        style={[styles.tierPill, active && styles.tierPillActive]}
+                      >
+                        <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
               <TactilePressable
                 onPress={() => {
                   triggerSelectionHaptic();
-                  setActiveTab('music');
+                  WebBrowser.openBrowserAsync(
+                    youtubeFeed?.musicChannelUrl || 'https://music.youtube.com/channel/UCjQBwogDQpqaFnS7e_qNYSQ',
+                  ).catch(() => {});
                 }}
                 style={styles.sectionAction}
                 accessibilityRole="button"
-                accessibilityLabel="Open soundstage mixer"
+                accessibilityLabel="Open Raoprime on YouTube Music"
               >
-                <Text style={styles.sectionActionText}>Soundstage</Text>
-                <Feather name="chevron-right" size={14} color={Colors.textSecondary} />
+                <Text style={styles.sectionActionText}>YTM</Text>
+                <Feather name="external-link" size={12} color={Colors.textSecondary} />
               </TactilePressable>
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.mixesRow}
-            >
-              {tracks.map((track, idx) => {
-                const isCurrent = idx === currentTrackIndex;
-                const playingThis = isCurrent && isPlaying;
-                const cover = BrandAssets.covers[track.slug] || BrandAssets.logo;
-                return (
+            {musicTier === 'albums' && musicAlbums.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.mixesRow}
+              >
+                {musicAlbums.map((alb) => (
                   <TactilePressable
-                    key={track.slug}
+                    key={alb.browseId}
                     onPress={() => {
-                      if (isCurrent) togglePlayPause();
-                      else selectTrack(idx, true);
+                      const first = alb.tracks?.[0];
+                      if (first) {
+                        triggerSelectionHaptic();
+                        setActiveWatchVideo({
+                          id: first.id,
+                          title: `${alb.title} — ${first.title}`,
+                          thumbnail: alb.thumbnail,
+                          views: first.plays,
+                          showViews: first.showPlays,
+                          tag: 'YouTube Music Album',
+                          duration: first.duration,
+                        });
+                      } else {
+                        WebBrowser.openBrowserAsync(alb.ytMusicUrl).catch(() => {});
+                      }
                     }}
-                    onLongPress={() => setFullPlayerOpen(true)}
                     style={styles.mixTile}
                     accessibilityRole="button"
-                    accessibilityLabel={`Play ${track.title}`}
+                    accessibilityLabel={`Play album ${alb.title}`}
                   >
                     <View style={styles.mixArtWrap}>
-                      <StudioImage source={cover} style={styles.mixArt} contentFit="cover" />
-                      {playingThis ? (
-                        <View style={styles.liveArtPill}>
-                          <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={11} />
-                        </View>
-                      ) : null}
+                      <StudioImage source={{ uri: alb.thumbnail }} style={styles.mixArt} contentFit="cover" />
+                      <View style={styles.ytmPlayBadge}>
+                        <Feather name="disc" size={9} color={Colors.accentWhite} />
+                        <Text style={styles.ytmPlayBadgeText}>{alb.trackCount} tracks</Text>
+                      </View>
                     </View>
-                    <Text
-                      style={[styles.mixTitle, isCurrent && { color: Colors.accentBlue }]}
-                      numberOfLines={1}
-                    >
-                      {track.title}
+                    <Text style={styles.mixTitle} numberOfLines={1}>
+                      {alb.title}
                     </Text>
                     <Text style={styles.mixSub} numberOfLines={1}>
-                      {track.genre} · {formatDurationSeconds(track.durationSec)}
+                      {alb.artist}
                     </Text>
                   </TactilePressable>
-                );
-              })}
-            </ScrollView>
+                ))}
+              </ScrollView>
+            ) : (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.mixesRow}
+              >
+                {displayedSongs.map((song) => {
+                  const playsText = formatHighlightedPlays(song.plays, song.showPlays);
+                  return (
+                    <TactilePressable
+                      key={song.id}
+                      onPress={() => {
+                        triggerSelectionHaptic();
+                        setActiveWatchVideo({
+                          id: song.id,
+                          title: `${song.title} — ${song.artist}`,
+                          thumbnail: song.thumbnail,
+                          views: song.plays,
+                          showViews: song.showPlays,
+                          tag: 'YouTube Music',
+                          duration: song.duration,
+                        });
+                      }}
+                      onLongPress={() => {
+                        WebBrowser.openBrowserAsync(song.ytMusicUrl).catch(() => {});
+                      }}
+                      style={styles.mixTile}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Listen to ${song.title}`}
+                    >
+                      <View style={styles.mixArtWrap}>
+                        <StudioImage source={{ uri: song.thumbnail }} style={styles.mixArt} contentFit="cover" />
+                        {playsText ? (
+                          <View style={styles.ytmPlayBadge}>
+                            <Feather name="music" size={9} color={Colors.accentWhite} />
+                            <Text style={styles.ytmPlayBadgeText}>
+                              {playsText.replace(' plays', '')}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={styles.mixTitle} numberOfLines={1}>
+                        {song.title}
+                      </Text>
+                      <Text style={styles.mixSub} numberOfLines={1}>
+                        {song.artist}{song.duration ? ` · ${song.duration}` : ''}
+                      </Text>
+                    </TactilePressable>
+                  );
+                })}
+              </ScrollView>
+            )}
           </View>
         ) : null}
 
-        {showQuickMixes && showShortsShelf ? <HairlineDivider insetHorizontal={Spacing.lg} /> : null}
+        {showMusicCatalog && showShortsShelf ? <HairlineDivider insetHorizontal={Spacing.lg} /> : null}
 
         {/* Clean Portrait Shorts Rail (title cleanly BELOW poster, ZERO text over artwork) */}
         {showShortsShelf && shorts.length > 0 ? (
@@ -307,7 +395,7 @@ export function HomeScreen() {
           </View>
         ) : null}
 
-        {(showQuickMixes || showShortsShelf) && showVideosFeed ? (
+        {showShortsShelf && showVideosFeed ? (
           <HairlineDivider insetHorizontal={Spacing.lg} />
         ) : null}
 
@@ -327,9 +415,7 @@ export function HomeScreen() {
           <View style={styles.videoFeedBlock}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleGroup}>
-                <Text style={styles.sectionHeading}>
-                  {filter === 'Live' ? 'Live Sessions' : 'Studio Videos'}
-                </Text>
+                <Text style={styles.sectionHeading}>Studio Videos</Text>
                 <View style={styles.tierRow}>
                   {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
                     const active = videoTier === tier;
@@ -446,6 +532,77 @@ export function HomeScreen() {
                 ))}
               </View>
             )}
+          </View>
+        ) : null}
+
+        {showVideosFeed && showQuickMixes ? <HairlineDivider insetHorizontal={Spacing.lg} /> : null}
+
+        {/* DEMO STEMS / MIX LAB PRACTICE CUTS AT THE VERY BOTTOM */}
+        {showQuickMixes ? (
+          <View style={styles.sectionBlock}>
+            <View style={styles.sectionHeader}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.sectionHeading}>Demo Stems · Mix Lab</Text>
+                <Text style={styles.sectionMetaText}>
+                  Interactive 4-stem practice tracks (non-album demo showcases)
+                </Text>
+              </View>
+              <TactilePressable
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  setActiveTab('music');
+                }}
+                style={styles.sectionAction}
+                accessibilityRole="button"
+                accessibilityLabel="Open 4-stem Mix Lab"
+              >
+                <Text style={styles.sectionActionText}>Mix Lab</Text>
+                <Feather name="chevron-right" size={14} color={Colors.textSecondary} />
+              </TactilePressable>
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.mixesRow}
+            >
+              {tracks.map((track, idx) => {
+                const isCurrent = idx === currentTrackIndex;
+                const playingThis = isCurrent && isPlaying;
+                const cover = BrandAssets.covers[track.slug] || BrandAssets.logo;
+                return (
+                  <TactilePressable
+                    key={track.slug}
+                    onPress={() => {
+                      if (isCurrent) togglePlayPause();
+                      else selectTrack(idx, true);
+                    }}
+                    onLongPress={() => setFullPlayerOpen(true)}
+                    style={styles.mixTile}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Play ${track.title}`}
+                  >
+                    <View style={styles.mixArtWrap}>
+                      <StudioImage source={cover} style={styles.mixArt} contentFit="cover" />
+                      {playingThis ? (
+                        <View style={styles.liveArtPill}>
+                          <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={11} />
+                        </View>
+                      ) : null}
+                    </View>
+                    <Text
+                      style={[styles.mixTitle, isCurrent && { color: Colors.accentBlue }]}
+                      numberOfLines={1}
+                    >
+                      {track.title}
+                    </Text>
+                    <Text style={styles.mixSub} numberOfLines={1}>
+                      {track.genre} · {formatDurationSeconds(track.durationSec)}
+                    </Text>
+                  </TactilePressable>
+                );
+              })}
+            </ScrollView>
           </View>
         ) : null}
       </ScrollView>
@@ -672,6 +829,26 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodySemiBold,
     fontSize: 13,
     color: Colors.textPrimary,
+  },
+  ytmPlayBadge: {
+    position: 'absolute',
+    bottom: 8,
+    left: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(15, 15, 18, 0.86)',
+    borderWidth: HairlineWidth,
+    borderColor: 'rgba(255, 0, 51, 0.45)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  ytmPlayBadgeText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 10.5,
+    color: Colors.accentWhite,
+    fontVariant: ['tabular-nums'],
   },
   mixSub: {
     fontFamily: Fonts.bodyRegular,

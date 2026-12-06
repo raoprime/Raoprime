@@ -2,7 +2,7 @@
   "expo": {
     "name": "Raoprime",
     "slug": "raoprime",
-    "version": "4.1.0",
+    "version": "4.2.0",
     "scheme": "raoprime",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "org.raoprime.app",
-      "versionCode": 17,
+      "versionCode": 18,
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES",
         "android.permission.RECORD_AUDIO"

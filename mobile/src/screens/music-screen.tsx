@@ -266,9 +266,9 @@ export function MusicScreen() {
 
       <HairlineDivider insetHorizontal={Spacing.lg} />
 
-      {/* Clean Hairline Catalog Queue */}
+      {/* Clean Hairline Catalog Queue (Demo Practice Stems) */}
       <View style={styles.queueBlock}>
-        <Text style={styles.queueHeading}>Studio Catalog</Text>
+        <Text style={styles.queueHeading}>Demo Stems · 4-Track Practice</Text>
 
         {tracks.map((track, idx) => {
           const active = idx === currentTrackIndex;
