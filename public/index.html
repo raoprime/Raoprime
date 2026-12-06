@@ -84,8 +84,86 @@
       transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
     }
 
+    /* Premium YouTube Section Animations & Tactile Spotlight Surfaces */
+    @keyframes ytRowReveal {
+      0% { opacity: 0; transform: translateY(20px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes ytSpotlightShimmer {
+      0% { transform: translateX(-120%) skewX(-18deg); opacity: 0; }
+      25% { opacity: 0.45; }
+      55% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+      100% { transform: translateX(220%) skewX(-18deg); opacity: 0; }
+    }
+
+    @keyframes ytViewsBeacon {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255, 70, 50, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.14); }
+      50% { box-shadow: 0 0 22px 2px rgba(255, 70, 50, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.24); }
+    }
+
+    .yt-popular-row {
+      position: relative;
+      overflow: hidden;
+      background: linear-gradient(135deg, rgba(31, 31, 37, 0.92) 0%, rgba(18, 18, 22, 0.96) 65%, rgba(28, 19, 23, 0.94) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 36px -18px rgba(0, 0, 0, 0.85);
+      transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms ease, box-shadow 260ms ease, background-color 240ms ease;
+      animation: ytRowReveal 540ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(var(--yt-idx, 0) * 65ms);
+    }
+
+    .yt-popular-row::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.045), transparent);
+      transform: translateX(-120%) skewX(-18deg);
+    }
+
+    .yt-popular-row:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 92, 64, 0.38);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 22px 46px -18px rgba(255, 45, 70, 0.22), 0 12px 28px -14px rgba(0, 0, 0, 0.9);
+    }
+
+    .yt-popular-row:hover::after {
+      animation: ytSpotlightShimmer 1.3s ease-out forwards;
+    }
+
+    .yt-popular-row-top::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 12%;
+      bottom: 12%;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: linear-gradient(180deg, #FF0033, #FF8A3D);
+    }
+
+    .yt-views-spotlight {
+      background: linear-gradient(135deg, rgba(255, 0, 51, 0.16) 0%, rgba(255, 118, 45, 0.12) 100%);
+      border: 1px solid rgba(255, 96, 64, 0.38);
+      animation: ytViewsBeacon 3.4s ease-in-out infinite;
+    }
+
+    .yt-latest-row {
+      transition: background-color 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+      animation: ytRowReveal 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(var(--yt-idx, 0) * 45ms);
+    }
+
+    .yt-latest-row:hover {
+      background-color: rgba(255, 255, 255, 0.035);
+      transform: translateX(3px);
+    }
+
     @media (prefers-reduced-motion: reduce) {
       #floatingDynamicIsland { transition: opacity 150ms ease !important; transform: none !important; }
+      .yt-popular-row, .yt-latest-row, .yt-views-spotlight { animation: none !important; transition: none !important; transform: none !important; }
     }
   </style>
 </head>
@@ -552,87 +630,121 @@
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button id="ytTabFeatured" type="button" onclick="switchYoutubeTab('featured')" class="px-4 py-2 rounded-lg text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-colors">Featured</button>
-          <button id="ytTabLatest" type="button" onclick="switchYoutubeTab('latest')" class="px-4 py-2 rounded-lg text-xs font-medium bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] cursor-pointer transition-colors">Latest uploads</button>
-          <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="press-btn px-5 py-2 rounded-full bg-[#FF0033] hover:bg-[#D9002B] text-white text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button id="ytTabAll" type="button" onclick="switchYoutubeTab('all')" class="px-4 py-2 rounded-full text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-all">All Releases</button>
+          <button id="ytTabMostViewed" type="button" onclick="switchYoutubeTab('mostViewed')" class="px-4 py-2 rounded-full text-xs font-medium bg-[#272727] hover:bg-[#3A3A3A] text-[#F1F1F1] cursor-pointer transition-all">Most Viewed</button>
+          <button id="ytTabLatest" type="button" onclick="switchYoutubeTab('latest')" class="px-4 py-2 rounded-full text-xs font-medium bg-[#272727] hover:bg-[#3A3A3A] text-[#F1F1F1] cursor-pointer transition-all">Latest Uploads</button>
+          <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="press-btn px-5 py-2 rounded-full bg-[#FF0033] hover:bg-[#D9002B] text-white text-xs font-medium inline-flex items-center gap-2 whitespace-nowrap ml-1">
             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
             <span>Subscribe</span>
           </a>
         </div>
       </div>
 
-      <!-- Borderless 16:9 YouTube Cards Grid -->
-      <div id="youtubeVideosGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        
-        <button type="button" onclick="openVideoModal('Amit Saini Rohtakiya Live | Studio Live Session', 'https://www.youtube.com/embed/fWc-2UZcik4?autoplay=1')" class="text-left group cursor-pointer space-y-3 focus:outline-none">
-          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] ring-1 ring-white/[0.06] shadow-lg">
-            <img src="https://i.ytimg.com/vi/fWc-2UZcik4/mqdefault.jpg" alt="Amit Saini Rohtakiya Live" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
-            <span class="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
-              <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"><i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i></span>
+      <!-- 1. MOST VIEWED LIST SECTION (Top Priority, Highlighted Views, Animated Rows) -->
+      <div id="ytMostViewedSection" class="space-y-4">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-2.5">
+            <span class="relative flex h-2.5 w-2.5">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#FF0033] opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#FF4D4D]"></span>
             </span>
-            <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-medium text-[#F1F1F1]">Live</span>
+            <h3 class="font-display text-lg sm:text-xl font-medium text-[#F1F1F1]">Most Viewed Hits</h3>
+            <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#FF0033]/15 text-[#FF8A80] border border-[#FF0033]/25">Top Played on @raoprime</span>
           </div>
-          <div class="flex items-start gap-3">
-            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
-            <div class="min-w-0">
-              <h4 class="text-sm font-medium text-[#F1F1F1] line-clamp-2 leading-snug">Amit Saini Rohtakiya Live | Studio Session</h4>
-              <p class="text-xs text-[#AAAAAA] mt-1 truncate">Raoprime <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg></p>
-            </div>
-          </div>
-        </button>
+          <span id="ytMostViewedMeta" class="text-xs text-[#AAAAAA]">Sorted by views</span>
+        </div>
 
-        <button type="button" onclick="openVideoModal('Jai Ganesh Deva | Diwali Special | RAOPRIME', 'https://www.youtube.com/embed/M4WhzE6H8MA?autoplay=1')" class="text-left group cursor-pointer space-y-3 focus:outline-none">
-          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] ring-1 ring-white/[0.06] shadow-lg">
-            <img src="https://i.ytimg.com/vi/M4WhzE6H8MA/mqdefault.jpg" alt="Jai Ganesh Deva" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
-            <span class="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
-              <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"><i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i></span>
-            </span>
-            <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-medium text-[#F1F1F1]">Official Audio</span>
-          </div>
-          <div class="flex items-start gap-3">
-            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
-            <div class="min-w-0">
-              <h4 class="text-sm font-medium text-[#F1F1F1] line-clamp-2 leading-snug">Jai Ganesh Deva | Bhajan Special</h4>
-              <p class="text-xs text-[#AAAAAA] mt-1 truncate">Raoprime <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg></p>
+        <div id="ytMostViewedList" class="flex flex-col gap-3.5">
+          <button type="button" style="--yt-idx:0" onclick="openVideoModal('Non-Stop Amit Saini Rohtakiya: Rohtak 3, Dhara 302 &amp; More | Official Playlist', 'https://www.youtube.com/embed/kfmYKF_Zil4?autoplay=1')" class="yt-popular-row yt-popular-row-top text-left group cursor-pointer rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-4 focus:outline-none">
+            <div class="hidden sm:flex w-10 h-10 rounded-xl bg-gradient-to-br from-[#FF0033]/25 to-[#FF7A00]/20 border border-[#FF6B35]/35 items-center justify-center font-display text-sm font-bold text-[#FFD54F] shrink-0">01</div>
+            <div class="relative w-full sm:w-56 md:w-64 aspect-video rounded-xl overflow-hidden bg-[#141418] ring-1 ring-white/[0.08] shrink-0">
+              <img src="https://i.ytimg.com/vi/kfmYKF_Zil4/hqdefault.jpg" alt="Non-Stop Amit Saini Rohtakiya" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300">
+              <span class="absolute top-2 left-2 sm:hidden px-2 py-0.5 rounded-md bg-black/80 border border-[#FF6B35]/40 text-[11px] font-bold text-[#FFD54F]">#01</span>
+              <span class="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                <span class="w-12 h-12 rounded-full bg-black/80 backdrop-blur-md border border-white/25 text-white flex items-center justify-center scale-90 group-hover:scale-100 transition-transform duration-200"><i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i></span>
+              </span>
             </div>
-          </div>
-        </button>
-
-        <button type="button" onclick="openVideoModal('ROHTAK 4 (Official Video) | Amit Saini Rohtakiya', 'https://www.youtube.com/embed/YgBO2pRpBdQ?autoplay=1')" class="text-left group cursor-pointer space-y-3 focus:outline-none">
-          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] ring-1 ring-white/[0.06] shadow-lg">
-            <img src="https://i.ytimg.com/vi/YgBO2pRpBdQ/mqdefault.jpg" alt="ROHTAK 4 Official Video" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
-            <span class="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
-              <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"><i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i></span>
-            </span>
-            <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-medium text-[#F1F1F1]">Music Video</span>
-          </div>
-          <div class="flex items-start gap-3">
-            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
-            <div class="min-w-0">
-              <h4 class="text-sm font-medium text-[#F1F1F1] line-clamp-2 leading-snug">ROHTAK 4 (Official Video) | Amit Saini</h4>
-              <p class="text-xs text-[#AAAAAA] mt-1 truncate">Raoprime <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg></p>
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+                <span class="px-2 py-0.5 rounded-full bg-[#FF0033]/18 text-[#FF8A80] border border-[#FF0033]/25">#1 MOST VIEWED</span>
+                <span class="text-[#8E918F]">5 months ago</span>
+              </div>
+              <h4 class="font-display text-base sm:text-lg font-medium text-[#F1F1F1] line-clamp-2 leading-snug group-hover:text-white transition-colors">Non-Stop Amit Saini Rohtakiya: Rohtak 3, Dhara 302 &amp; More | Official Playlist</h4>
+              <p class="text-xs text-[#AAAAAA] flex items-center gap-1.5"><span>Raoprime</span> <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg></p>
             </div>
-          </div>
-        </button>
-
-        <button type="button" onclick="openVideoModal('Shiva Choudhary | Live Show Journey 2026', 'https://www.youtube.com/embed/9N0Vyu7CbiY?autoplay=1')" class="text-left group cursor-pointer space-y-3 focus:outline-none">
-          <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] ring-1 ring-white/[0.06] shadow-lg">
-            <img src="https://i.ytimg.com/vi/9N0Vyu7CbiY/mqdefault.jpg" alt="Shiva Choudhary Live Show" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
-            <span class="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
-              <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"><i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i></span>
-            </span>
-            <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-medium text-[#F1F1F1]">Tour</span>
-          </div>
-          <div class="flex items-start gap-3">
-            <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
-            <div class="min-w-0">
-              <h4 class="text-sm font-medium text-[#F1F1F1] line-clamp-2 leading-snug">Shiva Choudhary | Live Show Journey 2026</h4>
-              <p class="text-xs text-[#AAAAAA] mt-1 truncate">Raoprime <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg></p>
+            <div class="yt-views-spotlight self-start sm:self-center px-3.5 py-2 rounded-xl flex items-center gap-2 shrink-0">
+              <i data-lucide="flame" class="w-4 h-4 text-[#FF6B35]"></i>
+              <div class="leading-tight">
+                <div class="text-sm font-bold text-white tabular-nums">4.1K views</div>
+                <div class="text-[10px] uppercase tracking-wider text-[#FFAB91] font-medium">Most Viewed</div>
+              </div>
             </div>
-          </div>
-        </button>
+          </button>
 
+          <button type="button" style="--yt-idx:1" onclick="openVideoModal('Khappar Bharni (System Hang) - Amit Saini Rohtakiya New Song', 'https://www.youtube.com/embed/10Q5boSg9cI?autoplay=1')" class="yt-popular-row text-left group cursor-pointer rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-4 focus:outline-none">
+            <div class="hidden sm:flex w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.12] items-center justify-center font-display text-sm font-bold text-[#E2E8F0] shrink-0">02</div>
+            <div class="relative w-full sm:w-56 md:w-64 aspect-video rounded-xl overflow-hidden bg-[#141418] ring-1 ring-white/[0.08] shrink-0">
+              <img src="https://i.ytimg.com/vi/10Q5boSg9cI/hqdefault.jpg" alt="Khappar Bharni" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300">
+              <span class="absolute top-2 left-2 sm:hidden px-2 py-0.5 rounded-md bg-black/80 border border-white/20 text-[11px] font-bold text-white">#02</span>
+              <span class="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                <span class="w-12 h-12 rounded-full bg-black/80 backdrop-blur-md border border-white/25 text-white flex items-center justify-center scale-90 group-hover:scale-100 transition-transform duration-200"><i data-lucide="play" class="w-5 h-5 fill-current ml-0.5"></i></span>
+              </span>
+            </div>
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+                <span class="px-2 py-0.5 rounded-full bg-white/[0.07] text-[#E4E4E7] border border-white/[0.1]">MOST VIEWED</span>
+                <span class="text-[#8E918F]">5 months ago</span>
+              </div>
+              <h4 class="font-display text-base sm:text-lg font-medium text-[#F1F1F1] line-clamp-2 leading-snug group-hover:text-white transition-colors">Khappar Bharni (System Hang) - Amit Saini Rohtakiya New Song | Haryanvi DJ Hits 2026</h4>
+              <p class="text-xs text-[#AAAAAA] flex items-center gap-1.5"><span>Raoprime</span> <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg></p>
+            </div>
+            <div class="yt-views-spotlight self-start sm:self-center px-3.5 py-2 rounded-xl flex items-center gap-2 shrink-0">
+              <i data-lucide="flame" class="w-4 h-4 text-[#FF6B35]"></i>
+              <div class="leading-tight">
+                <div class="text-sm font-bold text-white tabular-nums">2.8K views</div>
+                <div class="text-[10px] uppercase tracking-wider text-[#FFAB91] font-medium">Most Viewed</div>
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. LATEST RELEASES LIST SECTION (Clean Minimal List, Low View Counts Strictly Hidden) -->
+      <div id="ytLatestSection" class="pt-6 border-t border-white/[0.07] space-y-3.5">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-2.5">
+            <h3 class="font-display text-base sm:text-lg font-medium text-[#F1F1F1]">Latest Releases</h3>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/[0.05] text-[#AAAAAA] border border-white/[0.07]">Fresh from Studio</span>
+          </div>
+          <span class="text-xs text-[#71717A]">@raoprime</span>
+        </div>
+
+        <div id="ytLatestList" class="rounded-2xl border border-white/[0.07] bg-[#141418]/75 divide-y divide-white/[0.06] overflow-hidden">
+          <button type="button" style="--yt-idx:0" onclick="openVideoModal('ROHTAK 4 (Official Video) | Amit Saini Rohtakiya', 'https://www.youtube.com/embed/YgBO2pRpBdQ?autoplay=1')" class="yt-latest-row w-full text-left group cursor-pointer p-3 sm:px-4 sm:py-3.5 flex items-center gap-3.5 sm:gap-4 focus:outline-none">
+            <div class="relative w-28 sm:w-40 aspect-video rounded-lg overflow-hidden bg-[#18181D] shrink-0">
+              <img src="https://i.ytimg.com/vi/YgBO2pRpBdQ/mqdefault.jpg" alt="ROHTAK 4" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity"><i data-lucide="play" class="w-4 h-4 text-white fill-current"></i></span>
+            </div>
+            <div class="flex-1 min-w-0 space-y-1">
+              <h4 class="text-sm sm:text-[15px] font-medium text-[#F1F1F1] line-clamp-2 leading-snug">ROHTAK 4 (Official Video) | Amit Saini Rohtakiya</h4>
+              <p class="text-xs text-[#8E918F] flex items-center gap-1.5"><span>Raoprime</span> <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg> <span>· Official Video</span></p>
+            </div>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.05] group-hover:bg-white group-hover:text-[#0F0F0F] text-xs font-medium text-[#E4E4E7] transition-colors shrink-0">Watch <i data-lucide="play" class="w-3 h-3 fill-current"></i></span>
+          </button>
+
+          <button type="button" style="--yt-idx:1" onclick="openVideoModal('Amit Saini Rohtakiya Live | Studio Live Session', 'https://www.youtube.com/embed/fWc-2UZcik4?autoplay=1')" class="yt-latest-row w-full text-left group cursor-pointer p-3 sm:px-4 sm:py-3.5 flex items-center gap-3.5 sm:gap-4 focus:outline-none">
+            <div class="relative w-28 sm:w-40 aspect-video rounded-lg overflow-hidden bg-[#18181D] shrink-0">
+              <img src="https://i.ytimg.com/vi/fWc-2UZcik4/mqdefault.jpg" alt="Studio Live Session" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity"><i data-lucide="play" class="w-4 h-4 text-white fill-current"></i></span>
+            </div>
+            <div class="flex-1 min-w-0 space-y-1">
+              <h4 class="text-sm sm:text-[15px] font-medium text-[#F1F1F1] line-clamp-2 leading-snug">Amit Saini Rohtakiya Live | Studio Live Session</h4>
+              <p class="text-xs text-[#8E918F] flex items-center gap-1.5"><span>Raoprime</span> <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg> <span>· Studio Live</span></p>
+            </div>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.05] group-hover:bg-white group-hover:text-[#0F0F0F] text-xs font-medium text-[#E4E4E7] transition-colors shrink-0">Watch <i data-lucide="play" class="w-3 h-3 fill-current"></i></span>
+          </button>
+        </div>
       </div>
 
     </div>
@@ -828,7 +940,7 @@
         <div class="md:col-span-3 space-y-3">
           <div class="text-xs font-medium text-[#F1F1F1]">Studio Operations</div>
           <ul class="space-y-2 text-xs text-[#8E918F]">
-            <li><a href="/download/android" download="Raoprime-v4.0.0.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
+            <li><a href="/download/android" download="Raoprime-v4.0.1.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
             <li><button type="button" onclick="openHomeSupportModal()" class="hover:text-[#F1F1F1] transition-colors cursor-pointer text-left">Priority Studio Support</button></li>
             <li><a href="/admin" class="hover:text-[#F1F1F1] transition-colors">Producer Desk Login</a></li>
             <li><a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="hover:text-[#F1F1F1] transition-colors">Watch Live Sessions</a></li>
@@ -951,7 +1063,7 @@
             <div id="homeSyncRoomCode" class="text-[11px] text-[#AAAAAA] truncate">@studio</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <a href="/download/android" download="Raoprime-v4.0.0.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
+            <a href="/download/android" download="Raoprime-v4.0.1.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
             <button type="button" onclick="copyHomeSyncRoomCode()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#3EA6FF] cursor-pointer shrink-0">Copy Room ID</button>
           </div>
         </div>
@@ -1485,6 +1597,16 @@
     }
 
     let ytFeedData = null;
+    const YT_VIEW_THRESHOLD = 1000;
+
+    function formatYtViewsSafe(v) {
+      const n = Number(v.views || 0);
+      if (n < YT_VIEW_THRESHOLD || v.showViews === false) return null;
+      if (v.viewsLabel) return v.viewsLabel;
+      if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M views';
+      return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K views';
+    }
+
     async function loadLiveYoutubeFeed() {
       try {
         const res = await fetch('/api/youtube/videos');
@@ -1500,9 +1622,7 @@
           const hSub = document.getElementById('heroYtMetricSub');
           if (hVal && data.channel) hVal.textContent = data.channel.subscribers;
           if (hSub && data.channel) hSub.textContent = data.channel.videoCount + ' YouTube videos';
-          if (Array.isArray(data.featured) && data.featured.length) {
-            switchYoutubeTab('featured');
-          }
+          switchYoutubeTab('all');
         }
       } catch (e) {}
     }
@@ -1514,44 +1634,110 @@
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    function switchYoutubeTab(mode) {
-      const fBtn = document.getElementById('ytTabFeatured');
-      const lBtn = document.getElementById('ytTabLatest');
-      const grid = document.getElementById('youtubeVideosGrid');
-      if (!grid || !ytFeedData) return;
-
-      const list = mode === 'latest' ? (ytFeedData.latest || []).slice(0, 4) : (ytFeedData.featured || []).slice(0, 4);
-      if (mode === 'latest') {
-        fBtn.className = 'px-4 py-2 rounded-lg text-xs font-medium bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] cursor-pointer transition-colors';
-        lBtn.className = 'px-4 py-2 rounded-lg text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-colors';
-      } else {
-        lBtn.className = 'px-4 py-2 rounded-lg text-xs font-medium bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] cursor-pointer transition-colors';
-        fBtn.className = 'px-4 py-2 rounded-lg text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-colors';
-      }
-
-      grid.innerHTML = list.map(v => {
+    function renderMostViewedRows(items) {
+      return items.map((v, i) => {
+        const rank = v.rank || (i + 1);
+        const rankLabel = rank < 10 ? ('0' + rank) : String(rank);
         const title = escapeYtHtml(v.title);
         const safeJsTitle = escapeYtAttr(v.title);
-        const viewsStr = v.views ? (Number(v.views).toLocaleString('en-IN') + ' views') : (v.duration || '@raoprime');
-        const thumb = 'https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/mqdefault.jpg';
+        const thumb = 'https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/hqdefault.jpg';
+        const viewsText = formatYtViewsSafe(v);
+        const ageText = escapeYtHtml(v.published || v.duration || 'Featured Release');
+        const isFirst = rank === 1;
+        const rankStyle = isFirst
+          ? 'bg-gradient-to-br from-[#FF0033]/28 to-[#FF7A00]/22 border border-[#FF6B35]/40 text-[#FFD54F]'
+          : rank <= 3
+            ? 'bg-white/[0.08] border border-white/[0.16] text-white'
+            : 'bg-white/[0.04] border border-white/[0.09] text-[#A1A1AA]';
+        const badgeTag = isFirst ? '#1 MOST VIEWED' : 'MOST VIEWED';
+        const badgeStyle = isFirst
+          ? 'bg-[#FF0033]/18 text-[#FF8A80] border border-[#FF0033]/30'
+          : 'bg-white/[0.07] text-[#E4E4E7] border border-white/[0.1]';
+        const mobileBadge = '#' + rankLabel;
+
         return `
-          <button type="button" onclick="openVideoModal('${safeJsTitle}', 'https://www.youtube.com/embed/${v.id}?autoplay=1')" class="text-left group cursor-pointer space-y-3 focus:outline-none">
-            <div class="relative w-full aspect-video rounded-xl overflow-hidden bg-[#181818] ring-1 ring-white/[0.06] shadow-lg">
-              <img src="${thumb}" alt="${title}" class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
-              <span class="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity">
-                <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/15 text-white flex items-center justify-center"><svg class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg></span>
+          <button type="button" style="--yt-idx:${i}" onclick="openVideoModal('${safeJsTitle}', 'https://www.youtube.com/embed/${encodeURIComponent(v.id)}?autoplay=1')" class="yt-popular-row ${isFirst ? 'yt-popular-row-top' : ''} text-left group cursor-pointer rounded-2xl p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-4 focus:outline-none">
+            <div class="hidden sm:flex w-10 h-10 rounded-xl ${rankStyle} items-center justify-center font-display text-sm font-bold shrink-0">${rankLabel}</div>
+            <div class="relative w-full sm:w-56 md:w-64 aspect-video rounded-xl overflow-hidden bg-[#141418] ring-1 ring-white/[0.08] shrink-0">
+              <img src="${thumb}" alt="${title}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300">
+              <span class="absolute top-2 left-2 sm:hidden px-2 py-0.5 rounded-md bg-black/80 border border-white/20 text-[11px] font-bold ${isFirst ? 'text-[#FFD54F]' : 'text-white'}">${mobileBadge}</span>
+              <span class="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                <span class="w-12 h-12 rounded-full bg-black/80 backdrop-blur-md border border-white/25 text-white flex items-center justify-center scale-90 group-hover:scale-100 transition-transform duration-200"><svg class="w-5 h-5 fill-current ml-0.5" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg></span>
               </span>
-              <span class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/85 text-[11px] font-medium text-[#F1F1F1]">${escapeYtHtml(viewsStr)}</span>
             </div>
-            <div class="flex items-start gap-3">
-              <img src="/assets/rp-logo.jpg" alt="Raoprime" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5">
-              <div class="min-w-0">
-                <h4 class="text-sm font-medium text-[#F1F1F1] line-clamp-2 leading-snug">${title}</h4>
-                <p class="text-xs text-[#AAAAAA] mt-1 truncate">Raoprime <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg></p>
+            <div class="flex-1 min-w-0 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2 text-[11px] font-medium">
+                <span class="px-2 py-0.5 rounded-full ${badgeStyle}">${badgeTag}</span>
+                <span class="text-[#8E918F]">${ageText}</span>
               </div>
+              <h4 class="font-display text-base sm:text-lg font-medium text-[#F1F1F1] line-clamp-2 leading-snug group-hover:text-white transition-colors">${title}</h4>
+              <p class="text-xs text-[#AAAAAA] flex items-center gap-1.5"><span>Raoprime</span> <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg></p>
             </div>
+            ${viewsText ? `
+              <div class="yt-views-spotlight self-start sm:self-center px-3.5 py-2 rounded-xl flex items-center gap-2 shrink-0">
+                <svg class="w-4 h-4 text-[#FF6B35] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                <div class="leading-tight">
+                  <div class="text-sm font-bold text-white tabular-nums">${escapeYtHtml(viewsText)}</div>
+                  <div class="text-[10px] uppercase tracking-wider text-[#FFAB91] font-medium">Most Viewed</div>
+                </div>
+              </div>` : ''}
           </button>`;
       }).join('');
+    }
+
+    function renderLatestRows(items) {
+      return items.map((v, i) => {
+        const title = escapeYtHtml(v.title);
+        const safeJsTitle = escapeYtAttr(v.title);
+        const thumb = 'https://i.ytimg.com/vi/' + encodeURIComponent(v.id) + '/mqdefault.jpg';
+        const viewsText = formatYtViewsSafe(v);
+        const tagMeta = escapeYtHtml(v.published || v.duration || 'Latest Release');
+
+        return `
+          <button type="button" style="--yt-idx:${i}" onclick="openVideoModal('${safeJsTitle}', 'https://www.youtube.com/embed/${encodeURIComponent(v.id)}?autoplay=1')" class="yt-latest-row w-full text-left group cursor-pointer p-3 sm:px-4 sm:py-3.5 flex items-center gap-3.5 sm:gap-4 focus:outline-none">
+            <div class="relative w-28 sm:w-40 aspect-video rounded-lg overflow-hidden bg-[#18181D] shrink-0">
+              <img src="${thumb}" alt="${title}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+              <span class="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity"><svg class="w-4 h-4 text-white fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg></span>
+            </div>
+            <div class="flex-1 min-w-0 space-y-1">
+              <h4 class="text-sm sm:text-[15px] font-medium text-[#F1F1F1] line-clamp-2 leading-snug">${title}</h4>
+              <p class="text-xs text-[#8E918F] flex flex-wrap items-center gap-1.5"><span>Raoprime</span> <svg class="w-4 h-4 text-[#AAAAAA] shrink-0 inline-block" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2zm-1.9 14.7L6 12.6l1.5-1.5 2.6 2.6 6.4-6.4 1.5 1.5-7.9 7.9z"/></svg> <span>· ${tagMeta}</span>${viewsText ? `<span class="text-[#F1F1F1] font-medium">· ${escapeYtHtml(viewsText)}</span>` : ''}</p>
+            </div>
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.05] group-hover:bg-white group-hover:text-[#0F0F0F] text-xs font-medium text-[#E4E4E7] transition-colors shrink-0">Watch <svg class="w-3 h-3 fill-current" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg></span>
+          </button>`;
+      }).join('');
+    }
+
+    function switchYoutubeTab(mode) {
+      const btnAll = document.getElementById('ytTabAll');
+      const btnPop = document.getElementById('ytTabMostViewed');
+      const btnLat = document.getElementById('ytTabLatest');
+      const popSec = document.getElementById('ytMostViewedSection');
+      const latSec = document.getElementById('ytLatestSection');
+      const popList = document.getElementById('ytMostViewedList');
+      const latList = document.getElementById('ytLatestList');
+      if (!popList || !latList) return;
+
+      const activeCls = 'px-4 py-2 rounded-full text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-all';
+      const idleCls = 'px-4 py-2 rounded-full text-xs font-medium bg-[#272727] hover:bg-[#3A3A3A] text-[#F1F1F1] cursor-pointer transition-all';
+      if (btnAll) btnAll.className = mode === 'all' ? activeCls : idleCls;
+      if (btnPop) btnPop.className = mode === 'mostViewed' ? activeCls : idleCls;
+      if (btnLat) btnLat.className = mode === 'latest' ? activeCls : idleCls;
+
+      if (popSec) popSec.classList.toggle('hidden', mode === 'latest');
+      if (latSec) latSec.classList.toggle('hidden', mode === 'mostViewed');
+      if (latSec) latSec.classList.toggle('border-t', mode === 'all');
+      if (latSec) latSec.classList.toggle('pt-6', mode === 'all');
+
+      if (!ytFeedData) return;
+      const popular = (ytFeedData.mostViewed || ytFeedData.featured || [])
+        .filter(v => Number(v.views || 0) >= YT_VIEW_THRESHOLD)
+        .sort((a, b) => Number(b.views || 0) - Number(a.views || 0))
+        .slice(0, mode === 'mostViewed' ? 8 : 5);
+      const latest = (ytFeedData.latest || []).filter(v => !v.isShort).slice(0, mode === 'latest' ? 10 : 6);
+
+      if (popular.length) popList.innerHTML = renderMostViewedRows(popular);
+      if (latest.length) latList.innerHTML = renderLatestRows(latest);
     }
 
     let islandDismissed = false;
@@ -1970,7 +2156,7 @@
             description: document.getElementById('hsDescription').value.trim(),
             contact: homeProfileState.email || homeProfileState.phoneNumber || '',
             escalateToChat: true,
-            diagnostics: { platform: 'web', appVersion: '4.0.0', serverMode: 'production', wsStatus: 'web' }
+            diagnostics: { platform: 'web', appVersion: '4.0.1', serverMode: 'production', wsStatus: 'web' }
           })
         });
         const d = await res.json();

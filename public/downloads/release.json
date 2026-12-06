@@ -1,8 +1,8 @@
 {
   "appName": "Raoprime Studio",
-  "latestVersion": "4.0.0",
-  "latestVersionCode": 15,
+  "latestVersion": "4.0.1",
+  "latestVersionCode": 16,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v4.0.0: Smooth WhatsApp-grade Chat with bundled 3D emojis, swipe-to-reply, inline voice/stem waveforms & photo zoom, paired with clean open You, Edit Profile & Settings."
+  "releaseNotes": "Raoprime Studio v4.0.1: Textured obsidian studio chat background, taller/thicker comfortable typing box, fixed Android keyboard lift above Gboard, and offline 3D emojis."
 }

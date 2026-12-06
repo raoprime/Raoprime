@@ -17,7 +17,11 @@ import { useAudioStudio } from '../context/audio-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
 import type { YouTubeVideoItem } from '../types/raoprime';
 import { triggerSelectionHaptic } from '../utils/haptics';
-import { formatCompactViews, formatDurationSeconds, splitYoutubeFeed } from '../utils/message-helpers';
+import {
+  formatDurationSeconds,
+  formatHighlightedViews,
+  splitYoutubeFeed,
+} from '../utils/message-helpers';
 import { StudioImage } from '../components/studio-image';
 import {
   AnimatedWaveform,
@@ -231,19 +235,25 @@ export function HomeScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Watch short ${shortItem.title}`}
                 >
-                  <View style={styles.shortPosterFrame}>
-                    <StudioImage
-                      source={{ uri: shortItem.thumbnail }}
-                      style={styles.shortThumb}
-                      contentFit="cover"
-                    />
-                    <View style={styles.shortViewsBadge}>
-                      <Feather name="play" size={9} color={Colors.accentWhite} />
-                      <Text style={styles.shortViewsText}>
-                        {formatCompactViews(shortItem.views).replace(' views', '')}
-                      </Text>
+                    <View style={styles.shortPosterFrame}>
+                      <StudioImage
+                        source={{ uri: shortItem.thumbnail }}
+                        style={styles.shortThumb}
+                        contentFit="cover"
+                      />
+                      {(() => {
+                        const shortViews = formatHighlightedViews(shortItem.views, shortItem.showViews);
+                        if (!shortViews) return null;
+                        return (
+                          <View style={styles.shortViewsBadge}>
+                            <Feather name="play" size={9} color={Colors.accentWhite} />
+                            <Text style={styles.shortViewsText}>
+                              {shortViews.replace(' views', '')}
+                            </Text>
+                          </View>
+                        );
+                      })()}
                     </View>
-                  </View>
                   <Text style={styles.shortCaption} numberOfLines={2}>
                     {shortItem.title}
                   </Text>
@@ -315,6 +325,16 @@ export function HomeScreen() {
                           style={styles.videoThumb}
                           contentFit="cover"
                         />
+                        {(() => {
+                          const popularViews = formatHighlightedViews(vid.views, vid.showViews);
+                          if (!popularViews) return null;
+                          return (
+                            <View style={styles.popularBadge}>
+                              <Feather name="trending-up" size={11} color="#FFAB91" />
+                              <Text style={styles.popularBadgeText}>{popularViews}</Text>
+                            </View>
+                          );
+                        })()}
                         {vid.duration ? (
                           <View style={styles.durationBadge}>
                             <Text style={styles.durationText}>{vid.duration}</Text>
@@ -328,8 +348,13 @@ export function HomeScreen() {
                             {vid.title}
                           </Text>
                           <Text style={styles.videoStats} numberOfLines={1}>
-                            Raoprime · {formatCompactViews(vid.views)}
-                            {vid.tag ? ` · ${vid.tag}` : ''}
+                            {(() => {
+                              const visViews = formatHighlightedViews(vid.views, vid.showViews);
+                              if (visViews) {
+                                return `Raoprime · Most Viewed · ${visViews}`;
+                              }
+                              return `Raoprime · ${vid.published || vid.tag || 'Latest Release'}`;
+                            })()}
                           </Text>
                         </View>
                         <Pressable
@@ -707,6 +732,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2.5,
     borderRadius: 4,
+  },
+  popularBadge: {
+    position: 'absolute',
+    left: 8,
+    bottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: 'rgba(20, 12, 14, 0.9)',
+    borderWidth: HairlineWidth,
+    borderColor: 'rgba(255, 107, 53, 0.55)',
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 6,
+  },
+  popularBadgeText: {
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.accentWhite,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
   },
   durationText: {
     fontFamily: Fonts.bodyMedium,

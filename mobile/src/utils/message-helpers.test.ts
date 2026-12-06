@@ -5,6 +5,7 @@ import {
   formatCompactViews,
   formatDemoStatusLabel,
   formatDurationSeconds,
+  formatHighlightedViews,
   getAvatarInitial,
   getDisplayName,
   isShortVideoItem,
@@ -208,5 +209,32 @@ describe('Raoprime Ecosystem Mobile Helpers', () => {
     expect(extractStandaloneEmojis('Fire mix 🔥')).toBeNull();
     expect(extractStandaloneEmojis('🔥🔥🔥🔥')).toBeNull();
     expect(extractStandaloneEmojis('')).toBeNull();
+  });
+
+  test('highlights views >= 1000 and hides low view counts while sorting popular videos first', () => {
+    expect(formatHighlightedViews(4100)).toBe('4.1K views');
+    expect(formatHighlightedViews(1000)).toBe('1K views');
+    expect(formatHighlightedViews(435)).toBeNull();
+    expect(formatHighlightedViews(13)).toBeNull();
+    expect(formatHighlightedViews(2500, false)).toBeNull();
+
+    const ordered = splitYoutubeFeed({
+      success: true,
+      channel: {
+        handle: '@raoprime',
+        name: 'Raoprime',
+        url: 'https://www.youtube.com/@raoprime',
+        subscribers: '5.97K+',
+        videoCount: '633+',
+      },
+      featured: [],
+      videos: [
+        { id: 'low1', title: 'Brand New Clip', views: 13, thumbnail: 't' },
+        { id: 'hit2', title: 'Hit Two', views: 2800, thumbnail: 't' },
+        { id: 'hit1', title: 'Hit One', views: 4100, thumbnail: 't' },
+      ],
+      latest: [],
+    });
+    expect(ordered.videos.map((v) => v.id)).toEqual(['hit1', 'hit2', 'low1']);
   });
 });

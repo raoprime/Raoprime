@@ -92,6 +92,15 @@ export function formatCompactViews(count?: number): string {
   return `${count} views`;
 }
 
+/**
+ * Only displays view counts when a video crosses the studio highlight threshold (1,000+ views),
+ * hiding raw low view numbers on brand-new / niche uploads.
+ */
+export function formatHighlightedViews(count?: number, showViews?: boolean): string | null {
+  if (showViews === false || !count || count < 1000) return null;
+  return formatCompactViews(count);
+}
+
 export function getDisplayName(profile: UserProfile | null | undefined): string {
   const name = profile?.name?.trim();
   if (name) return name;
@@ -119,7 +128,7 @@ export function splitYoutubeFeed(feed: YouTubeFeedResponse | null | undefined): 
   const videoMap = new Map<string, YouTubeVideoItem>();
   const shortMap = new Map<string, YouTubeVideoItem>();
 
-  for (const item of feed.videos ?? []) {
+  for (const item of [...(feed.mostViewed ?? []), ...(feed.videos ?? [])]) {
     if (item?.id && !videoMap.has(item.id)) videoMap.set(item.id, { ...item, isShort: false });
   }
   for (const item of feed.shorts ?? []) {
@@ -134,8 +143,15 @@ export function splitYoutubeFeed(feed: YouTubeFeedResponse | null | undefined): 
     }
   }
 
+  const allVideos = Array.from(videoMap.values());
+  const popularFirst = allVideos
+    .filter((v) => (v.views ?? 0) >= 1000)
+    .sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
+  const popularIds = new Set(popularFirst.map((v) => v.id));
+  const restLatest = allVideos.filter((v) => !popularIds.has(v.id));
+
   return {
-    videos: Array.from(videoMap.values()),
+    videos: [...popularFirst, ...restLatest],
     shorts: Array.from(shortMap.values()),
   };
 }

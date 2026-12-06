@@ -3,6 +3,8 @@ import {
   ActivityIndicator,
   Animated,
   FlatList,
+  ImageBackground,
+  Keyboard,
   KeyboardAvoidingView,
   Modal,
   PanResponder,
@@ -48,7 +50,7 @@ import {
   RoomInfoModal,
 } from '../components/chat-overlays';
 import { EMOJI_3D_CATALOG, Emoji3D, QUICK_REACTION_GLYPHS } from '../components/emoji-3d';
-import { LiveStatusDot, ModalSafeContainer } from '../components/ui-primitives';
+import { LiveStatusDot, ModalSafeContainer, useDeviceInsets } from '../components/ui-primitives';
 import { VerifiedBadge } from '../components/verified-badge';
 
 const QUICK_PROMPTS = [
@@ -247,6 +249,7 @@ function SwipeableBubbleRow({
  */
 export function ChatScreen() {
   const {
+    activeTab,
     chatId,
     serverState,
     messages,
@@ -269,6 +272,7 @@ export function ChatScreen() {
     notifyTyping,
     showToast,
   } = useApp();
+  const insets = useDeviceInsets();
 
   const [draft, setDraft] = useState('');
   const [replyTo, setReplyTo] = useState<ReplyQuote | null>(null);
@@ -291,14 +295,65 @@ export function ChatScreen() {
 
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
-  const [inputHeight, setInputHeight] = useState(24);
+  const [inputHeight, setInputHeight] = useState(26);
   const [showScrollDown, setShowScrollDown] = useState(false);
+  const [androidKbPad, setAndroidKbPad] = useState(0);
 
+  const chatRootRef = useRef<React.ComponentRef<typeof View> | null>(null);
+  const closedHeightRef = useRef(0);
+  const keyboardVisibleRef = useRef(false);
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
   const listRef = useRef<FlatList<DecoratedRow> | null>(null);
   const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const lastTypingEmitRef = useRef(0);
   const lastTapMapRef = useRef<Map<string, number>>(new Map());
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Android Edge-to-Edge keyboard lift so composer sits flush above Gboard across SDK 24-37
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const showSub = Keyboard.addListener('keyboardDidShow', (e) => {
+      if (activeTabRef.current !== 'chat') return;
+      keyboardVisibleRef.current = true;
+      const kbH = e.endCoordinates?.height || 0;
+      const kbTop = e.endCoordinates?.screenY || 0;
+      if (kbH <= 40) return;
+      setTimeout(() => {
+        chatRootRef.current?.measureInWindow((_x: number, rootY: number, _w: number, rootH: number) => {
+          if (!keyboardVisibleRef.current) return;
+          const baseH = closedHeightRef.current;
+          const osResized = baseH > 0 && rootH < baseH - 60;
+          if (osResized) {
+            setAndroidKbPad(0);
+          } else {
+            const rootBottom = rootY + rootH;
+            const overlap = kbTop > 80 && rootBottom > kbTop ? rootBottom - kbTop : 0;
+            const resolvedPad = overlap > 60 ? Math.max(overlap, kbH) : kbH;
+            if (resolvedPad > 40) {
+              setAndroidKbPad(resolvedPad + 10);
+            }
+          }
+          setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 80);
+        });
+      }, 60);
+    });
+    const hideSub = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardVisibleRef.current = false;
+      setAndroidKbPad(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'chat' && androidKbPad > 0) {
+      keyboardVisibleRef.current = false;
+      setAndroidKbPad(0);
+    }
+  }, [activeTab, androidKbPad]);
 
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
   const recorderState = useAudioRecorderState(recorder, 250);
@@ -437,7 +492,7 @@ export function ChatScreen() {
     triggerSelectionHaptic();
     if (!explicitText) {
       setDraft('');
-      setInputHeight(24);
+      setInputHeight(26);
     }
     notifyTyping(false);
 
@@ -925,7 +980,15 @@ export function ChatScreen() {
   );
 
   return (
-    <View style={styles.root}>
+    <View
+      ref={chatRootRef}
+      onLayout={(e) => {
+        if (!keyboardVisibleRef.current) {
+          closedHeightRef.current = e.nativeEvent.layout.height;
+        }
+      }}
+      style={styles.root}
+    >
       {/* Streamlined Single-Row Header */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
@@ -1045,10 +1108,19 @@ export function ChatScreen() {
       ) : null}
 
       <KeyboardAvoidingView
-        style={styles.flex}
+        style={[
+          styles.flex,
+          Platform.OS === 'android' && androidKbPad > 0 ? { paddingBottom: androidKbPad } : null,
+        ]}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
       >
-        <View style={styles.flex}>
+        <ImageBackground
+          source={BrandAssets.chatWallpaper}
+          resizeMode="repeat"
+          style={styles.chatWallpaperStage}
+          imageStyle={styles.chatWallpaperImg}
+        >
           {messagesError && messages.length === 0 ? (
             <View style={styles.errorBanner}>
               <Text style={styles.errorText}>{messagesError}</Text>
@@ -1083,6 +1155,7 @@ export function ChatScreen() {
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               onScroll={(e) => {
                 const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
                 const distFromBottom =
@@ -1116,7 +1189,7 @@ export function ChatScreen() {
               <Feather name="chevron-down" size={20} color={Colors.accentWhite} />
             </Pressable>
           ) : null}
-        </View>
+        </ImageBackground>
 
         {uploadPct !== null ? (
           <View style={styles.uploadBar}>
@@ -1223,7 +1296,7 @@ export function ChatScreen() {
               accessibilityRole="button"
               accessibilityLabel="Attach audio stem, photo, or document"
             >
-              <Feather name="plus" size={20} color={Colors.textPrimary} />
+              <Feather name="plus" size={22} color={Colors.textPrimary} />
             </Pressable>
 
             <View style={styles.inputShell}>
@@ -1231,13 +1304,16 @@ export function ChatScreen() {
                 ref={inputRef}
                 value={draft}
                 onChangeText={handleDraftChange}
-                onFocus={() => setEmojiDrawerOpen(false)}
+                onFocus={() => {
+                  setEmojiDrawerOpen(false);
+                  setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 140);
+                }}
                 onContentSizeChange={(e) => {
-                  const nextH = Math.min(108, Math.max(24, Math.ceil(e.nativeEvent.contentSize.height)));
+                  const nextH = Math.min(126, Math.max(26, Math.ceil(e.nativeEvent.contentSize.height)));
                   setInputHeight(nextH);
                 }}
                 placeholder="Message Raoprime..."
-                placeholderTextColor={Colors.textMuted}
+                placeholderTextColor="#7D7D8C"
                 multiline
                 style={[styles.textInput, WebInputReset, { height: inputHeight }]}
                 onSubmitEditing={() => {
@@ -1262,7 +1338,7 @@ export function ChatScreen() {
               >
                 <Feather
                   name={emojiDrawerOpen ? 'chevron-down' : 'smile'}
-                  size={18}
+                  size={20}
                   color={emojiDrawerOpen ? Colors.accentBlue : Colors.textSecondary}
                 />
               </Pressable>
@@ -1275,7 +1351,7 @@ export function ChatScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Send message"
               >
-                <Feather name="arrow-up" size={18} color={Colors.textInverse} />
+                <Feather name="arrow-up" size={20} color={Colors.textInverse} />
               </Pressable>
             ) : (
               <Pressable
@@ -1285,7 +1361,7 @@ export function ChatScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Record voice memo"
               >
-                <Feather name="mic" size={19} color={Colors.textPrimary} />
+                <Feather name="mic" size={21} color={Colors.textPrimary} />
               </Pressable>
             )}
           </View>
@@ -1554,6 +1630,14 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
+  chatWallpaperStage: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    overflow: 'hidden',
+  },
+  chatWallpaperImg: {
+    opacity: 0.94,
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1717,12 +1801,12 @@ const styles = StyleSheet.create({
   datePillWrap: {
     alignSelf: 'center',
     marginVertical: 14,
-    paddingHorizontal: 10,
-    paddingVertical: 3.5,
+    paddingHorizontal: 11,
+    paddingVertical: 4,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.surface,
+    backgroundColor: 'rgba(14, 14, 19, 0.92)',
     borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    borderColor: Colors.hairlineStrong,
   },
   datePillText: {
     fontFamily: Fonts.bodyMedium,
@@ -2099,16 +2183,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 10,
-    backgroundColor: Colors.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: '#0C0C10',
     borderTopWidth: HairlineWidth,
-    borderTopColor: Colors.hairline,
+    borderTopColor: Colors.hairlineStrong,
   },
   voiceCancelBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: Colors.accentRedSoft,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2120,13 +2204,13 @@ const styles = StyleSheet.create({
   },
   voiceTimerText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 13.5,
+    fontSize: 14,
     color: Colors.textPrimary,
   },
   voiceSendBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',
@@ -2134,20 +2218,20 @@ const styles = StyleSheet.create({
   composerRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    gap: 8,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 9,
-    backgroundColor: Colors.background,
+    gap: 9,
+    paddingHorizontal: 10,
+    paddingVertical: 11,
+    backgroundColor: '#0B0B0F',
     borderTopWidth: HairlineWidth,
-    borderTopColor: Colors.hairline,
+    borderTopColor: 'rgba(255,255,255,0.12)',
   },
   composerIconBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: '#16161E',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -2155,34 +2239,35 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-end',
-    minHeight: 38,
-    borderRadius: 20,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    paddingLeft: 14,
-    paddingRight: 8,
-    paddingVertical: 7,
-    gap: 6,
+    minHeight: 50,
+    borderRadius: 25,
+    backgroundColor: '#16161E',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.16)',
+    paddingLeft: 18,
+    paddingRight: 10,
+    paddingVertical: 11,
+    gap: 8,
   },
   textInput: {
     flex: 1,
     color: Colors.textPrimary,
     fontFamily: Fonts.bodyRegular,
-    fontSize: 15,
+    fontSize: 15.5,
+    lineHeight: 22,
     padding: 0,
     textAlignVertical: 'center',
   },
   inlineEmojiBtn: {
-    width: 26,
-    height: 24,
+    width: 32,
+    height: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sendBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: Colors.accentWhite,
     alignItems: 'center',
     justifyContent: 'center',

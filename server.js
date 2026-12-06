@@ -249,8 +249,8 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Official Android APK Direct Download (redirects to GitHub Releases CDN if APK_DOWNLOAD_URL configured)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v4.0.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v4.0.1.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   const externalApkUrl = (process.env.APK_DOWNLOAD_URL || '').trim();
   if (externalApkUrl && /^https:\/\//i.test(externalApkUrl)) {
     return res.redirect(302, externalApkUrl);
@@ -259,7 +259,7 @@ app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v4.
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v4.0.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v4.0.1.apk"');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -283,11 +283,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '4.0.0',
-    latestVersionCode: 15,
+    latestVersion: '4.0.1',
+    latestVersionCode: 16,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v4.0.0: Smooth WhatsApp-grade Chat with bundled 3D emojis, swipe-to-reply, inline voice/stem waveforms & photo zoom, paired with clean open You, Edit Profile & Settings.'
+    releaseNotes: 'Raoprime Studio v4.0.1: Textured obsidian studio chat background, taller/thicker comfortable typing box, fixed Android keyboard lift above Gboard, and offline 3D emojis.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -2854,42 +2854,102 @@ app.delete('/api/admin/demos/:id', requireAdminAuth, async (req, res) => {
 // Official @raoprime YouTube Channel Live Feed API (Cached 15m)
 // ──────────────────────────────────────────────────────────────
 const RAOPRIME_YT_CHANNEL_ID = 'UCvPDJnGcviiuxluDW1zdBFg';
+const MIN_VISIBLE_YT_VIEWS = 1000;
+
+const CURATED_YT_MOST_VIEWED = [
+  {
+    id: 'kfmYKF_Zil4',
+    title: 'Non-Stop Amit Saini Rohtakiya: Rohtak 3, Dhara 302 & More | Official Playlist',
+    tag: 'MOST VIEWED',
+    published: '5 months ago',
+    views: 4100,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/kfmYKF_Zil4/hqdefault.jpg'
+  },
+  {
+    id: '10Q5boSg9cI',
+    title: 'Khappar Bharni (System Hang) - Amit Saini Rohtakiya New Song | Haryanvi DJ Hits 2026',
+    tag: 'MOST VIEWED',
+    published: '5 months ago',
+    views: 2800,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/10Q5boSg9cI/hqdefault.jpg'
+  },
+  {
+    id: 'gleUTU1MfcM',
+    title: 'अमित सैनी रोहतकिया की असली कहानी 😭 | Mannat, Alto Song, Bhai Sahab & Revolver 2027',
+    tag: 'MOST VIEWED',
+    published: '2 months ago',
+    views: 2000,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/gleUTU1MfcM/hqdefault.jpg'
+  },
+  {
+    id: 'kMKlfygBkO8',
+    title: 'Amit Saini Rohtakiya in BHAI SAHAB Web Series (Chaupal) 🔥 | Revolver Movie Exclusive Update',
+    tag: 'MOST VIEWED',
+    published: '4 months ago',
+    views: 1800,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/kMKlfygBkO8/hqdefault.jpg'
+  },
+  {
+    id: '0Jmnusf6IxE',
+    title: '2 Murder (Lyrical Video) Amit Saini Rohtakiya | Muskan Thakur | Rao Prime',
+    tag: 'MOST VIEWED',
+    published: '10 months ago',
+    views: 1700,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/0Jmnusf6IxE/hqdefault.jpg'
+  },
+  {
+    id: 'i2NQFPoareY',
+    title: 'BLACK (Worldwide Release) | Amit Saini Rohtakiya x Yo Yo Honey Singh | RAOPRIME',
+    tag: 'MOST VIEWED',
+    published: '6 months ago',
+    views: 1600,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/i2NQFPoareY/hqdefault.jpg'
+  },
+  {
+    id: 'b0X_ckGbq4A',
+    title: '500 Ka Note (Official Video) | Evi Punjabi | Rao Prime | Haryanvi DJ Hit',
+    tag: 'MOST VIEWED',
+    published: '11 months ago',
+    views: 1500,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/b0X_ckGbq4A/hqdefault.jpg'
+  },
+  {
+    id: 'UPyLU9XqYvM',
+    title: 'Amit Saini Rohtakiya नई फिल्म के सेट पर | New Movie Shoot | RAOPRIME',
+    tag: 'MOST VIEWED',
+    published: '2 months ago',
+    views: 1400,
+    isShort: false,
+    thumbnail: 'https://i.ytimg.com/vi/UPyLU9XqYvM/hqdefault.jpg'
+  }
+];
+
 const CURATED_YT_VIDEOS = [
-  {
-    id: 'fWc-2UZcik4',
-    title: 'Amit Saini Rohtakiya Live | Studio Live Session',
-    tag: 'STUDIO LIVE',
-    duration: '6:43',
-    views: 109,
-    isShort: false,
-    thumbnail: 'https://i.ytimg.com/vi/fWc-2UZcik4/hqdefault.jpg'
-  },
-  {
-    id: 'M4WhzE6H8MA',
-    title: 'Jai Ganesh Deva | Ganesh Bhajan Special',
-    tag: 'DEVOTIONAL',
-    duration: '3:10',
-    views: 38,
-    isShort: false,
-    thumbnail: 'https://i.ytimg.com/vi/M4WhzE6H8MA/hqdefault.jpg'
-  },
+  ...CURATED_YT_MOST_VIEWED,
   {
     id: 'YgBO2pRpBdQ',
     title: 'ROHTAK 4 (Official Video) | Amit Saini Rohtakiya',
     tag: 'OFFICIAL VIDEO',
     duration: '3:03',
-    views: 431,
+    views: 435,
     isShort: false,
     thumbnail: 'https://i.ytimg.com/vi/YgBO2pRpBdQ/hqdefault.jpg'
   },
   {
-    id: '9N0Vyu7CbiY',
-    title: 'Shiva Choudhary | Live Show Journey 2026',
-    tag: 'STAGE LIVE',
-    duration: 'Live Show',
-    views: 250,
+    id: 'fWc-2UZcik4',
+    title: 'Amit Saini Rohtakiya Live | Studio Live Session',
+    tag: 'STUDIO LIVE',
+    duration: '6:43',
+    views: 190,
     isShort: false,
-    thumbnail: 'https://i.ytimg.com/vi/9N0Vyu7CbiY/hqdefault.jpg'
+    thumbnail: 'https://i.ytimg.com/vi/fWc-2UZcik4/hqdefault.jpg'
   }
 ];
 
@@ -2939,6 +2999,104 @@ function decodeYtEntities(str) {
     .replace(/&#39;/g, "'");
 }
 
+function parseYoutubeViewCount(raw) {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return Math.max(0, Math.round(raw));
+  const clean = String(raw || '').toLowerCase().replace(/views?|,/g, '').trim();
+  const match = clean.match(/^([\d.]+)\s*([kmb])?$/i);
+  if (!match) return 0;
+  const num = parseFloat(match[1]);
+  if (!Number.isFinite(num)) return 0;
+  const unit = (match[2] || '').toLowerCase();
+  if (unit === 'k') return Math.round(num * 1000);
+  if (unit === 'm') return Math.round(num * 1000000);
+  if (unit === 'b') return Math.round(num * 1000000000);
+  return Math.round(num);
+}
+
+function formatYtViewsCompact(count) {
+  const n = Number(count || 0);
+  if (n >= 1000000) return `${(n / 1000000).toFixed(1).replace(/\.0$/, '')}M views`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K views`;
+  return `${n} views`;
+}
+
+function extractYtLockupVideos(obj, out = []) {
+  if (!obj || typeof obj !== 'object') return out;
+  if (obj.lockupViewModel?.contentId) {
+    const lm = obj.lockupViewModel;
+    const title = decodeYtEntities(lm.metadata?.lockupMetadataViewModel?.title?.content || '');
+    const rows = lm.metadata?.lockupMetadataViewModel?.metadata?.contentMetadataViewModel?.metadataRows || [];
+    const texts = rows.flatMap((r) => (r.metadataParts || []).map((p) => p.text?.content)).filter(Boolean);
+    const viewStr = texts.find((t) => /view/i.test(t) || /^[\d.,]+[kmb]?$/i.test(t)) || '';
+    const ageStr = texts.find((t) => /\bago\b/i.test(t)) || '';
+    const views = parseYoutubeViewCount(viewStr);
+    if (lm.contentId && title) {
+      out.push({
+        id: lm.contentId,
+        title,
+        views,
+        published: ageStr,
+        isShort: false,
+        tag: views >= MIN_VISIBLE_YT_VIEWS ? 'MOST VIEWED' : 'NEW RELEASE',
+        thumbnail: `https://i.ytimg.com/vi/${lm.contentId}/hqdefault.jpg`,
+      });
+    }
+  } else if (obj.videoRenderer?.videoId) {
+    const vr = obj.videoRenderer;
+    const title = decodeYtEntities(vr.title?.runs?.map((r) => r.text).join('') || vr.title?.simpleText || '');
+    const views = parseYoutubeViewCount(vr.viewCountText?.simpleText || '');
+    const dur = vr.lengthText?.simpleText || undefined;
+    const ageStr = vr.publishedTimeText?.simpleText || '';
+    if (vr.videoId && title) {
+      out.push({
+        id: vr.videoId,
+        title,
+        views,
+        duration: dur,
+        published: ageStr,
+        isShort: false,
+        tag: views >= MIN_VISIBLE_YT_VIEWS ? 'MOST VIEWED' : 'NEW RELEASE',
+        thumbnail: `https://i.ytimg.com/vi/${vr.videoId}/hqdefault.jpg`,
+      });
+    }
+  }
+  if (Array.isArray(obj)) {
+    for (const item of obj) extractYtLockupVideos(item, out);
+  } else {
+    for (const v of Object.values(obj)) extractYtLockupVideos(v, out);
+  }
+  return out;
+}
+
+function findYtPopularChipToken(obj) {
+  if (!obj || typeof obj !== 'object') return null;
+  if (obj.chipViewModel?.text === 'Popular') {
+    return obj.chipViewModel?.tapCommand?.innertubeCommand?.continuationCommand?.token || null;
+  }
+  if (obj.chipCloudChipRenderer?.text?.simpleText === 'Popular') {
+    return obj.chipCloudChipRenderer?.navigationEndpoint?.continuationCommand?.token || null;
+  }
+  const values = Array.isArray(obj) ? obj : Object.values(obj);
+  for (const child of values) {
+    const found = findYtPopularChipToken(child);
+    if (found) return found;
+  }
+  return null;
+}
+
+function decorateYtItem(item, rank = null) {
+  const numericViews = parseYoutubeViewCount(item.views);
+  const showViews = numericViews >= MIN_VISIBLE_YT_VIEWS;
+  return {
+    ...item,
+    views: numericViews,
+    showViews,
+    viewsLabel: showViews ? formatYtViewsCompact(numericViews) : null,
+    rank,
+    isMostViewed: rank !== null && showViews,
+  };
+}
+
 let ytFeedCache = { fetchedAt: 0, payload: null };
 
 app.get('/api/youtube/videos', async (req, res) => {
@@ -2949,67 +3107,151 @@ app.get('/api/youtube/videos', async (req, res) => {
   }
 
   let latestFromRss = [];
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    const rssRes = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${RAOPRIME_YT_CHANNEL_ID}`, {
-      signal: controller.signal
-    });
-    clearTimeout(timer);
-    if (rssRes.ok) {
-      const xml = await rssRes.text();
-      const blocks = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
-      latestFromRss = blocks.map(entryXml => {
-        const id = (entryXml.match(/<yt:videoId>([^<]+)<\/yt:videoId>/) || [])[1] || '';
-        const rawTitle = (entryXml.match(/<title>([^<]+)<\/title>/) || [])[1] || '';
-        const href = (entryXml.match(/<link rel="alternate" href="([^"]+)"/) || [])[1] || '';
-        const published = (entryXml.match(/<published>([^<]+)<\/published>/) || [])[1] || '';
-        const views = Number((entryXml.match(/<media:statistics views="([^"]+)"/) || [])[1] || 0);
-        if (!id) return null;
-        const title = decodeYtEntities(rawTitle);
-        const isShort = /\/shorts\//i.test(href) || /#shorts?\b/i.test(title);
-        return {
-          id,
-          title,
-          published,
-          views,
-          isShort,
-          tag: isShort ? 'SHORTS' : 'NEW RELEASE',
-          duration: isShort ? 'Short' : undefined,
-          thumbnail: isShort
-            ? `https://i.ytimg.com/vi/${id}/oar1.jpg`
-            : `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
-        };
-      }).filter(Boolean).slice(0, 15);
+  let popularFromChannel = [];
+  let latestFromChannel = [];
+  let liveSubscribers = '5.97K+';
+  let liveVideoCount = '633+';
+
+  // Fetch RSS + Channel Videos tab (with live Popular / Most Viewed continuation) in parallel
+  const rssPromise = (async () => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 3500);
+      const rssRes = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${RAOPRIME_YT_CHANNEL_ID}`, {
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (rssRes.ok) {
+        const xml = await rssRes.text();
+        const blocks = xml.match(/<entry>[\s\S]*?<\/entry>/g) || [];
+        latestFromRss = blocks.map(entryXml => {
+          const id = (entryXml.match(/<yt:videoId>([^<]+)<\/yt:videoId>/) || [])[1] || '';
+          const rawTitle = (entryXml.match(/<title>([^<]+)<\/title>/) || [])[1] || '';
+          const href = (entryXml.match(/<link rel="alternate" href="([^"]+)"/) || [])[1] || '';
+          const published = (entryXml.match(/<published>([^<]+)<\/published>/) || [])[1] || '';
+          const views = Number((entryXml.match(/<media:statistics views="([^"]+)"/) || [])[1] || 0);
+          if (!id) return null;
+          const title = decodeYtEntities(rawTitle);
+          const isShort = /\/shorts\//i.test(href) || /#shorts?\b/i.test(title);
+          return {
+            id,
+            title,
+            published: published ? published.slice(0, 10) : '',
+            views,
+            isShort,
+            tag: isShort ? 'SHORTS' : (views >= MIN_VISIBLE_YT_VIEWS ? 'MOST VIEWED' : 'NEW RELEASE'),
+            duration: isShort ? 'Short' : undefined,
+            thumbnail: isShort
+              ? `https://i.ytimg.com/vi/${id}/oar1.jpg`
+              : `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
+          };
+        }).filter(Boolean).slice(0, 15);
+      }
+    } catch {}
+  })();
+
+  const popularPromise = (async () => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      const htmlRes = await fetch('https://www.youtube.com/@raoprime/videos', {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
+          'Accept-Language': 'en-US,en;q=0.9',
+        },
+      });
+      clearTimeout(timer);
+      if (!htmlRes.ok) return;
+      const html = await htmlRes.text();
+      const subM = html.match(/([\d.,]+[KMB]?)\s+subscribers/i);
+      const vidM = html.match(/([\d.,]+[KMB]?)\s+videos/i);
+      if (subM?.[1]) liveSubscribers = subM[1].replace(/\+?$/, '+');
+      if (vidM?.[1]) liveVideoCount = vidM[1].replace(/\+?$/, '+');
+
+      const apiKey = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1];
+      const initMatch = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
+      if (!initMatch) return;
+      const initData = JSON.parse(initMatch[1]);
+      latestFromChannel = extractYtLockupVideos(initData);
+
+      const popToken = findYtPopularChipToken(initData);
+      if (apiKey && popToken) {
+        const c2 = new AbortController();
+        const t2 = setTimeout(() => c2.abort(), 4000);
+        const popRes = await fetch(`https://www.youtube.com/youtubei/v1/browse?key=${apiKey}`, {
+          method: 'POST',
+          signal: c2.signal,
+          headers: {
+            'Content-Type': 'application/json',
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
+          },
+          body: JSON.stringify({
+            context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+            continuation: popToken,
+          }),
+        });
+        clearTimeout(t2);
+        if (popRes.ok) {
+          const popData = await popRes.json();
+          popularFromChannel = extractYtLockupVideos(popData);
+        }
+      }
+    } catch {}
+  })();
+
+  await Promise.all([rssPromise, popularPromise]);
+
+  // Build authoritative Most Viewed leaderboard (sorted high -> low views, >= MIN_VISIBLE_YT_VIEWS)
+  const popularPool = new Map();
+  for (const item of [...popularFromChannel, ...latestFromChannel.filter(v => v.views >= MIN_VISIBLE_YT_VIEWS), ...latestFromRss.filter(v => !v.isShort && v.views >= MIN_VISIBLE_YT_VIEWS), ...CURATED_YT_MOST_VIEWED]) {
+    if (!item?.id) continue;
+    const prev = popularPool.get(item.id);
+    if (!prev || item.views > prev.views) {
+      popularPool.set(item.id, item);
     }
-  } catch (e) {
-    // Fallback cleanly to curated @raoprime tracks
   }
+  const mostViewed = Array.from(popularPool.values())
+    .filter(v => v.views >= MIN_VISIBLE_YT_VIEWS && !v.isShort)
+    .sort((a, b) => b.views - a.views)
+    .slice(0, 8)
+    .map((v, idx) => decorateYtItem({ ...v, tag: idx === 0 ? '#1 MOST VIEWED' : 'MOST VIEWED' }, idx + 1));
+
+  const mostViewedIds = new Set(mostViewed.map(v => v.id));
+
+  // Build Latest Releases list (view count hidden whenever < MIN_VISIBLE_YT_VIEWS)
+  const latestMap = new Map();
+  for (const item of [...latestFromChannel, ...latestFromRss.filter(v => !v.isShort), ...CURATED_YT_VIDEOS.filter(v => v.views < MIN_VISIBLE_YT_VIEWS)]) {
+    if (!item?.id || mostViewedIds.has(item.id)) continue;
+    if (!latestMap.has(item.id)) latestMap.set(item.id, decorateYtItem(item, null));
+  }
+  const latestVideos = Array.from(latestMap.values());
 
   const videoMap = new Map();
-  const shortMap = new Map();
-  for (const item of [...CURATED_YT_VIDEOS, ...latestFromRss.filter(v => !v.isShort)]) {
-    if (!videoMap.has(item.id)) videoMap.set(item.id, item);
-  }
-  for (const item of [...latestFromRss.filter(v => v.isShort), ...CURATED_YT_SHORTS]) {
-    if (!shortMap.has(item.id)) shortMap.set(item.id, item);
+  for (const v of [...mostViewed, ...latestVideos]) {
+    if (!videoMap.has(v.id)) videoMap.set(v.id, v);
   }
 
-  const videos = Array.from(videoMap.values());
-  const shorts = Array.from(shortMap.values());
+  const shortMap = new Map();
+  for (const item of [...latestFromRss.filter(v => v.isShort), ...CURATED_YT_SHORTS]) {
+    if (item?.id && !shortMap.has(item.id)) shortMap.set(item.id, decorateYtItem({ ...item, isShort: true }, null));
+  }
+
   const payload = {
     success: true,
+    minVisibleViews: MIN_VISIBLE_YT_VIEWS,
     channel: {
       handle: '@raoprime',
       name: 'Raoprime',
       url: 'https://www.youtube.com/@raoprime',
-      subscribers: '5.96K+',
-      videoCount: '632+'
+      subscribers: liveSubscribers,
+      videoCount: liveVideoCount,
     },
-    featured: CURATED_YT_VIDEOS,
-    videos,
-    shorts,
-    latest: latestFromRss.length ? latestFromRss : [...CURATED_YT_VIDEOS, ...CURATED_YT_SHORTS]
+    mostViewed,
+    featured: mostViewed,
+    videos: Array.from(videoMap.values()),
+    shorts: Array.from(shortMap.values()),
+    latest: latestVideos.length ? latestVideos : latestFromRss.map(v => decorateYtItem(v, null)),
   };
   ytFeedCache = { fetchedAt: now, payload };
   res.json(payload);

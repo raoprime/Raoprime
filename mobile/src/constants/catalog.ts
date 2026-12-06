@@ -1,13 +1,15 @@
 import type { ImageSourcePropType } from 'react-native';
-import type { StemMeta, StoryHighlight, StudioTrack } from '../types/raoprime';
+import type { StemMeta, StoryHighlight, StudioTrack, YouTubeVideoItem } from '../types/raoprime';
 
 export const BrandAssets: {
   logo: ImageSourcePropType;
   studioHero: ImageSourcePropType;
+  chatWallpaper: ImageSourcePropType;
   covers: Record<string, ImageSourcePropType>;
 } = {
   logo: require('../../assets/rp-logo.jpg'),
   studioHero: require('../../assets/studio-hero.jpg'),
+  chatWallpaper: require('../../assets/chat-wallpaper.png'),
   covers: {
     'midnight-ragas': require('../../assets/cover-acoustic.jpg'),
     'dil-se-awaz': require('../../assets/cover-vocal.jpg'),
@@ -135,7 +137,7 @@ export const DEMO_GENRE_OPTIONS: Array<{
   { label: 'Other', icon: 'layers-outline' },
 ];
 
-export const CURATED_SHORTS_FALLBACK = [
+export const CURATED_SHORTS_FALLBACK: YouTubeVideoItem[] = [
   {
     id: 'FSpNsvLyInQ',
     title: 'ANGAD 2 Pan India Film | Amit Saini Rohtakiya',
@@ -179,5 +181,5 @@ export function getStemAudioUrl(baseUrl: string, slug: string, stem: StemMeta['k
   return `${cleanBase}/assets/audio/${slug}_${stem}.wav`;
 }
 
-export const APP_VERSION = '4.0.0';
-export const APP_VERSION_CODE = 15;
+export const APP_VERSION = '4.0.1';
+export const APP_VERSION_CODE = 16;
