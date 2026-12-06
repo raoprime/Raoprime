@@ -197,7 +197,7 @@ function sendAdminWsEvent(event, data = {}) {
   if (adminWs && adminWs.readyState === WebSocket.OPEN) {
     try {
       const targetChat = data.chatId || activeChatId || 'all';
-      adminWs.send(JSON.stringify({ event, chatId: targetChat, role: 'Raoprime', sender: 'Raoprime', ...data }));
+      adminWs.send(JSON.stringify({ event, chatId: targetChat, role: 'Raoprime', sender: 'Raoprime', token: adminToken, ...data }));
       return true;
     } catch (e) {
       console.warn('Admin WS send error:', e);
@@ -257,7 +257,10 @@ async function handleAdminWsEvent(payload) {
 
         const avatarEl = document.getElementById('activeClientAvatar');
         if (payload.photoUrl) {
-          avatarEl.innerHTML = `<img src="${payload.photoUrl}" class="w-full h-full object-cover rounded-full cursor-pointer" onclick="viewClientVerifiedPhoto('${payload.photoUrl}', '${escapeHtml(displayName)}', '${payload.phoneNumber || ''}', '${payload.status || ''}', '${payload.chatId}')">`;
+          const safeUrl = sanitizeSafeUrl(payload.photoUrl);
+        if (safeUrl) {
+          avatarEl.innerHTML = `<img src="${escapeHtml(safeUrl)}" class="w-full h-full object-cover rounded-full cursor-pointer" data-photo="${escapeHtml(safeUrl)}" data-name="${escapeHtml(displayName)}" data-phone="${escapeHtml(payload.phoneNumber || '')}" data-status="${escapeHtml(payload.status || '')}" data-chatid="${escapeHtml(payload.chatId)}" onclick="viewClientVerifiedPhoto(this.dataset.photo, this.dataset.name, this.dataset.phone, this.dataset.status, this.dataset.chatid)">`;
+        }
         } else if (payload.photoUrl === null) {
           avatarEl.textContent = displayName.charAt(0).toUpperCase();
         }
@@ -842,8 +845,9 @@ function selectChat(chatId, isUserTap = false) {
 
   document.getElementById('activeClientName').textContent = clientName;
   const avatarEl = document.getElementById('activeClientAvatar');
-  if (current?.verifiedPhoto) {
-    avatarEl.innerHTML = `<img src="${current.verifiedPhoto}" class="w-full h-full object-cover rounded-full cursor-pointer" onclick="viewClientVerifiedPhoto('${current.verifiedPhoto}', '${escapeHtml(clientName)}', '${current.phoneNumber || ''}', '${current.verificationStatus || (current.isVerified ? 'verified' : 'pending')}', '${current.chatId}')">`;
+  const safeAvatarUrl = current?.verifiedPhoto ? sanitizeSafeUrl(current.verifiedPhoto) : '';
+  if (safeAvatarUrl) {
+    avatarEl.innerHTML = `<img src="${escapeHtml(safeAvatarUrl)}" class="w-full h-full object-cover rounded-full cursor-pointer" data-photo="${escapeHtml(safeAvatarUrl)}" data-name="${escapeHtml(clientName)}" data-phone="${escapeHtml(current.phoneNumber || '')}" data-status="${escapeHtml(current.verificationStatus || (current.isVerified ? 'verified' : 'pending'))}" data-chatid="${escapeHtml(current.chatId)}" onclick="viewClientVerifiedPhoto(this.dataset.photo, this.dataset.name, this.dataset.phone, this.dataset.status, this.dataset.chatid)">`;
   } else {
     avatarEl.textContent = clientName.charAt(0).toUpperCase();
   }
@@ -2274,6 +2278,15 @@ function showToast(text) {
     toast.style.opacity = '0';
     setTimeout(() => toast.classList.add('hidden'), 300);
   }, 3000);
+}
+
+function sanitizeSafeUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s) || s.startsWith('/assets/') || s.startsWith('/api/download/') || /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s)) {
+    return s;
+  }
+  return '';
 }
 
 function escapeHtml(string) {

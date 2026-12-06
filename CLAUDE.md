@@ -3,7 +3,7 @@
 ## 1. Project Overview & Identity
 - **Product Name:** Raoprime Client Document Portal & Messaging Suite
 - **Live Deployment:** `https://raoprime.onrender.com`
-- **Admin Console:** `https://raoprime.onrender.com/admin` (Password: `rdmy`)
+- **Admin Console:** `https://raoprime.onrender.com/admin` (Authenticate using `ADMIN_PASSWORD` environment secret — never commit passwords to docs or code)
 - **Design Philosophy:** Verifect-grade institutional luxury. Quiet precision, dark obsidian surfaces, gold & emerald accents, and zero amateur or tacky elements.
 
 ---

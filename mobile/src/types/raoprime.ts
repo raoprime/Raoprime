@@ -53,11 +53,22 @@ export interface ReplyQuote {
 
 export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'seen' | 'failed';
 
+export interface ChatAttachmentMeta {
+  fileId?: string;
+  originalName?: string;
+  storedName?: string;
+  fileSize?: number;
+  formattedSize?: string;
+  fileType?: string;
+  downloadUrl?: string;
+}
+
 export interface ChatMessage {
   id: string;
   sender: string;
   type: 'text' | 'file' | 'voice' | 'system';
   text?: string;
+  file?: ChatAttachmentMeta;
   fileName?: string;
   fileSize?: number;
   formattedSize?: string;

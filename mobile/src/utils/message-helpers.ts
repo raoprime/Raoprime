@@ -178,3 +178,59 @@ export function formatDemoStatusLabel(status?: string): string {
   if (clean === 'queued') return 'Queued';
   return 'In A&R Review';
 }
+
+export interface ResolvedChatAttachment {
+  isAttachment: boolean;
+  name: string;
+  formattedSize: string;
+  mimeType: string;
+  storedName: string;
+  downloadUrl: string;
+  ext: string;
+  kind: 'image' | 'audio' | 'video' | 'document';
+}
+
+/**
+ * Unifies nested `msg.file` server payloads with legacy top-level message fields.
+ */
+export function resolveChatAttachment(msg: ChatMessage): ResolvedChatAttachment {
+  const f = msg.file || {};
+  const name = msg.fileName || f.originalName || (msg.type === 'voice' ? 'Voice Note.m4a' : 'Attachment');
+  const formattedSize = msg.formattedSize || f.formattedSize || '';
+  const mimeType = (msg.fileType || f.fileType || '').toLowerCase();
+  const storedName = msg.storedName || f.storedName || '';
+  const downloadUrl = msg.downloadUrl || f.downloadUrl || (storedName ? `/api/download/${storedName}` : '');
+  const ext = (name.split('.').pop() || '').toLowerCase();
+
+  const isAttachment = msg.type === 'file' || msg.type === 'voice' || Boolean(msg.file) || Boolean(msg.fileName) || Boolean(downloadUrl);
+
+  let kind: ResolvedChatAttachment['kind'] = 'document';
+  if (msg.type === 'voice' || mimeType.startsWith('audio/') || ['mp3', 'wav', 'm4a', 'ogg', 'aac', 'flac', 'webm'].includes(ext) && !mimeType.startsWith('video/')) {
+    kind = 'audio';
+  } else if (mimeType.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) {
+    kind = 'image';
+  } else if (mimeType.startsWith('video/') || ['mp4', 'mov'].includes(ext)) {
+    kind = 'video';
+  }
+
+  return { isAttachment, name, formattedSize, mimeType, storedName, downloadUrl, ext, kind };
+}
+
+/**
+ * Extracts graphemes cleanly when a message consists strictly of 1–3 standalone emojis
+ * so chat renders them as crisp jumbo 3D stickers.
+ */
+export function extractStandaloneEmojis(rawText?: string): string[] | null {
+  const clean = (rawText || '').trim();
+  if (!clean || clean.length > 32) return null;
+  if (/[a-zA-Z0-9.,!?@#$%^&*()_+=\-[\]{};:'"<>/\\|`~]/.test(clean)) return null;
+  const compact = clean.replace(/\s+/g, '');
+  if (!compact) return null;
+  const segments = typeof Intl !== 'undefined' && 'Segmenter' in Intl
+    ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(compact), (s) => s.segment)
+    : Array.from(compact);
+  if (segments.length < 1 || segments.length > 3) return null;
+  const emojiRegex = /[\p{Extended_Pictographic}\u2764\uFE0F]/u;
+  if (!segments.every((seg) => emojiRegex.test(seg))) return null;
+  return segments;
+}

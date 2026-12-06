@@ -19,6 +19,7 @@ import {
   fetchChatMessages,
   fetchSupportTickets,
   fetchYoutubeFeed,
+  markRoomMessagesSeen,
   type PickedUploadFile,
   reactToMessage,
   sendChatHeartbeat,
@@ -220,6 +221,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   chatIdRef.current = chatId;
   const serverUrlRef = useRef(serverState.resolvedUrl);
   serverUrlRef.current = serverState.resolvedUrl;
+  const activeTabRef = useRef<AppTabKey>(activeTab);
+  activeTabRef.current = activeTab;
 
   const setActiveTab = useCallback((nextTab: AppTabKey) => {
     setActiveTabState((prev) => {
@@ -280,7 +283,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!roomId) return;
       setMessagesError(null);
       try {
-        const res = await fetchChatMessages(baseUrl, roomId, signal);
+        const res = await fetchChatMessages(
+          baseUrl,
+          roomId,
+          signal,
+          activeTabRef.current === 'chat',
+        );
         setIsServerOnline(true);
         setMessagesError(null);
         setMessages((prev) => {
@@ -437,6 +445,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         });
         if (msg.sender === 'Raoprime' || msg.sender === 'RP') {
           setIsProducerTyping(false);
+          if (activeTabRef.current === 'chat' && msg.status !== 'seen') {
+            markRoomMessagesSeen(serverUrlRef.current, chatIdRef.current);
+          }
         }
         break;
       }
@@ -528,11 +539,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     wsClientRef.current.connect(serverState.resolvedUrl, chatId);
 
     const hbTimer = setInterval(() => {
-      sendChatHeartbeat(serverState.resolvedUrl, chatId);
+      if (activeTabRef.current === 'chat') {
+        sendChatHeartbeat(serverUrlRef.current, chatIdRef.current);
+      }
       if (!wsClientRef.current?.send('ping')) {
         loadRoomData(serverUrlRef.current, chatIdRef.current);
       }
-    }, 6500);
+    }, 20000);
 
     const appStateSub = AppState.addEventListener('change', (state: AppStateStatus) => {
       if (state === 'active') {
@@ -547,6 +560,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       appStateSub.remove();
     };
   }, [hydrated, chatId, serverState.resolvedUrl, handleWsEvent, loadRoomData]);
+
+  // Report read receipts only when the user actually opens the Chat screen
+  useEffect(() => {
+    if (!hydrated || !chatId || activeTab !== 'chat') return;
+    markRoomMessagesSeen(serverState.resolvedUrl, chatId);
+    setMessages((prev) => {
+      const hasUnseen = prev.some(
+        (m) => (m.sender === 'Raoprime' || m.sender === 'RP') && m.status !== 'seen',
+      );
+      if (!hasUnseen) return prev;
+      return prev.map((m) =>
+        m.sender === 'Raoprime' || m.sender === 'RP' ? { ...m, status: 'seen' } : m,
+      );
+    });
+  }, [hydrated, activeTab, chatId, serverState.resolvedUrl]);
 
   useEffect(() => {
     return () => {

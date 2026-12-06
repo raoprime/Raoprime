@@ -15,12 +15,10 @@ import { HairlineDivider, LiveStatusDot, TactilePressable } from '../components/
 import { VerifiedBadge } from '../components/verified-badge';
 
 /**
- * Decluttered Studio Profile & Support Hub (`v3.1.0`):
- * Zero redundant music carousels or duplicate rows — strictly balanced around:
- * 1) Clean Monochrome Identity Header + Edit / Share ID
- * 2) Compact 2-Stat Studio Summary Strip (links directly to Music / Submit)
- * 3) Signature Priority Studio Support Card (Concierge Hub + Live Desk Chat)
- * 4) Quiet 3-Row Preferences & Sync Block
+ * YouScreen — Open Instagram / YouTube clean artist hub (v4.0.0).
+ *
+ * Pure `#08080A` open canvas with full-bleed hairline rules, slim tonal utility links,
+ * bare geometric icons, and edge-to-edge drill-down rows. Zero card wrappers or pill clutter.
  */
 export function YouScreen() {
   const {
@@ -45,18 +43,24 @@ export function YouScreen() {
   useEffect(() => {
     syncServerDemos(serverState.resolvedUrl);
     refreshSupportTickets();
-  }, [serverState.resolvedUrl, syncServerDemos, refreshSupportTickets]);
+  }, [refreshSupportTickets, serverState.resolvedUrl, syncServerDemos]);
 
-  const openTicketCount = useMemo(
-    () => supportTickets.filter((t) => t.status !== 'resolved').length,
+  const displayName = getDisplayName(profile);
+  const openTicketsCount = useMemo(
+    () => supportTickets.filter((t) => t.status === 'open').length,
     [supportTickets],
   );
+  const savedCount = savedTrackIds.length;
+  const webRoomUrl = `${serverState.resolvedUrl.replace(/\/+$/, '')}/chat?room=${encodeURIComponent(chatId)}`;
 
-  const shareHandle = async () => {
+  const handleShareProfile = async () => {
     triggerSelectionHaptic();
-    const url = `${serverState.resolvedUrl}/chat?chat=${encodeURIComponent(chatId)}`;
-    await Clipboard.setStringAsync(url);
-    showToast(`Copied @${chatId} link`);
+    try {
+      await Clipboard.setStringAsync(webRoomUrl);
+      showToast(`Studio handle @${chatId} copied`);
+    } catch {
+      showToast(`@${chatId}`);
+    }
   };
 
   return (
@@ -65,10 +69,10 @@ export function YouScreen() {
       contentContainerStyle={styles.container}
       showsVerticalScrollIndicator={false}
     >
-      {/* 1. Calm Architectural Identity Header (unconstrained width for long names & bios) */}
+      {/* ── Open Identity Header ───────────────────────────────────────── */}
       <View style={styles.identitySection}>
-        <View style={styles.identityCard}>
-          <Pressable
+        <View style={styles.identityHeaderRow}>
+          <TactilePressable
             onPress={() => {
               triggerSelectionHaptic();
               setProfileEditorOpen(true);
@@ -76,198 +80,184 @@ export function YouScreen() {
             accessibilityRole="button"
             accessibilityLabel="Edit profile photo and details"
           >
-            <AvatarBadge profile={profile} size={58} />
-          </Pressable>
+            <AvatarBadge profile={profile} size={64} />
+          </TactilePressable>
 
           <View style={styles.identityMeta}>
             <View style={styles.nameRow}>
               <Text style={styles.heroName} numberOfLines={2}>
-                {getDisplayName(profile)}
+                {displayName}
               </Text>
-              {profile.verified ? <VerifiedBadge size={15} color={Colors.accentBlue} /> : null}
+              {profile.verified ? <VerifiedBadge size={16} color={Colors.accentBlue} /> : null}
             </View>
-            <Text style={styles.handleLine} numberOfLines={2}>
-              @{chatId} · {profile.role || 'Indie Vocalist'}
+            <Text style={styles.handleLine}>
+              @{chatId}
+              {profile.role ? ` · ${profile.role}` : ''}
             </Text>
-            {profile.bio ? (
-              <Text style={styles.bioLine} numberOfLines={2}>
-                {profile.bio}
-              </Text>
-            ) : null}
           </View>
         </View>
 
-        <View style={styles.identityActionsRow}>
-          <TactilePressable
+        {profile.bio ? (
+          <Text style={styles.bioLine} numberOfLines={3}>
+            {profile.bio}
+          </Text>
+        ) : null}
+
+        {/* Slim Instagram-style borderless tonal utility actions */}
+        <View style={styles.actionStrip}>
+          <Pressable
             onPress={() => {
               triggerSelectionHaptic();
               setProfileEditorOpen(true);
             }}
-            style={styles.identityBtn}
+            style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
             accessibilityRole="button"
             accessibilityLabel="Edit artist profile"
           >
-            <Feather name="edit-2" size={13} color={Colors.textPrimary} />
-            <Text style={styles.identityBtnText}>Edit Profile</Text>
-          </TactilePressable>
+            <Text style={styles.actionBtnText} numberOfLines={1}>
+              Edit profile
+            </Text>
+          </Pressable>
 
-          <TactilePressable
-            onPress={shareHandle}
-            style={styles.identityBtn}
+          <Pressable
+            onPress={handleShareProfile}
+            style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
             accessibilityRole="button"
             accessibilityLabel="Copy room handle link"
           >
-            <Feather name="share-2" size={13} color={Colors.textPrimary} />
-            <Text style={styles.identityBtnText}>Share Studio ID</Text>
-          </TactilePressable>
+            <Text style={styles.actionBtnText} numberOfLines={1}>
+              Share studio ID
+            </Text>
+          </Pressable>
         </View>
       </View>
 
-      {/* 2. Compact 2-Metric Studio Summary (replaces redundant carousels) */}
-      <View style={styles.statsCard}>
-        <TactilePressable
+      {/* ── Open Hairline Metric Bar ───────────────────────────────────── */}
+      <HairlineDivider />
+      <View style={styles.metricsBar}>
+        <Pressable
           onPress={() => {
             triggerSelectionHaptic();
             setActiveTab('music');
           }}
-          style={styles.statCell}
+          style={({ pressed }) => [styles.metricCell, pressed && styles.rowPressed]}
           accessibilityRole="button"
           accessibilityLabel="Open Music and studio stems"
         >
-          <View style={styles.statTop}>
-            <Text style={styles.statNumber}>{savedTrackIds.length || tracks.length}</Text>
-            <Feather name="disc" size={13} color={Colors.textMuted} />
-          </View>
-          <Text style={styles.statLabel}>Studio Stems</Text>
-        </TactilePressable>
+          <Text style={styles.metricNumber}>{tracks.length}</Text>
+          <Text style={styles.metricLabel}>
+            {savedCount > 0 ? `Stems · ${savedCount} saved` : 'Studio Stems'}
+          </Text>
+        </Pressable>
 
-        <View style={styles.verticalRule} />
+        <View style={styles.metricDivider} />
 
-        <TactilePressable
+        <Pressable
           onPress={() => {
             triggerSelectionHaptic();
             setActiveTab('demo');
           }}
-          style={styles.statCell}
+          style={({ pressed }) => [styles.metricCell, pressed && styles.rowPressed]}
           accessibilityRole="button"
           accessibilityLabel="Open submitted demos"
         >
-          <View style={styles.statTop}>
-            <Text style={styles.statNumber}>{submittedDemos.length}</Text>
-            {submittedDemos.length > 0 ? (
-              <View style={styles.activeDot} />
-            ) : (
-              <Feather name="upload-cloud" size={13} color={Colors.textMuted} />
-            )}
+          <Text style={styles.metricNumber}>{submittedDemos.length}</Text>
+          <Text style={styles.metricLabel}>Demos Sent</Text>
+        </Pressable>
+      </View>
+      <HairlineDivider />
+
+      {/* ── Support & Studio Section (Open Edge-to-Edge Rows) ──────────── */}
+      <View style={styles.listSection}>
+        <Pressable
+          onPress={() => {
+            triggerSelectionHaptic();
+            openSupportCenter();
+          }}
+          style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Open Studio Support Center"
+        >
+          <Feather name="headphones" size={20} color={Colors.textPrimary} />
+          <View style={styles.rowTextWrap}>
+            <Text style={styles.rowTitle}>Support & concierge</Text>
+            <View style={styles.statusSubRow}>
+              <LiveStatusDot
+                color={isServerOnline ? Colors.accentGreen : Colors.textMuted}
+                size={6}
+                active={isServerOnline}
+              />
+              <Text style={styles.rowSub}>
+                {openTicketsCount > 0
+                  ? `${openTicketsCount} open · < 2h response`
+                  : isServerOnline
+                    ? 'Desk online · < 2h response'
+                    : 'Reconnecting · < 2h response'}
+              </Text>
+            </View>
           </View>
-          <Text style={styles.statLabel}>Demos Sent</Text>
-        </TactilePressable>
+          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
+        </Pressable>
+
+        <Pressable
+          onPress={() => {
+            triggerSelectionHaptic();
+            setActiveTab('chat');
+          }}
+          style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Open Live Producer Chat"
+        >
+          <Feather name="message-circle" size={20} color={Colors.textPrimary} />
+          <View style={styles.rowTextWrap}>
+            <Text style={styles.rowTitle}>Producer chat</Text>
+            <Text style={styles.rowSub} numberOfLines={1}>
+              {isServerOnline ? 'Direct room active' : 'Messages queue offline'}
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
+        </Pressable>
       </View>
 
-      {/* 3. Signature High-Level Studio Support Hub Card */}
-      <View style={styles.supportHeroCard}>
-        <View style={styles.supportTopRow}>
-          <View style={styles.supportStatusCluster}>
-            <LiveStatusDot
-              active={isServerOnline}
-              color={isServerOnline ? Colors.accentGreen : Colors.textMuted}
-              size={6}
-            />
-            <Text style={styles.supportStatusLabel} numberOfLines={1}>
-              {isServerOnline ? 'SUPPORT · ONLINE' : 'SUPPORT · OFFLINE'}
-            </Text>
-          </View>
+      <HairlineDivider />
 
-          <View style={styles.slaPill}>
-            <Text style={styles.slaText} numberOfLines={1}>
-              {openTicketCount > 0
-                ? `${openTicketCount} Active ${openTicketCount === 1 ? 'Ticket' : 'Tickets'}`
-                : '< 2h Response'}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.supportMainRow}>
-          <View style={styles.supportBadgeIcon}>
-            <Feather name="headphones" size={19} color={Colors.textPrimary} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.supportTitle}>Support &amp; Concierge</Text>
-            <Text style={styles.supportSub}>
-              Live diagnostics, priority tickets &amp; direct producer escalation
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.supportCtaRow}>
-          <TactilePressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              openSupportCenter();
-            }}
-            style={styles.supportPrimaryBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Open Studio Support Center"
-          >
-            <Feather name="life-buoy" size={15} color={Colors.textInverse} />
-            <Text style={styles.supportPrimaryText}>Get Support</Text>
-            <Feather name="arrow-up-right" size={14} color={Colors.textInverse} />
-          </TactilePressable>
-
-          <TactilePressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setActiveTab('chat');
-            }}
-            style={styles.supportSecondaryBtn}
-            accessibilityRole="button"
-            accessibilityLabel="Open Live Producer Chat"
-          >
-            <Feather name="message-circle" size={14} color={Colors.textPrimary} />
-            <Text style={styles.supportSecondaryText}>Live Chat</Text>
-          </TactilePressable>
-        </View>
-      </View>
-
-      {/* 4. Quiet 3-Row Preferences & Studio Links (Zero Duplicates) */}
-      <View style={styles.menuCard}>
+      {/* ── System & Links (Open YouTube-Style List) ───────────────────── */}
+      <View style={styles.listSection}>
         <Pressable
           onPress={() => {
             triggerSelectionHaptic();
             setWebSyncOpen(true);
           }}
-          style={({ pressed }) => [styles.menuRow, pressed && styles.menuPressed]}
+          style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
           accessibilityRole="button"
           accessibilityLabel="Open Studio Settings"
         >
-          <Feather name="settings" size={17} color={Colors.textSecondary} />
-          <Text style={styles.menuTitle}>Settings</Text>
-          <Text style={styles.menuRightValue} numberOfLines={1}>
-            Audio &amp; Sync
-          </Text>
-          <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+          <Feather name="settings" size={20} color={Colors.textPrimary} />
+          <View style={styles.rowTextWrap}>
+            <Text style={styles.rowTitle}>Settings</Text>
+            <Text style={styles.rowSub} numberOfLines={1}>
+              Room sync, playback & storage
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
         </Pressable>
-
-        <HairlineDivider />
 
         <Pressable
           onPress={() => {
             triggerSelectionHaptic();
             checkAppUpdate(true);
           }}
-          style={({ pressed }) => [styles.menuRow, pressed && styles.menuPressed]}
+          style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
           accessibilityRole="button"
           accessibilityLabel="Check for app updates"
         >
-          <Feather
-            name="download-cloud"
-            size={17}
-            color={isUpdateAvailable ? Colors.accentBlue : Colors.textSecondary}
-          />
-          <Text style={styles.menuTitle}>App Updates</Text>
+          <Feather name="download-cloud" size={20} color={Colors.textPrimary} />
+          <View style={styles.rowTextWrap}>
+            <Text style={styles.rowTitle}>App updates</Text>
+          </View>
           <Text
             style={[
-              styles.menuRightValue,
+              styles.rowRightValue,
               isUpdateAvailable && { color: Colors.accentBlue },
             ]}
           >
@@ -275,24 +265,24 @@ export function YouScreen() {
               ? `v${updateInfo.latestVersion} Ready`
               : `v${APP_VERSION}`}
           </Text>
-          <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
         </Pressable>
-
-        <HairlineDivider />
 
         <Pressable
           onPress={() => {
             triggerSelectionHaptic();
             WebBrowser.openBrowserAsync('https://www.youtube.com/@raoprime').catch(() => {});
           }}
-          style={({ pressed }) => [styles.menuRow, pressed && styles.menuPressed]}
+          style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
           accessibilityRole="button"
           accessibilityLabel="Open Raoprime YouTube Channel"
         >
-          <Feather name="youtube" size={17} color={Colors.textSecondary} />
-          <Text style={styles.menuTitle}>@raoprime Channel</Text>
-          <Text style={styles.menuRightValue}>YouTube</Text>
-          <Feather name="external-link" size={15} color={Colors.textMuted} />
+          <Feather name="youtube" size={20} color={Colors.textPrimary} />
+          <View style={styles.rowTextWrap}>
+            <Text style={styles.rowTitle}>@raoprime Channel</Text>
+          </View>
+          <Text style={styles.rowRightValue}>YouTube</Text>
+          <Feather name="external-link" size={16} color={Colors.textMuted} />
         </Pressable>
       </View>
     </ScrollView>
@@ -305,22 +295,21 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   container: {
-    paddingTop: Spacing.xl,
-    paddingBottom: Spacing.xxxl,
-    gap: Spacing.lg,
+    paddingBottom: 112,
   },
   identitySection: {
     paddingHorizontal: Spacing.lg,
-    gap: 12,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.lg,
+    gap: Spacing.md,
   },
-  identityCard: {
+  identityHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
+    gap: Spacing.lg,
   },
   identityMeta: {
     flex: 1,
-    minWidth: 0,
     gap: 3,
   },
   nameRow: {
@@ -330,223 +319,113 @@ const styles = StyleSheet.create({
   },
   heroName: {
     flexShrink: 1,
+    fontSize: 20,
+    lineHeight: 26,
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 19.5,
-    lineHeight: 24,
     color: Colors.textPrimary,
     letterSpacing: -0.3,
   },
   handleLine: {
-    fontFamily: Fonts.bodyRegular,
     fontSize: 13,
     lineHeight: 18,
+    fontFamily: Fonts.bodyRegular,
     color: Colors.textSecondary,
   },
   bioLine: {
+    fontSize: 13.5,
+    lineHeight: 19,
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12.5,
-    lineHeight: 17.5,
-    color: Colors.textMuted,
-    marginTop: 1,
+    color: '#D4D4DC',
   },
-  identityActionsRow: {
+  actionStrip: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+    gap: 8,
+    paddingTop: 2,
   },
-  identityBtn: {
+  actionBtn: {
     flex: 1,
-    height: 36,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    flexDirection: 'row',
+    height: 34,
+    borderRadius: Radii.sm,
+    backgroundColor: '#191920',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 7,
+    paddingHorizontal: 12,
   },
-  identityBtnText: {
-    fontFamily: Fonts.bodyMedium,
+  actionBtnPressed: {
+    backgroundColor: '#23232C',
+  },
+  actionBtnText: {
     fontSize: 13,
+    fontFamily: Fonts.bodyMedium,
     color: Colors.textPrimary,
   },
-  statsCard: {
-    marginHorizontal: Spacing.lg,
+  metricsBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: Radii.lg,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    backgroundColor: Colors.surface,
-    paddingVertical: 13,
   },
-  statCell: {
+  metricCell: {
     flex: 1,
+    paddingVertical: 14,
     paddingHorizontal: Spacing.lg,
-    gap: 3,
-  },
-  statTop: {
-    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'center',
+    gap: 2,
   },
-  statNumber: {
+  metricNumber: {
+    fontSize: 18,
+    lineHeight: 22,
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 20,
     color: Colors.textPrimary,
     letterSpacing: -0.3,
   },
-  statLabel: {
-    fontFamily: Fonts.bodyRegular,
+  metricLabel: {
     fontSize: 12,
+    lineHeight: 16,
+    fontFamily: Fonts.bodyRegular,
     color: Colors.textSecondary,
   },
-  activeDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
-    backgroundColor: Colors.accentGreen,
-  },
-  verticalRule: {
+  metricDivider: {
     width: HairlineWidth,
-    height: 34,
+    height: 28,
     backgroundColor: Colors.hairline,
   },
-  supportHeroCard: {
-    marginHorizontal: Spacing.lg,
-    borderRadius: Radii.xl,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.13)',
-    backgroundColor: '#121218',
-    padding: Spacing.lg,
-    gap: 15,
+  listSection: {
+    paddingVertical: 4,
   },
-  supportTopRow: {
+  listRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  supportStatusCluster: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  supportStatusLabel: {
-    flexShrink: 1,
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 10.5,
-    letterSpacing: 0.65,
-    color: Colors.textSecondary,
-  },
-  slaPill: {
-    flexShrink: 0,
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: Radii.pill,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-  },
-  slaText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
-    color: Colors.textPrimary,
-  },
-  supportMainRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 13,
-  },
-  supportBadgeIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#1B1B24',
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  supportTitle: {
-    fontFamily: Fonts.displaySemiBold,
-    fontSize: 17.5,
-    color: Colors.textPrimary,
-    letterSpacing: -0.25,
-  },
-  supportSub: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 12.5,
-    lineHeight: 17,
-    color: Colors.textSecondary,
-  },
-  supportCtaRow: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  supportPrimaryBtn: {
-    flex: 1.45,
-    height: 42,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.accentWhite,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  supportPrimaryText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 13.5,
-    color: Colors.textInverse,
-  },
-  supportSecondaryBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  supportSecondaryText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 13,
-    color: Colors.textPrimary,
-  },
-  menuCard: {
-    marginHorizontal: Spacing.lg,
-    borderRadius: Radii.lg,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    backgroundColor: Colors.surface,
-    overflow: 'hidden',
-  },
-  menuRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
     paddingHorizontal: Spacing.lg,
     paddingVertical: 15,
+    gap: 14,
   },
-  menuPressed: {
+  rowPressed: {
     backgroundColor: Colors.surfacePressed,
   },
-  menuTitle: {
+  rowTextWrap: {
     flex: 1,
+    gap: 2,
+  },
+  rowTitle: {
+    fontSize: 15,
+    lineHeight: 20,
     fontFamily: Fonts.bodyMedium,
-    fontSize: 14,
     color: Colors.textPrimary,
   },
-  menuRightValue: {
-    fontFamily: Fonts.bodyRegular,
+  rowSub: {
     fontSize: 12.5,
+    lineHeight: 17,
+    fontFamily: Fonts.bodyRegular,
     color: Colors.textSecondary,
-    maxWidth: 125,
+  },
+  statusSubRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  rowRightValue: {
+    fontSize: 13,
+    fontFamily: Fonts.bodyRegular,
+    color: Colors.textSecondary,
   },
 });

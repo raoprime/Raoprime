@@ -1,0 +1,32 @@
+name: Raoprime Nightly Data Backup
+
+on:
+  schedule:
+    - cron: '30 20 * * *'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.ADMIN_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run authenticated backup export
+        env:
+          BACKUP_BASE_URL: ${{ vars.RAOPRIME_URL || 'https://raoprime.onrender.com' }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          S3_ENDPOINT: ${{ secrets.S3_ENDPOINT }}
+          S3_BUCKET: ${{ secrets.S3_BUCKET }}
+          S3_REGION: ${{ secrets.S3_REGION }}
+          S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+          S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+        run: node scripts/export_backup.js
+      - name: Upload compressed snapshot artifact (30-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: raoprime-backup-${{ github.run_number }}
+          path: storage/backups/*.json.gz
+          retention-days: 30

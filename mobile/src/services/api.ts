@@ -151,10 +151,31 @@ export async function fetchChatMessages(
   baseUrl: string,
   chatId: string,
   signal?: AbortSignal,
+  markRead = true,
 ): Promise<ChatMessagesResponse> {
   const clean = baseUrl.replace(/\/+$/, '');
-  const url = `${clean}/api/chat/messages?chatId=${encodeURIComponent(chatId)}&reader=Client`;
+  const readerParam = markRead ? '&reader=Client' : '';
+  const url = `${clean}/api/chat/messages?chatId=${encodeURIComponent(chatId)}${readerParam}`;
   return requestJson<ChatMessagesResponse>(url, { method: 'GET' }, 25000, signal);
+}
+
+export async function markRoomMessagesSeen(baseUrl: string, chatId: string): Promise<void> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  const url = `${clean}/api/chat/seen`;
+  await requestJson(
+    url,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chatId, reader: 'Client' }),
+    },
+    6000,
+  ).catch(() => {});
+}
+
+export function getRoomExportUrl(baseUrl: string, chatId: string): string {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return `${clean}/api/me/export?chatId=${encodeURIComponent(chatId)}`;
 }
 
 export async function fetchVerificationProfile(
@@ -291,6 +312,10 @@ export async function uploadChatFileChunked(
     file.webFile ??
     (await (await fetch(file.uri)).blob());
   const actualSize = blob.size || file.size || 1;
+  const MAX_CHAT_UPLOAD_BYTES = 25 * 1024 * 1024;
+  if (actualSize > MAX_CHAT_UPLOAD_BYTES) {
+    throw new ApiError('File exceeds the 25 MB studio upload limit', 400);
+  }
   const totalChunks = Math.max(1, Math.ceil(actualSize / chunkSize));
   const uploadId = `mob_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 

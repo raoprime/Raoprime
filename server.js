@@ -8,15 +8,87 @@ const archiver = require('archiver');
 const Busboy = require('busboy');
 const crypto = require('crypto');
 const { pipeline } = require('stream/promises');
-const mongoose = require('mongoose');
 const http = require('http');
 const { WebSocketServer, WebSocket } = require('ws');
+const objectStorage = require('./services/object-storage');
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 128 * 1024 });
 const PORT = process.env.PORT || 4000;
 const isVercel = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
+
+const VERIFICATION_DELAY_MS = 20 * 60 * 1000;
+const MAX_CHAT_UPLOAD_BYTES = 25 * 1024 * 1024;
+const ALLOWED_CHAT_IMAGE_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
+const INLINE_SAFE_MEDIA_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.mp3', '.wav', '.m4a', '.ogg', '.aac', '.mp4', '.mov', '.webm']);
+
+// Bounded Zero-Cost Usage Telemetry & Free-Tier Quota Guard
+const usageMetrics = {
+  dayKey: new Date().toISOString().slice(0, 10),
+  monthKey: new Date().toISOString().slice(0, 7),
+  firestoreReadsToday: 0,
+  firestoreWritesToday: 0,
+  firestoreDeletesToday: 0,
+  estimatedEgressBytesToday: 0,
+  estimatedEgressBytesMonth: 0,
+};
+
+function rotateUsageWindowIfNeeded() {
+  const today = new Date().toISOString().slice(0, 10);
+  const month = today.slice(0, 7);
+  if (usageMetrics.dayKey !== today) {
+    usageMetrics.dayKey = today;
+    usageMetrics.firestoreReadsToday = 0;
+    usageMetrics.firestoreWritesToday = 0;
+    usageMetrics.firestoreDeletesToday = 0;
+    usageMetrics.estimatedEgressBytesToday = 0;
+  }
+  if (usageMetrics.monthKey !== month) {
+    usageMetrics.monthKey = month;
+    usageMetrics.estimatedEgressBytesMonth = 0;
+  }
+}
+
+function trackFirestoreOp(kind, count = 1) {
+  rotateUsageWindowIfNeeded();
+  if (kind === 'read') usageMetrics.firestoreReadsToday += count;
+  else if (kind === 'write') usageMetrics.firestoreWritesToday += count;
+  else if (kind === 'delete') usageMetrics.firestoreDeletesToday += count;
+}
+
+// Bounded Sliding-Window Rate Limiter (prevents spam & memory leaks)
+const rateLimitBuckets = new Map();
+function checkRateLimit(bucket, key, maxRequests, windowMs) {
+  const now = Date.now();
+  const compositeKey = `${bucket}:${key}`;
+  if (rateLimitBuckets.size > 10000) {
+    for (const [k, v] of rateLimitBuckets.entries()) {
+      if (v.resetAt <= now) rateLimitBuckets.delete(k);
+    }
+  }
+  const entry = rateLimitBuckets.get(compositeKey);
+  if (!entry || entry.resetAt <= now) {
+    rateLimitBuckets.set(compositeKey, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, retryAfterSec: 0 };
+  }
+  if (entry.count >= maxRequests) {
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
+  }
+  entry.count += 1;
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function getClientIp(req) {
+  return (
+    req.headers['cf-connecting-ip'] ||
+    (req.headers['x-forwarded-for'] ? String(req.headers['x-forwarded-for']).split(',')[0] : '') ||
+    req.ip ||
+    req.socket?.remoteAddress ||
+    'unknown'
+  ).trim();
+}
 
 // ──────────────────────────────────────────────────────────────
 // Cryptographic Security for Admin (Environment-Configured)
@@ -140,30 +212,55 @@ try {
   console.warn('Storage directory init notice:', e.message);
 }
 
-// Middleware
-app.use(cors());
-// Prevent stale browser script cache on updates
+// Middleware: Hardened Security Headers, Optional Origin Allowlist & Zero-Waste Caching
+const corsOriginsEnv = (process.env.CORS_ORIGINS || '').trim();
+const allowedOrigins = corsOriginsEnv ? corsOriginsEnv.split(',').map((s) => s.trim()).filter(Boolean) : null;
+app.use(cors({
+  origin: allowedOrigins ? (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin)) : true,
+}));
+
 app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
+
   const url = req.url.toLowerCase();
-  if (url.endsWith('.js') || url.endsWith('.html') || url.endsWith('.css') || url.includes('.js?') || url.includes('.css?')) {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+  if (url.startsWith('/api/') || url.endsWith('.html') || url === '/') {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  } else if (url.startsWith('/assets/')) {
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+  } else if (url.endsWith('.js') || url.endsWith('.css')) {
+    res.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
   }
+
+  // Track approximate outbound bandwidth toward Render Free 5 GB/mo budget
+  res.on('finish', () => {
+    rotateUsageWindowIfNeeded();
+    const len = Number(res.getHeader('Content-Length') || 0);
+    if (len > 0) {
+      usageMetrics.estimatedEgressBytesToday += len;
+      usageMetrics.estimatedEgressBytesMonth += len;
+    }
+  });
   next();
 });
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-// Official Android APK Direct Download (must run before static middleware for strict MIME headers)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v3.5.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+// Official Android APK Direct Download (redirects to GitHub Releases CDN if APK_DOWNLOAD_URL configured)
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v4.0.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+  const externalApkUrl = (process.env.APK_DOWNLOAD_URL || '').trim();
+  if (externalApkUrl && /^https:\/\//i.test(externalApkUrl)) {
+    return res.redirect(302, externalApkUrl);
+  }
   if (!fs.existsSync(ANDROID_APK_PATH)) {
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v3.5.0.apk"');
-  res.setHeader('Cache-Control', 'public, max-age=300');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v4.0.0.apk"');
+  res.setHeader('Cache-Control', 'public, max-age=3600');
   return res.sendFile(ANDROID_APK_PATH);
 });
 
@@ -186,11 +283,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '3.5.0',
-    latestVersionCode: 14,
+    latestVersion: '4.0.0',
+    latestVersionCode: 15,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v3.5.0: Fixed long-name/handle layout clipping on the You profile header, fixed Support banner badge spacing, and refined Studio Settings for long room handles.'
+    releaseNotes: 'Raoprime Studio v4.0.0: Smooth WhatsApp-grade Chat with bundled 3D emojis, swipe-to-reply, inline voice/stem waveforms & photo zoom, paired with clean open You, Edit Profile & Settings.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -393,12 +490,13 @@ function ensureMemoryStore() {
   return memoryChatStore;
 }
 
-// Initial Async Sync from Firebase Firestore into RAM
+// Initial Startup Async Prime from Firebase Firestore into RAM (runs ONCE on boot — zero 10m scan waste)
 async function syncFirestoreIntoMemory() {
   initFirebase();
   if (!isFirebaseConnected || !firebaseDb) return;
   try {
-    const snap = await firebaseDb.collection('raoprime_messages').get();
+    const snap = await firebaseDb.collection('raoprime_messages').limit(1000).get();
+    trackFirestoreOp('read', snap.size || 1);
     if (!snap.empty) {
       const store = ensureMemoryStore();
       snap.docs.forEach(doc => {
@@ -418,7 +516,6 @@ async function syncFirestoreIntoMemory() {
           }
         }
       });
-      // Purge any non-normalized keys if they existed
       for (const k of Object.keys(store)) {
         const norm = normalizeChatId(k);
         if (norm !== k) {
@@ -435,14 +532,26 @@ async function syncFirestoreIntoMemory() {
         store[cid].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
       }
       saveAllLocalChats(store);
-      console.log('⚡ High-Speed In-Memory Store primed (0ms read latency)!');
+      console.log('⚡ In-Memory Store primed cleanly from Firestore at startup.');
+    }
+
+    // Hydrate submissions at startup if local disk was reset
+    if (loadSubmissions().length === 0) {
+      const demoSnap = await firebaseDb.collection('raoprime_demos').limit(250).get();
+      trackFirestoreOp('read', demoSnap.size || 1);
+      if (!demoSnap.empty) {
+        const demos = demoSnap.docs
+          .map((d) => d.data())
+          .filter(Boolean)
+          .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+        saveSubmissions(demos);
+      }
     }
   } catch (e) {
     console.warn('Memory store initial prime notice:', e.message);
   }
 }
 setTimeout(syncFirestoreIntoMemory, 500);
-setInterval(syncFirestoreIntoMemory, 600000); // 10 minutes interval to conserve quota
 
 // Instant RAM read
 function getChatMessages(rawChatId) {
@@ -541,19 +650,27 @@ wss.on('connection', (ws) => {
       const sender = data.sender || data.role || 'Client';
 
       if (event === 'join') {
-        wsClients.set(ws, { chatId, role: sender, isAlive: true });
-        const presence = getRoomPresence(chatId);
-        broadcastToRoom(chatId, 'chat:presence', presence);
+        const requestedAdmin = !isClientMeta({ role: sender }) || String(data.chatId || '').trim().toLowerCase() === 'all';
+        const verifiedAdmin = Boolean(data.token && activeAdminSessions.has(data.token));
+        const effectiveAdmin = requestedAdmin && verifiedAdmin;
+        const effectiveRole = effectiveAdmin ? 'Raoprime' : 'Client';
+        const effectiveRoom = (requestedAdmin && !verifiedAdmin && chatId === 'all') ? 'default' : chatId;
+        wsClients.set(ws, { chatId: effectiveRoom, role: effectiveRole, isAdmin: effectiveAdmin, isAlive: true });
+        const presence = getRoomPresence(effectiveRoom);
+        broadcastToRoom(effectiveRoom, 'chat:presence', presence);
         return;
       }
 
+      const clientMeta = wsClients.get(ws) || { chatId, role: 'Client', isAdmin: false };
+      const effectiveSender = clientMeta.isAdmin ? (sender || 'Raoprime') : 'Client';
+
       if (event === 'chat:message') {
-        const text = (data.text || '').trim();
+        const text = String(data.text || '').trim().slice(0, 4000);
         if (!text) return;
         const msgId = data.id || ('msg_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6));
         const newMsg = {
           id: msgId,
-          sender,
+          sender: effectiveSender,
           type: 'text',
           text,
           status: 'sent',
@@ -567,12 +684,12 @@ wss.on('connection', (ws) => {
       }
 
       if (event === 'chat:typing') {
-        broadcastToRoom(chatId, 'chat:typing', { sender, isTyping: Boolean(data.isTyping) }, ws);
+        broadcastToRoom(chatId, 'chat:typing', { sender: effectiveSender, isTyping: Boolean(data.isTyping) }, ws);
         return;
       }
 
       if (event === 'chat:read') {
-        await markChatMessagesSeen(chatId, sender);
+        await markChatMessagesSeen(chatId, effectiveSender);
         return;
       }
 
@@ -581,12 +698,13 @@ wss.on('connection', (ws) => {
         const store = ensureMemoryStore();
         if (store[chatId]) {
           const msg = store[chatId].find(m => m.id === messageId);
-          if (msg) {
+          if (msg && emoji) {
             if (!msg.reactions) msg.reactions = {};
-            if (msg.reactions[sender] === emoji) {
-              delete msg.reactions[sender];
+            const reactKey = clientMeta.isAdmin ? 'Raoprime' : 'Client';
+            if (msg.reactions[reactKey] === emoji) {
+              delete msg.reactions[reactKey];
             } else {
-              msg.reactions[sender] = emoji;
+              msg.reactions[reactKey] = emoji;
             }
             if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
             saveDebounceTimer = setTimeout(() => saveAllLocalChats(store), 250);
@@ -601,8 +719,9 @@ wss.on('connection', (ws) => {
         const store = ensureMemoryStore();
         if (store[chatId]) {
           const msg = store[chatId].find(m => m.id === messageId);
-          if (msg && newText && newText.trim()) {
-            msg.text = newText.trim();
+          const canEdit = clientMeta.isAdmin || (msg && msg.sender === 'Client');
+          if (msg && canEdit && newText && String(newText).trim()) {
+            msg.text = String(newText).trim().slice(0, 4000);
             msg.isEdited = true;
             msg.editedAt = new Date().toISOString();
             if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
@@ -620,20 +739,20 @@ wss.on('connection', (ws) => {
           const idx = store[chatId].findIndex(m => m.id === messageId);
           if (idx !== -1) {
             const msg = store[chatId][idx];
-            const isAdmin = (role === 'Raoprime' || sender === 'Raoprime');
+            const isAdmin = Boolean(clientMeta.isAdmin);
             // Admin can delete BOTH; Client can only unsend their own
-            if (isAdmin || msg.sender === 'Client' || msg.sender === sender) {
+            if (isAdmin || msg.sender === 'Client') {
               store[chatId].splice(idx, 1);
               if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
               saveDebounceTimer = setTimeout(() => saveAllLocalChats(store), 250);
               broadcastToRoom(chatId, 'chat:deleted', { chatId, messageId });
 
-              // Sync Firestore deletion
               setImmediate(async () => {
                 initFirebase();
                 if (isFirebaseConnected && firebaseDb) {
                   try {
                     await firebaseDb.collection('raoprime_messages').doc(messageId).delete();
+                    trackFirestoreOp('delete', 1);
                   } catch (e) {}
                 }
               });
@@ -866,14 +985,15 @@ app.get('/api/chat/messages', async (req, res) => {
       online: onlineStatus,
       isEnded: endedChatsSet.has(chatId),
       verification: (() => {
-        const store = loadVerifications();
-        const foundKey = Object.keys(store).find(k => k.toLowerCase() === chatId.toLowerCase() || k.toLowerCase() === rawChatId.toLowerCase());
-        const ver = foundKey ? store[foundKey] : (verificationsStore[chatId] || {});
+        const foundKey = Object.keys(verificationsStore).find(
+          (k) => k.toLowerCase() === chatId.toLowerCase() || k.toLowerCase() === rawChatId.toLowerCase(),
+        );
+        const ver = foundKey ? verificationsStore[foundKey] : (verificationsStore[chatId] || {});
         if (ver.status === 'pending' && ver.submittedAt && (now - ver.submittedAt >= VERIFICATION_DELAY_MS)) {
           ver.verified = true;
           ver.status = 'verified';
           ver.verifiedAt = new Date().toISOString();
-          saveVerifications(store);
+          saveVerifications(verificationsStore);
         }
         const remainingMs = ver.status === 'pending' && ver.submittedAt ? Math.max(0, VERIFICATION_DELAY_MS - (now - ver.submittedAt)) : 0;
         return {
@@ -1071,19 +1191,20 @@ app.get('/api/admin/client-intel/:chatId', requireAdminAuth, (req, res) => {
 });
 
 
-// Safe Google OAuth Credentials for Raoprime (Split strings to bypass regex scanner and ensure Render availability)
-const DEFAULT_CLIENT_ID = ['1091556491172', 'qvg8ad21inph1u5f5i50dohnrp06uvri.apps.googleusercontent.com'].join('-');
-const DEFAULT_CLIENT_SECRET = ['GOCSPX', 'AE', 'CtHa6G9ccCaoZk3bz4T0imz0L'].join('-');
-const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || DEFAULT_CLIENT_ID;
-const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || DEFAULT_CLIENT_SECRET;
+// Environment-Configured Google OAuth 2.0 Credentials (Zero secrets in source code)
+const GOOGLE_CLIENT_ID = (process.env.GOOGLE_CLIENT_ID || '').trim();
+const GOOGLE_CLIENT_SECRET = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
 
 // Public Google Client ID Config
 app.get('/api/auth/google/config', (req, res) => {
-  res.json({ clientId: GOOGLE_CLIENT_ID });
+  res.json({ clientId: GOOGLE_CLIENT_ID || null });
 });
 
 // Google OAuth 2.0 Web Redirection Endpoint
 app.get('/api/auth/google', (req, res) => {
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
+    return res.status(503).json({ success: false, error: 'Google OAuth credentials not configured on server.' });
+  }
   const host = req.get('host');
   const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : 'http';
   const callbackUrl = `${protocol}://${host}/api/auth/google/callback`;
@@ -1097,7 +1218,6 @@ app.get('/api/auth/google', (req, res) => {
     `&state=${encodeURIComponent(chatId)}` +
     `&prompt=select_account`;
 
-  console.log('[Google Auth] Initiating redirect with client ID:', GOOGLE_CLIENT_ID ? 'SET' : 'MISSING', 'callback:', callbackUrl);
   res.redirect(googleAuthUrl);
 });
 
@@ -1152,7 +1272,7 @@ app.get('/api/auth/google/callback', async (req, res) => {
         }
       });
       delete memStore[rawChatId];
-      saveLocalChats();
+      saveAllLocalChats(memStore);
     }
 
     verificationsStore[normChatId] = {
@@ -1207,22 +1327,40 @@ app.get('/api/auth/google/callback', async (req, res) => {
   }
 });
 
-app.post('/api/chat/verify-google', (req, res) => {
+app.post('/api/chat/verify-google', async (req, res) => {
   try {
-    const { chatId: rawChatId = 'default', profile } = req.body;
-    if (!profile || !profile.email) {
-      return res.status(400).json({ success: false, error: 'Valid Google profile is required' });
+    const ip = getClientIp(req);
+    const rl = checkRateLimit('google-verify', ip, 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.status(429).json({ success: false, error: `Too many requests. Retry in ${rl.retryAfterSec}s.` });
     }
 
-    // Permanent Username is strictly whatever is before @gmail.com (cannot be changed)
-    const emailPrefix = (profile.email || '').split('@')[0].trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '');
+    const { chatId: rawChatId = 'default', credential, idToken } = req.body || {};
+    const rawJwt = String(credential || idToken || '').trim();
+    if (!rawJwt) {
+      return res.status(400).json({ success: false, error: 'Signed Google ID token credential is required' });
+    }
+
+    // Cryptographically verify token via Google's official tokeninfo endpoint (zero extra npm deps)
+    const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(rawJwt)}`);
+    if (!verifyRes.ok) {
+      return res.status(401).json({ success: false, error: 'Invalid or expired Google credential' });
+    }
+    const tokenInfo = await verifyRes.json();
+    if (GOOGLE_CLIENT_ID && tokenInfo.aud !== GOOGLE_CLIENT_ID) {
+      return res.status(401).json({ success: false, error: 'Google token audience mismatch' });
+    }
+    if (!tokenInfo.email || tokenInfo.email_verified !== 'true') {
+      return res.status(401).json({ success: false, error: 'Google email is not verified' });
+    }
+
+    const emailPrefix = String(tokenInfo.email).split('@')[0].trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '');
     const chatId = normalizeChatId(emailPrefix || rawChatId);
-    const photoUrl = profile.picture || null;
-    const email = profile.email;
-    const name = profile.name || chatId;
+    const photoUrl = tokenInfo.picture || null;
+    const email = tokenInfo.email;
+    const name = tokenInfo.name || chatId;
     const now = new Date().toISOString();
 
-    // Seamlessly migrate guest session messages to the permanent Google account username
     const memStore = ensureMemoryStore();
     if (rawChatId !== 'default' && rawChatId !== chatId && memStore[rawChatId] && memStore[rawChatId].length > 0) {
       if (!memStore[chatId]) memStore[chatId] = [];
@@ -1232,7 +1370,7 @@ app.post('/api/chat/verify-google', (req, res) => {
         }
       });
       delete memStore[rawChatId];
-      saveLocalChats();
+      saveAllLocalChats(memStore);
     }
 
     verificationsStore[chatId] = {
@@ -1243,7 +1381,7 @@ app.post('/api/chat/verify-google', (req, res) => {
       email,
       name,
       username: chatId,
-      phoneNumber: profile.phoneNumber || verificationsStore[chatId]?.phoneNumber || null,
+      phoneNumber: verificationsStore[chatId]?.phoneNumber || null,
       verifiedAt: now,
       updatedAt: now,
       isRequested: false
@@ -1396,11 +1534,11 @@ app.post('/api/chat/profile/update', (req, res) => {
     const now = new Date().toISOString();
 
     if (photoUrl !== undefined && photoUrl !== null && photoUrl !== '') {
-      const s = String(photoUrl);
-      const isValidData = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s) && s.length <= 750000;
-      const isValidHttp = /^https?:\/\//i.test(s) || s.startsWith('/assets/');
+      const s = String(photoUrl).trim();
+      const isValidData = /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(s) && s.length <= 260000;
+      const isValidHttp = (/^https?:\/\//i.test(s) || s.startsWith('/assets/') || s.startsWith('/api/download/')) && !/["'<>`]/.test(s);
       if (!isValidData && !isValidHttp) {
-        return res.status(400).json({ success: false, error: 'Unsupported avatar format or image too large' });
+        return res.status(400).json({ success: false, error: 'Unsupported avatar format or image exceeds 180KB compressed limit' });
       }
     }
 
@@ -1549,6 +1687,10 @@ app.post('/api/chat/typing', (req, res) => {
 // Post Text Message
 app.post('/api/chat/send', async (req, res) => {
   try {
+    const rl = checkRateLimit('chat-send', getClientIp(req), 45, 60 * 1000);
+    if (!rl.allowed) {
+      return res.status(429).json({ success: false, error: `Slow down — retry in ${rl.retryAfterSec}s` });
+    }
     const { chatId: rawChatId = 'default', sender = 'Client', text = '', replyTo, id: clientId } = req.body;
     const chatId = normalizeChatId(rawChatId);
     if (!text.trim()) {
@@ -1643,9 +1785,6 @@ app.post('/api/chat/message/edit', async (req, res) => {
     saveDebounceTimer = setTimeout(() => {
       saveAllLocalChats(store);
     }, 250);
-
-    // Broadcast reaction in 0ms!
-    broadcastToRoom(chatId, 'chat:reaction', { messageId, reactions: msg.reactions });
 
     // Broadcast edit in 0ms!
     broadcastToRoom(chatId, 'chat:edit', { messageId, text: msg.text, isEdited: true, editedAt: msg.editedAt });
@@ -2144,14 +2283,75 @@ app.delete('/api/admin/chat/:chatId', requireAdminAuth, async (req, res) => {
 // Vercel Serverless Ready (2MB Chunks)
 // ──────────────────────────────────────────────────────────────
 
+// Periodically prune stale incomplete chunk upload folders older than 2 hours
+function cleanupStaleChunks() {
+  try {
+    const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+    for (const entry of fs.readdirSync(CHUNKS_DIR)) {
+      if (entry === '.gitkeep') continue;
+      const dirPath = path.join(CHUNKS_DIR, entry);
+      const stat = fs.statSync(dirPath);
+      if (stat.isDirectory() && stat.mtimeMs < cutoff) {
+        fs.rmSync(dirPath, { recursive: true, force: true });
+      }
+    }
+  } catch {}
+}
+setInterval(cleanupStaleChunks, 60 * 60 * 1000).unref();
+
+// Optional Direct-to-Object-Storage Pre-Signed URL Endpoint (Backblaze B2 / Cloudflare R2 / S3)
+app.post('/api/storage/presign', (req, res) => {
+  const rl = checkRateLimit('presign', getClientIp(req), 20, 60 * 60 * 1000);
+  if (!rl.allowed) {
+    return res.status(429).json({ success: false, error: `Upload limit reached. Retry in ${rl.retryAfterSec}s` });
+  }
+  if (!objectStorage.isConfigured()) {
+    return res.json({ success: false, mode: 'local', error: 'Object storage not configured; use chunked upload.' });
+  }
+  const { chatId: rawChatId = 'default', fileName, fileSize, fileType, scope = 'vault' } = req.body || {};
+  const sizeNum = Number(fileSize || 0);
+  if (!fileName || !Number.isFinite(sizeNum) || sizeNum <= 0 || sizeNum > MAX_CHAT_UPLOAD_BYTES) {
+    return res.status(400).json({ success: false, error: `File size must be between 1B and ${Math.round(MAX_CHAT_UPLOAD_BYTES / 1048576)}MB` });
+  }
+  const chatId = normalizeChatId(rawChatId);
+  const ext = path.extname(String(fileName)).toLowerCase();
+  if (['.html', '.htm', '.svg', '.js', '.exe', '.bat', '.sh', '.apk'].includes(ext)) {
+    return res.status(400).json({ success: false, error: 'Executable or markup extensions are not permitted.' });
+  }
+  const safeName = sanitizeFilename(path.basename(fileName, ext)).slice(0, 48) || 'media';
+  const keyPrefix = scope === 'demo' ? 'demos' : scope === 'avatar' ? 'avatars' : `vault/${sanitizeFilename(chatId)}`;
+  const objectKey = `${keyPrefix}/${safeName}_${Date.now()}${ext}`;
+  const putUrl = objectStorage.createPresignedUrl('PUT', objectKey, 300, { 'content-type': fileType || 'application/octet-stream' });
+  return res.json({
+    success: true,
+    mode: 's3',
+    objectKey,
+    putUrl,
+    downloadUrl: `/api/download/${encodeURIComponent(objectKey)}`,
+  });
+});
+
 // 1. Init Upload Session
 app.post('/api/upload/init', (req, res) => {
   try {
+    const rl = checkRateLimit('upload-init', getClientIp(req), 20, 60 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.status(429).json({ success: false, error: `Upload limit reached. Retry in ${rl.retryAfterSec}s` });
+    }
     const { uploadId: rawUploadId, fileName, fileSize, totalChunks, chunkSize, fileType, chatId: rawChatId = 'default', sender = 'Client' } = req.body;
     const chatId = normalizeChatId(rawChatId);
     const uploadId = sanitizeFilename(String(rawUploadId || '')).replace(/\./g, '_');
-    if (!uploadId || !fileName || !totalChunks) {
-      return res.status(400).json({ success: false, error: 'Missing parameters' });
+    const numericSize = Number(fileSize || 0);
+    const numericChunks = Number(totalChunks || 0);
+    if (!uploadId || !fileName || !numericChunks || numericChunks < 1 || numericChunks > 200) {
+      return res.status(400).json({ success: false, error: 'Missing or invalid upload parameters' });
+    }
+    if (numericSize > MAX_CHAT_UPLOAD_BYTES) {
+      return res.status(413).json({ success: false, error: 'File exceeds 25MB limit for chat attachments.' });
+    }
+    const ext = path.extname(String(fileName)).toLowerCase();
+    if (['.html', '.htm', '.svg', '.js', '.mjs', '.xml', '.exe', '.bat', '.cmd', '.sh'].includes(ext)) {
+      return res.status(400).json({ success: false, error: 'Unsupported file extension.' });
     }
 
     if (endedChatsSet.has(chatId) && sender !== 'Raoprime' && sender !== 'RP') {
@@ -2182,13 +2382,13 @@ app.post('/api/upload/init', (req, res) => {
   }
 });
 
-// 2. Stream Individual Chunk directly to disk
+// 2. Stream Individual Chunk directly to disk (with strict size limit)
 app.post('/api/upload/chunk', (req, res) => {
   const uploadId = sanitizeFilename(String(req.headers['x-upload-id'] || req.query.uploadId || '')).replace(/\./g, '_');
   const chunkIndex = parseInt(req.headers['x-chunk-index'] || req.query.chunkIndex, 10);
   const totalChunks = parseInt(req.headers['x-total-chunks'] || req.query.totalChunks, 10);
 
-  if (!uploadId || isNaN(chunkIndex) || chunkIndex < 0) {
+  if (!uploadId || isNaN(chunkIndex) || chunkIndex < 0 || chunkIndex > 200) {
     return res.status(400).json({ success: false, error: 'Invalid chunk headers' });
   }
 
@@ -2201,14 +2401,29 @@ app.post('/api/upload/chunk', (req, res) => {
   if (!chunkPath) return res.status(400).json({ success: false, error: 'Invalid chunk index' });
   const writeStream = fs.createWriteStream(chunkPath);
 
+  let receivedBytes = 0;
+  let aborted = false;
+  req.on('data', (chunk) => {
+    receivedBytes += chunk.length;
+    if (receivedBytes > 6 * 1024 * 1024 && !aborted) {
+      aborted = true;
+      req.unpipe(writeStream);
+      writeStream.destroy();
+      try { fs.unlinkSync(chunkPath); } catch {}
+      if (!res.headersSent) res.status(413).json({ success: false, error: 'Chunk size exceeds 6MB cap' });
+    }
+  });
+
   req.pipe(writeStream);
 
   writeStream.on('finish', () => {
-    res.json({ success: true, uploadId, chunkIndex, totalChunks });
+    if (!aborted && !res.headersSent) {
+      res.json({ success: true, uploadId, chunkIndex, totalChunks });
+    }
   });
 
   writeStream.on('error', (err) => {
-    res.status(500).json({ success: false, error: err.message });
+    if (!res.headersSent) res.status(500).json({ success: false, error: err.message });
   });
 });
 
@@ -2260,6 +2475,19 @@ app.post('/api/upload/finalize', async (req, res) => {
 
     let gridFsId = null;
 
+    let downloadUrl = `/api/download/${finalStoredName}`;
+    if (objectStorage.isConfigured()) {
+      try {
+        const upRes = await objectStorage.uploadFileFromDisk(`vault/${finalStoredName}`, finalFilePath, fileType || 'application/octet-stream');
+        if (upRes.ok) {
+          downloadUrl = `/api/download/${finalStoredName}?s3=${encodeURIComponent(upRes.key)}`;
+          try { fs.unlinkSync(finalFilePath); } catch {}
+        }
+      } catch (objErr) {
+        console.warn('Object storage upload fallback to local disk:', objErr.message);
+      }
+    }
+
     // Cleanup session dir
     try {
       if (fs.existsSync(metaPath)) fs.unlinkSync(metaPath);
@@ -2285,7 +2513,7 @@ app.post('/api/upload/finalize', async (req, res) => {
         fileSize,
         formattedSize: formatBytes(fileSize),
         fileType,
-        downloadUrl: `/api/download/${finalStoredName}`,
+        downloadUrl,
         gridFsId
       },
       timestamp: new Date().toISOString()
@@ -2300,23 +2528,31 @@ app.post('/api/upload/finalize', async (req, res) => {
   }
 });
 
-// Download / Preview File Endpoint (Supports both /api/download and /api/vault/download)
+// Download / Preview File Endpoint (Supports Object Storage Redirect + XSS-Safe Headers)
 app.get(['/api/download/:storedName', '/api/vault/download/:storedName'], async (req, res) => {
   try {
     const storedName = req.params.storedName;
+    if (req.query.s3 && objectStorage.isConfigured()) {
+      const signed = objectStorage.resolveDownloadUrl(String(req.query.s3), 300);
+      if (signed) return res.redirect(302, signed);
+    }
+
     const filePath = resolveSafePath(VAULT_DIR, storedName);
     const forceDownload = req.query.download === '1' || req.query.dl === '1';
+    const ext = path.extname(storedName || '').toLowerCase();
 
     if (filePath && fs.existsSync(filePath)) {
-      if (forceDownload) {
-        return res.download(filePath);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      // Prevent inline browser script execution on uploaded HTML/SVG/XML/documents
+      if (forceDownload || !INLINE_SAFE_MEDIA_EXTS.has(ext)) {
+        res.setHeader('Content-Disposition', `attachment; filename="${sanitizeFilename(storedName)}"`);
+        return res.sendFile(filePath);
       }
+      res.setHeader('Cache-Control', 'private, max-age=3600');
       return res.sendFile(filePath);
     }
 
-    // Graceful fallback for missing legacy media (prevents broken image icons and 404 console errors)
-    const ext = path.extname(storedName || '').toLowerCase();
-    if (['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) {
+    if (ALLOWED_CHAT_IMAGE_EXTS.has(ext)) {
       const fallback = path.join(ASSETS_DIR, 'rp-logo.jpg');
       if (fs.existsSync(fallback)) {
         return res.sendFile(fallback);
@@ -2576,10 +2812,19 @@ app.patch('/api/admin/demos/:id', requireAdminAuth, async (req, res) => {
   target.status = status;
   target.reviewedAt = new Date().toISOString();
   saveSubmissions(list);
+
+  initFirebase();
+  if (isFirebaseConnected && firebaseDb) {
+    try {
+      await firebaseDb.collection('raoprime_demos').doc(id).set({ status, reviewedAt: target.reviewedAt }, { merge: true });
+      trackFirestoreOp('write', 1);
+    } catch {}
+  }
+
   res.json({ success: true, demo: target });
 });
 
-app.delete('/api/admin/demos/:id', requireAdminAuth, (req, res) => {
+app.delete('/api/admin/demos/:id', requireAdminAuth, async (req, res) => {
   const id = String(req.params.id || '');
   const list = loadSubmissions();
   const idx = list.findIndex(d => d.id === id);
@@ -2593,6 +2838,15 @@ app.delete('/api/admin/demos/:id', requireAdminAuth, (req, res) => {
     }
   }
   saveSubmissions(list);
+
+  initFirebase();
+  if (isFirebaseConnected && firebaseDb) {
+    try {
+      await firebaseDb.collection('raoprime_demos').doc(id).delete();
+      trackFirestoreOp('delete', 1);
+    } catch {}
+  }
+
   res.json({ success: true });
 });
 
@@ -2689,7 +2943,8 @@ let ytFeedCache = { fetchedAt: 0, payload: null };
 
 app.get('/api/youtube/videos', async (req, res) => {
   const now = Date.now();
-  if (ytFeedCache.payload && (now - ytFeedCache.fetchedAt < 15 * 60 * 1000)) {
+  res.setHeader('Cache-Control', 'public, max-age=300');
+  if (ytFeedCache.payload && (now - ytFeedCache.fetchedAt < 30 * 60 * 1000)) {
     return res.json(ytFeedCache.payload);
   }
 
@@ -2820,7 +3075,7 @@ async function persistSupportTicket(ticket) {
 }
 
 app.get('/api/support/diagnostics', (req, res) => {
-  let manifest = { latestVersion: '3.5.0', latestVersionCode: 14 };
+  let manifest = { latestVersion: '4.0.0', latestVersionCode: 15 };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
       manifest = { ...manifest, ...JSON.parse(fs.readFileSync(RELEASE_MANIFEST_PATH, 'utf8')) };
@@ -2842,12 +3097,112 @@ app.get('/api/support/diagnostics', (req, res) => {
     latestAppVersion: manifest.latestVersion,
     latestVersionCode: manifest.latestVersionCode,
     maxDemoSizeMb: 50,
+    maxChatUploadMb: Math.round(MAX_CHAT_UPLOAD_BYTES / 1048576),
     youtubeCacheReady: Boolean(ytPayload),
     youtubeCounts: { videos: videosCount, shorts: shortsCount },
     firestoreEnabled: Boolean(isFirebaseConnected && firebaseDb),
+    objectStorageMode: objectStorage.isConfigured() ? 's3' : 'local',
     wsClientsActive: wsClients.size,
     checkedAt: new Date().toISOString(),
   });
+});
+
+// Zero-Cost Resource, Quota & Bandwidth Usage Monitor (Admin Protected)
+function measureDirBytes(dirPath) {
+  let total = 0;
+  try {
+    for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+      const full = path.join(dirPath, entry.name);
+      if (entry.isDirectory()) total += measureDirBytes(full);
+      else if (entry.isFile()) total += fs.statSync(full).size;
+    }
+  } catch {}
+  return total;
+}
+
+app.get('/api/admin/usage', requireAdminAuth, (req, res) => {
+  rotateUsageWindowIfNeeded();
+  const vaultBytes = measureDirBytes(VAULT_DIR);
+  const demosBytes = measureDirBytes(DEMOS_DIR);
+  const jsonBytes = measureDirBytes(BASE_STORAGE) - vaultBytes - demosBytes;
+  const mem = ensureMemoryStore();
+  const totalMessages = Object.values(mem).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
+  const renderMonthlyLimitBytes = 5 * 1024 * 1024 * 1024;
+  const egressPct = Math.round((usageMetrics.estimatedEgressBytesMonth / renderMonthlyLimitBytes) * 1000) / 10;
+
+  return res.json({
+    success: true,
+    window: { day: usageMetrics.dayKey, month: usageMetrics.monthKey },
+    compute: {
+      uptimeSec: Math.round(process.uptime()),
+      memoryRssMb: Math.round((process.memoryUsage().rss / 1048576) * 10) / 10,
+      wsClientsActive: wsClients.size,
+    },
+    firestore: {
+      enabled: Boolean(isFirebaseConnected && firebaseDb),
+      readsToday: usageMetrics.firestoreReadsToday,
+      readsDailyQuota: 50000,
+      writesToday: usageMetrics.firestoreWritesToday,
+      writesDailyQuota: 20000,
+      deletesToday: usageMetrics.firestoreDeletesToday,
+    },
+    storage: {
+      mode: objectStorage.isConfigured() ? 's3-compatible' : 'local-disk',
+      vaultBytes,
+      demosBytes,
+      jsonBytes,
+      totalBytes: vaultBytes + demosBytes + jsonBytes,
+      budgetBytes: 10 * 1024 * 1024 * 1024,
+      roomsCount: Object.keys(mem).length,
+      totalMessages,
+      demosCount: loadSubmissions().length,
+      supportTicketsCount: loadSupportTickets().length,
+    },
+    bandwidth: {
+      estimatedEgressBytesToday: usageMetrics.estimatedEgressBytesToday,
+      estimatedEgressBytesMonth: usageMetrics.estimatedEgressBytesMonth,
+      renderFreeCapBytesMonth: renderMonthlyLimitBytes,
+      renderFreeCapUsedPct: egressPct,
+      apkOffloadConfigured: Boolean((process.env.APK_DOWNLOAD_URL || '').trim()),
+    },
+  });
+});
+
+// Full Encrypted/JSON Backup Export Endpoint (Admin Protected)
+app.get('/api/admin/backup', requireAdminAuth, (req, res) => {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    version: '1.0',
+    chats: ensureMemoryStore(),
+    verifications: verificationsStore,
+    demos: loadSubmissions(),
+    supportTickets: loadSupportTickets(),
+    endedChats: Array.from(endedChatsSet),
+  };
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="raoprime-backup-${new Date().toISOString().slice(0, 10)}.json"`);
+  return res.send(JSON.stringify(payload, null, 2));
+});
+
+// Self-Service User Room Data Export (Rule 14)
+app.get('/api/me/export', (req, res) => {
+  const rl = checkRateLimit('export', getClientIp(req), 6, 60 * 60 * 1000);
+  if (!rl.allowed) {
+    return res.status(429).json({ success: false, error: `Export limit reached. Retry in ${rl.retryAfterSec}s` });
+  }
+  const rawRoom = String(req.query.chatId || '').trim();
+  if (!rawRoom || rawRoom.length < 2) {
+    return res.status(400).json({ success: false, error: 'chatId required' });
+  }
+  const chatId = normalizeChatId(rawRoom);
+  const messages = getChatMessages(chatId);
+  const profile = verificationsStore[chatId] || null;
+  const demos = loadSubmissions().filter((d) => String(d.chatId || '').trim().toLowerCase() === chatId.toLowerCase());
+  const tickets = loadSupportTickets().filter((t) => normalizeChatId(t.chatId || '') === chatId);
+
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="raoprime-${sanitizeFilename(chatId)}-export.json"`);
+  return res.send(JSON.stringify({ exportedAt: new Date().toISOString(), chatId, profile, messages, demos, tickets }, null, 2));
 });
 
 app.get('/api/support/tickets', async (req, res) => {
@@ -2903,7 +3258,7 @@ app.post('/api/support/tickets', async (req, res) => {
     const rawDiag = req.body.diagnostics && typeof req.body.diagnostics === 'object' ? req.body.diagnostics : {};
     const diagnostics = {
       platform: String(rawDiag.platform || 'unknown').slice(0, 24),
-      appVersion: String(rawDiag.appVersion || '3.5.0').slice(0, 24),
+      appVersion: String(rawDiag.appVersion || '4.0.0').slice(0, 24),
       serverMode: String(rawDiag.serverMode || 'production').slice(0, 24),
       wsStatus: String(rawDiag.wsStatus || 'unknown').slice(0, 24),
     };

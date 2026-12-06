@@ -1,6 +1,7 @@
 /// <reference types="jest" />
 import {
   appendUniqueMessage,
+  extractStandaloneEmojis,
   formatCompactViews,
   formatDemoStatusLabel,
   formatDurationSeconds,
@@ -9,6 +10,7 @@ import {
   isShortVideoItem,
   mergeChatMessages,
   parseRoomCodeInput,
+  resolveChatAttachment,
   searchMediaCatalog,
   splitYoutubeFeed,
 } from './message-helpers';
@@ -162,5 +164,49 @@ describe('Raoprime Ecosystem Mobile Helpers', () => {
     expect(formatDemoStatusLabel('shortlisted')).toBe('Shortlisted');
     expect(formatDemoStatusLabel('reviewed')).toBe('Reviewed');
     expect(formatDemoStatusLabel('pending')).toBe('In A&R Review');
+  });
+
+  test('resolves both nested msg.file payloads and legacy top-level attachment fields', () => {
+    const nestedAudio: ChatMessage = {
+      id: 'm_aud',
+      sender: 'Raoprime',
+      type: 'file',
+      text: '',
+      timestamp: '2026-12-06T10:00:00Z',
+      file: {
+        originalName: 'vocal_stem_v2.wav',
+        storedName: 'stem_123.wav',
+        formattedSize: '4.2 MB',
+        fileType: 'audio/wav',
+        downloadUrl: '/api/download/stem_123.wav',
+      },
+    };
+    const rAudio = resolveChatAttachment(nestedAudio);
+    expect(rAudio.isAttachment).toBe(true);
+    expect(rAudio.kind).toBe('audio');
+    expect(rAudio.name).toBe('vocal_stem_v2.wav');
+    expect(rAudio.downloadUrl).toBe('/api/download/stem_123.wav');
+
+    const legacyImg: ChatMessage = {
+      id: 'm_img',
+      sender: 'Client',
+      type: 'file',
+      timestamp: '2026-12-06T10:01:00Z',
+      fileName: 'cover_art.png',
+      storedName: 'img_999.png',
+      fileType: 'image/png',
+    };
+    const rImg = resolveChatAttachment(legacyImg);
+    expect(rImg.isAttachment).toBe(true);
+    expect(rImg.kind).toBe('image');
+    expect(rImg.downloadUrl).toBe('/api/download/img_999.png');
+  });
+
+  test('extracts 1-3 standalone emojis for jumbo 3D sticker mode while preserving text messages', () => {
+    expect(extractStandaloneEmojis('🔥')).toEqual(['🔥']);
+    expect(extractStandaloneEmojis('❤️ 🎵')).toEqual(['❤️', '🎵']);
+    expect(extractStandaloneEmojis('Fire mix 🔥')).toBeNull();
+    expect(extractStandaloneEmojis('🔥🔥🔥🔥')).toBeNull();
+    expect(extractStandaloneEmojis('')).toBeNull();
   });
 });

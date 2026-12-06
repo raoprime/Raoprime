@@ -2432,12 +2432,7 @@ async function handleGoogleCredentialResponse(response) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         chatId: currentChatId,
-        profile: {
-          name: payload.name || currentChatId,
-          email: payload.email,
-          picture: payload.picture,
-          sub: payload.sub
-        }
+        credential: response.credential
       })
     });
     const data = await res.json();
