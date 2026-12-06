@@ -2536,20 +2536,22 @@ function updateClientProfileHeaderUI() {
   setAvatarPair('upModalAvatarImg', 'upModalAvatarInitial', photo, initialChar);
 
   const hdrName = document.getElementById('headerUserName');
-  if (hdrName) hdrName.textContent = currentClientVerification.name ? displayName : 'Profile';
+  const signedUsername = window.chatAuthUser && window.chatAuthUser.username ? '@' + window.chatAuthUser.username : '';
+  if (hdrName) hdrName.textContent = signedUsername || (currentClientVerification.name ? displayName : 'Sign in');
 
   const sideName = document.getElementById('sidebarUserName');
   if (sideName) sideName.textContent = displayName;
 
   const sideRoom = document.getElementById('sidebarRoomId');
+  const shownHandle = signedUsername || handleStr;
   if (sideRoom) sideRoom.textContent = currentClientVerification.role && currentClientVerification.name
-    ? `${currentClientVerification.role} · ${handleStr}`
-    : handleStr;
+    ? `${currentClientVerification.role} · ${shownHandle}`
+    : shownHandle;
 
   const hdrTick = document.getElementById('headerUserVerifiedTick');
   const sideTick = document.getElementById('sidebarUserVerifiedTick');
-  if (hdrTick) hdrTick.classList.toggle('hidden', !isVerified);
-  if (sideTick) sideTick.classList.toggle('hidden', !isVerified);
+  if (hdrTick) hdrTick.classList.toggle('hidden', !isVerified && !signedUsername);
+  if (sideTick) sideTick.classList.toggle('hidden', !isVerified && !signedUsername);
 
   const previewName = document.getElementById('upPreviewName');
   const previewHandle = document.getElementById('upPreviewHandle');
@@ -2557,14 +2559,16 @@ function updateClientProfileHeaderUI() {
   const acctBadge = document.getElementById('upAccountBadge');
   const rmPhotoBtn = document.getElementById('upRemovePhotoBtn');
   if (previewName) previewName.textContent = displayName;
-  if (previewHandle) previewHandle.textContent = handleStr;
+  if (previewHandle) previewHandle.textContent = shownHandle;
   if (previewRole) previewRole.textContent = currentClientVerification.role || '';
   if (acctBadge) {
-    acctBadge.textContent = isVerified ? 'Google Verified ✓' : 'Guest Pass';
-    acctBadge.className = isVerified
+    acctBadge.textContent = signedUsername ? `Account · ${signedUsername}` : (isVerified ? 'Google Verified ✓' : 'Guest Pass');
+    acctBadge.className = (signedUsername || isVerified)
       ? 'px-2 py-0.5 rounded-full bg-[#0F5223] text-[10px] font-semibold text-[#C4EED0] shrink-0'
       : 'px-2 py-0.5 rounded-full bg-[#282A2C] text-[10px] font-medium text-[#A8C7FA] shrink-0';
   }
+  const secBox = document.getElementById('chatSignedInSecurityBox');
+  if (secBox) secBox.classList.toggle('hidden', !signedUsername);
   if (rmPhotoBtn) rmPhotoBtn.classList.toggle('hidden', !photo);
 
   const gTitle = document.getElementById('upGoogleStatusTitle');
@@ -2603,6 +2607,7 @@ function openUserProfileModal() {
   if (soundChk) soundChk.checked = localStorage.getItem('raoprime_sound_enabled') !== 'false';
 
   updateClientProfileHeaderUI();
+  if (typeof switchChatModalTab === 'function') switchChatModalTab('profile');
   modal.classList.remove('hidden');
   if (window.lucide) window.lucide.createIcons();
 }
@@ -3632,3 +3637,225 @@ function handleStoryActionClick() {
     closeStoryViewerModal();
   }
 }
+
+// =========================================================================
+// RAOPRIME @USERNAME + PASSWORD ACCOUNT SYNC IN WEB CHAT
+// =========================================================================
+window.chatAuthUser = null;
+let chatAuthMode = 'profile';
+let chatUsernameCheckTimer = null;
+
+function getChatAuthToken() {
+  try { return localStorage.getItem('raoprime_auth_token') || ''; } catch (e) { return ''; }
+}
+
+function setChatAuthToken(token) {
+  try {
+    if (token) localStorage.setItem('raoprime_auth_token', token);
+    else localStorage.removeItem('raoprime_auth_token');
+  } catch (e) {}
+}
+
+function switchChatModalTab(mode) {
+  chatAuthMode = mode;
+  const pForm = document.getElementById('userProfileForm');
+  const aForm = document.getElementById('chatAuthForm');
+  const tProf = document.getElementById('chatTabProfileBtn');
+  const tLog = document.getElementById('chatTabLoginBtn');
+  const tReg = document.getElementById('chatTabRegisterBtn');
+  const errEl = document.getElementById('chatAuthError');
+  if (errEl) errEl.classList.add('hidden');
+
+  const activeTabCls = 'flex-1 py-1.5 rounded-xl text-xs font-semibold bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-all';
+  const idleTabCls = 'flex-1 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white cursor-pointer transition-all';
+  if (tProf) tProf.className = mode === 'profile' ? activeTabCls : idleTabCls;
+  if (tLog) tLog.className = mode === 'login' ? activeTabCls : idleTabCls;
+  if (tReg) tReg.className = mode === 'register' ? activeTabCls : idleTabCls;
+
+  const isAuth = mode === 'login' || mode === 'register';
+  if (pForm) pForm.classList.toggle('hidden', isAuth);
+  if (aForm) aForm.classList.toggle('hidden', !isAuth);
+
+  const dnGrp = document.getElementById('chatAuthDisplayGroup');
+  const linkRow = document.getElementById('chatAuthLinkRow');
+  const btn = document.getElementById('chatAuthSubmitBtn');
+  const st = document.getElementById('chatAuthUsernameStatus');
+  const passIn = document.getElementById('chatAuthPasswordInput');
+  if (dnGrp) dnGrp.classList.toggle('hidden', mode !== 'register');
+  if (linkRow) {
+    linkRow.classList.toggle('hidden', mode !== 'register');
+    linkRow.classList.toggle('flex', mode === 'register');
+  }
+  if (btn) btn.textContent = mode === 'register' ? 'Create Account' : 'Sign in';
+  if (passIn) passIn.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+  if (st) { st.textContent = ''; st.className = 'text-[11px] font-medium text-[#8E918F]'; }
+  if (mode === 'register') onChatUsernameInput();
+}
+
+function onChatUsernameInput() {
+  const inp = document.getElementById('chatAuthUsernameInput');
+  const st = document.getElementById('chatAuthUsernameStatus');
+  if (!inp || !st) return;
+  const raw = inp.value.trim().toLowerCase().replace(/^@+/, '');
+  if (chatAuthMode !== 'register' || !raw) { st.textContent = ''; return; }
+  if (!/^[a-z][a-z0-9_]{2,23}$/.test(raw)) {
+    st.textContent = '3-24 chars (a-z, 0-9, _)';
+    st.className = 'text-[11px] font-medium text-[#FBBF24]';
+    return;
+  }
+  st.textContent = 'Checking...';
+  st.className = 'text-[11px] font-medium text-[#AAAAAA]';
+  clearTimeout(chatUsernameCheckTimer);
+  chatUsernameCheckTimer = setTimeout(async () => {
+    try {
+      const r = await fetch('/api/auth/check-username?username=' + encodeURIComponent(raw));
+      const d = await r.json();
+      if (inp.value.trim().toLowerCase().replace(/^@+/, '') !== raw) return;
+      if (d.available) {
+        st.textContent = '@' + d.normalized + ' available';
+        st.className = 'text-[11px] font-semibold text-[#4ADE80]';
+      } else {
+        st.textContent = d.reason || 'Unavailable';
+        st.className = 'text-[11px] font-medium text-[#F87171]';
+      }
+    } catch (e) { st.textContent = ''; }
+  }, 240);
+}
+
+async function submitChatAuth(event) {
+  event.preventDefault();
+  const errEl = document.getElementById('chatAuthError');
+  const btn = document.getElementById('chatAuthSubmitBtn');
+  const username = (document.getElementById('chatAuthUsernameInput')?.value || '').trim();
+  const password = document.getElementById('chatAuthPasswordInput')?.value || '';
+  const displayName = (document.getElementById('chatAuthDisplayInput')?.value || '').trim();
+  const linkChat = Boolean(document.getElementById('chatAuthLinkCheck')?.checked);
+
+  if (errEl) errEl.classList.add('hidden');
+  if (btn) { btn.disabled = true; btn.textContent = chatAuthMode === 'register' ? 'Creating...' : 'Signing in...'; }
+  try {
+    const endpoint = chatAuthMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+    const body = chatAuthMode === 'register'
+      ? { username, password, displayName: displayName || undefined, linkGuestChatId: linkChat ? currentChatId : undefined }
+      : { username, password };
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const d = await res.json();
+    if (!res.ok || !d.success) throw new Error(d.error || 'Authentication failed');
+    setChatAuthToken(d.token || '');
+    window.chatAuthUser = d.user;
+    try { localStorage.setItem('raoprime_client', d.user.chatId); } catch (e2) {}
+    currentClientVerification = {
+      ...currentClientVerification,
+      name: d.profile?.name || d.user.displayName || d.user.username,
+      role: d.profile?.role || d.user.role || 'Indie Vocalist',
+      bio: d.profile?.bio || '',
+      photoUrl: d.profile?.photoUrl || currentClientVerification.photoUrl || null
+    };
+    try { localStorage.setItem('raoprime_profile', JSON.stringify(currentClientVerification)); } catch (e3) {}
+    if (d.user.chatId && d.user.chatId !== currentChatId) {
+      window.location.href = '/chat?chat=' + encodeURIComponent(d.user.chatId);
+      return;
+    }
+    updateClientProfileHeaderUI();
+    closeUserProfileModal();
+    showToast('Signed in as @' + d.user.username);
+  } catch (err) {
+    if (errEl) { errEl.textContent = err.message || 'Authentication failed'; errEl.classList.remove('hidden'); }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = chatAuthMode === 'register' ? 'Create Account' : 'Sign in'; }
+  }
+}
+
+async function signOutChatAccount() {
+  try {
+    const tok = getChatAuthToken();
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: tok ? { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' },
+      body: JSON.stringify({})
+    });
+  } catch (e) {}
+  setChatAuthToken('');
+  window.chatAuthUser = null;
+  updateClientProfileHeaderUI();
+  showToast('Signed out of account');
+}
+
+async function changeChatAccountPassword() {
+  const cur = document.getElementById('chatCurPassInput')?.value || '';
+  const next = document.getElementById('chatNewPassInput')?.value || '';
+  if (!cur || next.length < 8) { showToast('Enter current password and 8+ char new password'); return; }
+  try {
+    const tok = getChatAuthToken();
+    const res = await fetch('/api/auth/change-password', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) },
+      body: JSON.stringify({ currentPassword: cur, newPassword: next })
+    });
+    const d = await res.json();
+    if (!res.ok || !d.success) throw new Error(d.error || 'Could not update password');
+    if (d.token) setChatAuthToken(d.token);
+    document.getElementById('chatCurPassInput').value = '';
+    document.getElementById('chatNewPassInput').value = '';
+    showToast('Password updated securely');
+  } catch (err) {
+    showToast(err.message || 'Password update failed');
+  }
+}
+
+async function hydrateChatAuthSession() {
+  const pForm = document.getElementById('userProfileForm');
+  if (pForm && !document.getElementById('chatSignedInSecurityBox')) {
+    const box = document.createElement('div');
+    box.id = 'chatSignedInSecurityBox';
+    box.className = 'hidden pt-3 border-t border-white/[0.08] space-y-2.5';
+    box.innerHTML = `
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-[#CCCCCC]">Account Security</span>
+        <button type="button" onclick="signOutChatAccount()" class="text-xs font-medium text-[#F2B8B5] hover:underline cursor-pointer">Sign out</button>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <input id="chatCurPassInput" type="password" placeholder="Current password" class="w-full bg-[#131314] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+        <input id="chatNewPassInput" type="password" placeholder="New password (8+ chars)" class="w-full bg-[#131314] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+      </div>
+      <button type="button" onclick="changeChatAccountPassword()" class="w-full py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-xs font-medium text-[#F1F1F1] cursor-pointer">Update Password</button>
+    `;
+    const actionRow = pForm.lastElementChild;
+    if (actionRow) pForm.insertBefore(box, actionRow);
+    else pForm.appendChild(box);
+  }
+
+  try {
+    const tok = getChatAuthToken();
+    const res = await fetch('/api/auth/me', {
+      credentials: 'same-origin',
+      headers: tok ? { Authorization: 'Bearer ' + tok } : {}
+    });
+    if (!res.ok) {
+      if (res.status === 401 && tok) setChatAuthToken('');
+      updateClientProfileHeaderUI();
+      return;
+    }
+    const d = await res.json();
+    if (d.success && d.user) {
+      window.chatAuthUser = d.user;
+      const params = new URLSearchParams(window.location.search);
+      const hasUrlRoom = Boolean(params.get('chatId') || params.get('chat') || params.get('client') || params.get('room') || params.get('id'));
+      if (!hasUrlRoom && d.user.chatId && d.user.chatId !== currentChatId) {
+        try { localStorage.setItem('raoprime_client', d.user.chatId); } catch (e2) {}
+        window.location.replace('/chat?chat=' + encodeURIComponent(d.user.chatId));
+        return;
+      }
+      updateClientProfileHeaderUI();
+    }
+  } catch (e) {}
+}
+
+document.addEventListener('DOMContentLoaded', hydrateChatAuthSession);

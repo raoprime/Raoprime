@@ -670,6 +670,54 @@
       </div>
 
       <!-- Editable Profile Form -->
+      <div class="px-5 sm:px-6 pt-3 pb-2 bg-[#171718] border-b border-white/[0.06] flex items-center gap-1.5">
+        <button type="button" id="chatTabProfileBtn" onclick="switchChatModalTab('profile')" class="flex-1 py-1.5 rounded-xl text-xs font-semibold bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-all">Artist Profile</button>
+        <button type="button" id="chatTabLoginBtn" onclick="switchChatModalTab('login')" class="flex-1 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white cursor-pointer transition-all">Sign in</button>
+        <button type="button" id="chatTabRegisterBtn" onclick="switchChatModalTab('register')" class="flex-1 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white cursor-pointer transition-all">Create @id</button>
+      </div>
+
+      <form id="chatAuthForm" onsubmit="submitChatAuth(event)" class="hidden p-5 sm:p-6 space-y-4 overflow-y-auto studio-scroll flex-1">
+        <p class="text-xs text-[#AAAAAA] leading-relaxed">
+          Sign in with your unique <span class="text-[#F1F1F1] font-medium">@username</span> and password to keep your chats synced cleanly across Web and Android.
+        </p>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="chatAuthUsernameInput" class="text-xs font-medium text-[#CCCCCC]">Username</label>
+            <span id="chatAuthUsernameStatus" class="text-[11px] font-medium text-[#8E918F]"></span>
+          </div>
+          <div class="w-full bg-[#131314] border border-white/[0.08] focus-within:border-[#8AB4F8] rounded-xl px-3.5 py-2.5 flex items-center gap-1.5">
+            <span class="text-sm font-semibold text-[#8E918F]">@</span>
+            <input id="chatAuthUsernameInput" type="text" autocomplete="username" maxlength="24" placeholder="arjun_beats" oninput="onChatUsernameInput()" class="flex-1 bg-transparent text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+          </div>
+        </div>
+
+        <div id="chatAuthDisplayGroup" class="hidden space-y-1.5">
+          <label for="chatAuthDisplayInput" class="text-xs font-medium text-[#CCCCCC] block">Display name (optional)</label>
+          <input id="chatAuthDisplayInput" type="text" maxlength="80" placeholder="e.g. Arjun Verma" class="w-full bg-[#131314] border border-white/[0.08] focus:border-[#8AB4F8] rounded-xl px-3.5 py-2.5 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="chatAuthPasswordInput" class="text-xs font-medium text-[#CCCCCC] block">Password</label>
+          <div class="w-full bg-[#131314] border border-white/[0.08] focus-within:border-[#8AB4F8] rounded-xl px-3.5 py-2.5 flex items-center gap-2">
+            <input id="chatAuthPasswordInput" type="password" autocomplete="current-password" maxlength="128" placeholder="At least 8 characters" class="flex-1 bg-transparent text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+            <button type="button" onclick="const i=document.getElementById('chatAuthPasswordInput');if(i)i.type=i.type==='password'?'text':'password';" class="text-[11px] text-[#AAAAAA] hover:text-white cursor-pointer shrink-0">Show</button>
+          </div>
+        </div>
+
+        <label id="chatAuthLinkRow" class="hidden items-center gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/[0.06] cursor-pointer">
+          <input id="chatAuthLinkCheck" type="checkbox" checked class="rounded border-white/20 bg-black text-[#8AB4F8]">
+          <span class="text-xs text-[#CCCCCC]">Keep &amp; attach current studio chat history</span>
+        </label>
+
+        <p id="chatAuthError" class="hidden text-xs text-[#F2B8B5] bg-[#5F1B1B]/40 border border-[#F2B8B5]/25 rounded-xl px-3 py-2"></p>
+
+        <div class="flex items-center justify-end gap-2.5 pt-2">
+          <button type="button" onclick="closeUserProfileModal()" class="px-4 py-2 rounded-full bg-[#282A2C] hover:bg-[#323538] text-xs font-medium text-[#E3E3E3] cursor-pointer">Cancel</button>
+          <button type="submit" id="chatAuthSubmitBtn" class="press-btn px-5 py-2 rounded-full bg-[#8AB4F8] hover:bg-[#A8C7FA] text-[#0F0F0F] text-xs font-semibold cursor-pointer">Sign in</button>
+        </div>
+      </form>
+
       <form id="userProfileForm" onsubmit="saveUserProfile(event)" class="p-5 sm:p-6 space-y-4 overflow-y-auto studio-scroll flex-1">
         <!-- Google Sync Card -->
         <div id="upGoogleSyncCard" class="p-3.5 rounded-2xl bg-[#131314] border border-white/[0.06] flex items-center justify-between gap-3">
@@ -725,7 +773,7 @@
           </label>
 
           <div class="flex flex-wrap items-center gap-2">
-            <a href="/download/android" download="Raoprime-v4.0.1.apk" class="px-3 py-1.5 rounded-full bg-white hover:bg-zinc-200 text-[11px] font-semibold text-[#0F0F0F]">Android APK</a>
+            <a href="/download/android" download="Raoprime-v4.1.0.apk" class="px-3 py-1.5 rounded-full bg-white hover:bg-zinc-200 text-[11px] font-semibold text-[#0F0F0F]">Android APK</a>
             <button type="button" onclick="copyClientChatLink()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-[11px] font-medium text-[#E3E3E3] cursor-pointer">Copy room link</button>
             <button type="button" onclick="copyMobileSyncCode()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-[11px] font-medium text-[#8AB4F8] cursor-pointer">Sync Mobile App</button>
             <button type="button" onclick="exportChatTranscript()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#323538] text-[11px] font-medium text-[#E3E3E3] cursor-pointer">Export transcript (.txt)</button>

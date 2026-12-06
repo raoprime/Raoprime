@@ -40,6 +40,7 @@ import { TopAppBar } from './src/components/top-app-bar';
 import { DeviceInsetsProvider, ModalSafeContainer } from './src/components/ui-primitives';
 import { WatchSheetModal } from './src/components/watch-sheet-modal';
 import { WebSyncSheet } from './src/components/web-sync-sheet';
+import { AuthSheetModal } from './src/components/auth-sheet-modal';
 import { APP_VERSION } from './src/constants/catalog';
 import { AppProvider, useApp } from './src/context/app-context';
 import { AudioProvider, useAudioStudio } from './src/context/audio-context';
@@ -277,6 +278,7 @@ function RaoprimeShell() {
         <SearchModal />
         <NotificationsSheet />
         <ProfileEditorModal />
+        <AuthSheetModal />
         <WebSyncSheet />
         <SupportHubModal />
 

@@ -91,9 +91,47 @@ function getClientIp(req) {
 }
 
 // ──────────────────────────────────────────────────────────────
-// Cryptographic Security for Admin (Environment-Configured)
+// Storage Directories (Vercel Serverless & Local Compatible)
 // ──────────────────────────────────────────────────────────────
-const SERVER_SECRET = process.env.ADMIN_SECRET || crypto.randomBytes(32).toString('hex');
+const ROOT_DIR = __dirname;
+const BASE_STORAGE = isVercel ? path.join(os.tmpdir(), 'raoprime_storage') : path.join(ROOT_DIR, 'storage');
+const VAULT_DIR = path.join(BASE_STORAGE, 'vault');
+const CHUNKS_DIR = path.join(BASE_STORAGE, 'chunks');
+const DEMOS_DIR = path.join(BASE_STORAGE, 'demos');
+const ASSETS_DIR = path.join(ROOT_DIR, 'public', 'assets');
+const MESSAGES_FILE = path.join(BASE_STORAGE, 'messages.json');
+const SUBMISSIONS_FILE = path.join(BASE_STORAGE, 'submissions.json');
+const SUPPORT_TICKETS_FILE = path.join(BASE_STORAGE, 'support_tickets.json');
+const VERIFICATIONS_FILE = path.join(BASE_STORAGE, 'verifications.json');
+const USERS_FILE = path.join(BASE_STORAGE, 'users.json');
+const AUTH_SECRET_FILE = path.join(BASE_STORAGE, '.auth_secret');
+
+try {
+  [BASE_STORAGE, VAULT_DIR, CHUNKS_DIR, DEMOS_DIR].forEach((dir) => {
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  });
+} catch (e) {
+  console.warn('Storage directory init notice:', e.message);
+}
+
+// Persistent Cryptographic Secret (Env configured or persisted safely under storage/.auth_secret)
+function resolvePersistentServerSecret() {
+  const envSec = (process.env.AUTH_SECRET || process.env.ADMIN_SECRET || '').trim();
+  if (envSec.length >= 16) return envSec;
+  try {
+    if (fs.existsSync(AUTH_SECRET_FILE)) {
+      const saved = fs.readFileSync(AUTH_SECRET_FILE, 'utf8').trim();
+      if (saved.length >= 32) return saved;
+    }
+    const generated = crypto.randomBytes(48).toString('hex');
+    fs.writeFileSync(AUTH_SECRET_FILE, generated, { encoding: 'utf8', mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+const SERVER_SECRET = resolvePersistentServerSecret();
 const ADMIN_PASSWORD_VALUE = (process.env.ADMIN_PASSWORD || '').trim();
 const ADMIN_PASSWORD_HASH = ADMIN_PASSWORD_VALUE
   ? crypto.createHmac('sha256', SERVER_SECRET).update(ADMIN_PASSWORD_VALUE).digest('hex')
@@ -114,18 +152,205 @@ function requireAdminAuth(req, res, next) {
 }
 
 // ──────────────────────────────────────────────────────────────
-// Storage Directories (Vercel Serverless & Local Compatible)
+// Fast Indexed Username + Scrypt Password Authentication Store
 // ──────────────────────────────────────────────────────────────
-const ROOT_DIR = __dirname;
-const BASE_STORAGE = isVercel ? path.join(os.tmpdir(), 'raoprime_storage') : path.join(ROOT_DIR, 'storage');
-const VAULT_DIR = path.join(BASE_STORAGE, 'vault');
-const CHUNKS_DIR = path.join(BASE_STORAGE, 'chunks');
-const DEMOS_DIR = path.join(BASE_STORAGE, 'demos');
-const ASSETS_DIR = path.join(ROOT_DIR, 'public', 'assets');
-const MESSAGES_FILE = path.join(BASE_STORAGE, 'messages.json');
-const SUBMISSIONS_FILE = path.join(BASE_STORAGE, 'submissions.json');
-const SUPPORT_TICKETS_FILE = path.join(BASE_STORAGE, 'support_tickets.json');
-const VERIFICATIONS_FILE = path.join(BASE_STORAGE, 'verifications.json');
+const RESERVED_USERNAMES = new Set([
+  'admin', 'administrator', 'raoprime', 'rp', 'system', 'default',
+  'support', 'official', 'root', 'mod', 'moderator', 'studio', 'staff', 'all'
+]);
+
+function normalizeUsername(raw) {
+  return String(raw || '').trim().replace(/^@+/, '').toLowerCase();
+}
+
+function validateUsernameFormat(raw) {
+  const u = normalizeUsername(raw);
+  if (!u || u.length < 3 || u.length > 32) {
+    return { valid: false, normalized: u, reason: 'Username must be 3–32 characters.' };
+  }
+  if (!/^[a-z][a-z0-9_.-]{2,31}$/.test(u) || /\.\./.test(u) || /[._-]$/.test(u)) {
+    return { valid: false, normalized: u, reason: 'Start with a letter; use letters, numbers, _, -, or . only.' };
+  }
+  if (RESERVED_USERNAMES.has(u)) {
+    return { valid: false, normalized: u, reason: 'That username is reserved for Raoprime Desk.' };
+  }
+  return { valid: true, normalized: u, reason: null };
+}
+
+function loadUsersStore() {
+  try {
+    if (fs.existsSync(USERS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    }
+  } catch (e) {
+    console.warn('Notice reading users database:', e.message);
+  }
+  return {};
+}
+
+let usersMemoryStore = loadUsersStore();
+let usersSaveTimer = null;
+
+function saveUsersStoreSync() {
+  try {
+    const tmp = `${USERS_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(usersMemoryStore, null, 2), { encoding: 'utf8', mode: 0o600 });
+    fs.renameSync(tmp, USERS_FILE);
+  } catch (e) {
+    console.warn('Notice saving users database:', e.message);
+  }
+}
+
+function scheduleUsersSave() {
+  if (usersSaveTimer) clearTimeout(usersSaveTimer);
+  usersSaveTimer = setTimeout(saveUsersStoreSync, 150);
+}
+
+function findUserByChatId(chatId) {
+  const clean = normalizeChatId(chatId);
+  for (const user of Object.values(usersMemoryStore)) {
+    if (user && normalizeChatId(user.chatId) === clean) return user;
+  }
+  return null;
+}
+
+function sanitizePublicUser(u) {
+  if (!u) return null;
+  return {
+    username: u.username,
+    displayName: u.displayName || u.username,
+    chatId: u.chatId,
+    role: u.role || 'Indie Vocalist',
+    bio: u.bio || '',
+    photoUrl: u.photoUrl || null,
+    email: u.email || null,
+    phoneNumber: u.phoneNumber || null,
+    verified: Boolean(u.verified),
+    createdAt: u.createdAt || null,
+    updatedAt: u.updatedAt || null,
+    lastLoginAt: u.lastLoginAt || null,
+  };
+}
+
+function scryptAsync(password, salt) {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(String(password), String(salt), 64, { N: 16384, r: 8, p: 1 }, (err, key) => {
+      if (err) reject(err);
+      else resolve(key);
+    });
+  });
+}
+
+async function hashPasswordScrypt(password) {
+  const passwordSalt = crypto.randomBytes(16).toString('hex');
+  const derived = await scryptAsync(password, passwordSalt);
+  return { passwordSalt, passwordHash: derived.toString('hex'), hashAlgo: 'scrypt-v1' };
+}
+
+async function verifyPasswordScrypt(password, userRecord) {
+  if (!userRecord || !userRecord.passwordHash || !userRecord.passwordSalt) {
+    await scryptAsync(password, 'constant_time_dummy_salt_value_16');
+    return false;
+  }
+  const derived = await scryptAsync(password, userRecord.passwordSalt);
+  const storedBuf = Buffer.from(userRecord.passwordHash, 'hex');
+  if (storedBuf.length !== derived.length) return false;
+  return crypto.timingSafeEqual(storedBuf, derived);
+}
+
+const USER_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function signUserSessionToken(user) {
+  const payload = {
+    u: user.username,
+    tv: Number(user.tokenVersion || 1),
+    iat: Date.now(),
+    exp: Date.now() + USER_SESSION_TTL_MS,
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sigB64 = crypto.createHmac('sha256', SERVER_SECRET).update(payloadB64).digest('base64url');
+  return `${payloadB64}.${sigB64}`;
+}
+
+function parseRequestCookies(req) {
+  const raw = req.headers?.cookie;
+  const out = {};
+  if (!raw || typeof raw !== 'string') return out;
+  for (const part of raw.split(';')) {
+    const eq = part.indexOf('=');
+    if (eq <= 0) continue;
+    const k = part.slice(0, eq).trim();
+    const v = part.slice(eq + 1).trim();
+    try { out[k] = decodeURIComponent(v); } catch { out[k] = v; }
+  }
+  return out;
+}
+
+function extractUserTokenFromRequest(req) {
+  const authHdr = String(req.headers?.authorization || '');
+  if (authHdr.startsWith('Bearer ')) return authHdr.slice(7).trim();
+  const hdrToken = req.headers?.['x-auth-token'];
+  if (hdrToken) return String(hdrToken).trim();
+  const cookies = parseRequestCookies(req);
+  return cookies.rp_session || null;
+}
+
+function verifyUserSessionToken(token) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payloadB64, sigB64] = parts;
+  const expectedSig = crypto.createHmac('sha256', SERVER_SECRET).update(payloadB64).digest('base64url');
+  const sigBuf = Buffer.from(sigB64);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (!payload?.u || !payload.exp || Date.now() > payload.exp) return null;
+    const user = usersMemoryStore[payload.u];
+    if (!user) return null;
+    if (Number(user.tokenVersion || 1) !== Number(payload.tv || 1)) return null;
+    return user;
+  } catch {
+    return null;
+  }
+}
+
+function setSessionCookieOnRes(req, res, token) {
+  const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https';
+  const maxAge = Math.floor(USER_SESSION_TTL_MS / 1000);
+  const parts = [
+    `rp_session=${encodeURIComponent(token)}`,
+    'Path=/',
+    `Max-Age=${maxAge}`,
+    'HttpOnly',
+    'SameSite=Lax',
+  ];
+  if (isHttps) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearSessionCookieOnRes(req, res) {
+  const isHttps = req.secure || String(req.headers['x-forwarded-proto'] || '').toLowerCase() === 'https';
+  const parts = ['rp_session=', 'Path=/', 'Max-Age=0', 'HttpOnly', 'SameSite=Lax'];
+  if (isHttps) parts.push('Secure');
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function syncUserToFirestore(userRecord) {
+  setImmediate(async () => {
+    initFirebase();
+    if (isFirebaseConnected && firebaseDb && userRecord?.username) {
+      try {
+        await firebaseDb.collection('raoprime_users').doc(userRecord.username).set({ ...userRecord }, { merge: true });
+        trackFirestoreOp('write', 1);
+      } catch (e) {
+        console.warn('Async user Firestore notice:', e.message);
+      }
+    }
+  });
+}
 
 function loadVerifications() {
   try {
@@ -204,19 +429,13 @@ async function lookupIpGeo(ip) {
 
 
 
-try {
-  [BASE_STORAGE, VAULT_DIR, CHUNKS_DIR, DEMOS_DIR].forEach((dir) => {
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  });
-} catch (e) {
-  console.warn('Storage directory init notice:', e.message);
-}
+const allowedOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
+  : null;
 
-// Middleware: Hardened Security Headers, Optional Origin Allowlist & Zero-Waste Caching
-const corsOriginsEnv = (process.env.CORS_ORIGINS || '').trim();
-const allowedOrigins = corsOriginsEnv ? corsOriginsEnv.split(',').map((s) => s.trim()).filter(Boolean) : null;
 app.use(cors({
   origin: allowedOrigins ? (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin)) : true,
+  credentials: true,
 }));
 
 app.use((req, res, next) => {
@@ -249,8 +468,8 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Official Android APK Direct Download (redirects to GitHub Releases CDN if APK_DOWNLOAD_URL configured)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v4.0.1.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v4.1.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   const externalApkUrl = (process.env.APK_DOWNLOAD_URL || '').trim();
   if (externalApkUrl && /^https:\/\//i.test(externalApkUrl)) {
     return res.redirect(302, externalApkUrl);
@@ -259,7 +478,7 @@ app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v4.
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v4.0.1.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v4.1.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -283,11 +502,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '4.0.1',
-    latestVersionCode: 16,
+    latestVersion: '4.1.0',
+    latestVersionCode: 17,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v4.0.1: Textured obsidian studio chat background, taller/thicker comfortable typing box, fixed Android keyboard lift above Gboard, and offline 3D emojis.'
+    releaseNotes: 'Raoprime Studio v4.1.0: Secure @username + password login, live Most Viewed YouTube Shorts & Long Videos lists with view-count protection, and YouTube-smooth scrolling.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -546,6 +765,21 @@ async function syncFirestoreIntoMemory() {
           .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
         saveSubmissions(demos);
       }
+    }
+
+    // Hydrate registered users into O(1) RAM store cleanly at startup
+    const usersSnap = await firebaseDb.collection('raoprime_users').limit(1000).get();
+    trackFirestoreOp('read', usersSnap.size || 1);
+    if (!usersSnap.empty) {
+      let dirty = false;
+      for (const doc of usersSnap.docs) {
+        const u = doc.data();
+        if (u?.username && !usersMemoryStore[u.username]) {
+          usersMemoryStore[u.username] = u;
+          dirty = true;
+        }
+      }
+      if (dirty) scheduleUsersSave();
     }
   } catch (e) {
     console.warn('Memory store initial prime notice:', e.message);
@@ -1588,6 +1822,19 @@ app.post('/api/chat/profile/update', (req, res) => {
     if (photoUrl !== undefined) clientIntelStore[chatId].photoUrl = v.photoUrl;
     saveClientIntel(clientIntelStore);
 
+    const linkedUser = findUserByChatId(chatId);
+    if (linkedUser) {
+      if (v.name) linkedUser.displayName = v.name;
+      if (role !== undefined) linkedUser.role = v.role;
+      if (bio !== undefined) linkedUser.bio = v.bio;
+      if (phoneNumber !== undefined) linkedUser.phoneNumber = v.phoneNumber;
+      if (email !== undefined) linkedUser.email = v.email;
+      if (photoUrl !== undefined) linkedUser.photoUrl = v.photoUrl;
+      linkedUser.updatedAt = now;
+      scheduleUsersSave();
+      syncUserToFirestore(linkedUser);
+    }
+
     setImmediate(async () => {
       initFirebase();
       if (isFirebaseConnected && firebaseDb) {
@@ -1611,10 +1858,256 @@ app.post('/api/chat/profile/update', (req, res) => {
       ...v
     });
 
-    res.json({ success: true, chatId, profile: v });
+    res.json({ success: true, chatId, profile: v, user: linkedUser ? sanitizePublicUser(linkedUser) : null });
   } catch (err) {
     console.error('profile/update error:', err);
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ──────────────────────────────────────────────────────────────
+// Username + Scrypt Password Authentication Routes
+// ──────────────────────────────────────────────────────────────
+app.get('/api/auth/check-username', (req, res) => {
+  const rl = checkRateLimit('auth_check', getClientIp(req), 45, 60 * 1000);
+  if (!rl.allowed) {
+    return res.status(429).json({ success: false, available: false, error: `Slow down (${rl.retryAfterSec}s)` });
+  }
+  const check = validateUsernameFormat(req.query.username || '');
+  if (!check.valid) {
+    return res.json({ success: true, valid: false, available: false, normalized: check.normalized, reason: check.reason });
+  }
+  const taken = Boolean(usersMemoryStore[check.normalized]);
+  return res.json({
+    success: true,
+    valid: true,
+    available: !taken,
+    normalized: check.normalized,
+    reason: taken ? 'Username is already taken.' : null,
+  });
+});
+
+app.post('/api/auth/register', async (req, res) => {
+  try {
+    const ip = getClientIp(req);
+    const rl = checkRateLimit('auth_register', ip, 8, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.status(429).json({ success: false, error: `Too many registrations. Retry in ${rl.retryAfterSec}s` });
+    }
+
+    const { username: rawUser, password, displayName, role, linkGuestChatId } = req.body || {};
+    const check = validateUsernameFormat(rawUser);
+    if (!check.valid) {
+      return res.status(400).json({ success: false, error: check.reason });
+    }
+    if (typeof password !== 'string' || password.length < 6 || password.length > 128) {
+      return res.status(400).json({ success: false, error: 'Password must be 6–128 characters.' });
+    }
+
+    const username = check.normalized;
+    if (usersMemoryStore[username]) {
+      return res.status(409).json({ success: false, error: 'Username already exists. Sign in instead.' });
+    }
+
+    let chatId = normalizeChatId(username);
+    if (linkGuestChatId) {
+      const candidate = normalizeChatId(linkGuestChatId);
+      const conflictOwner = findUserByChatId(candidate);
+      if (candidate && candidate !== 'default' && candidate.length >= 2 && !conflictOwner) {
+        chatId = candidate;
+      }
+    }
+
+    const { passwordSalt, passwordHash, hashAlgo } = await hashPasswordScrypt(password);
+    const existingVer = verificationsStore[chatId] || {};
+    const cleanName = (typeof displayName === 'string' && displayName.trim())
+      ? displayName.trim().slice(0, 80)
+      : (existingVer.name || username);
+    const cleanRole = (typeof role === 'string' && role.trim())
+      ? role.trim().slice(0, 60)
+      : (existingVer.role || 'Indie Vocalist');
+    const nowIso = new Date().toISOString();
+
+    const newUser = {
+      username,
+      displayName: cleanName,
+      chatId,
+      passwordHash,
+      passwordSalt,
+      hashAlgo,
+      role: cleanRole,
+      bio: existingVer.bio || '',
+      photoUrl: existingVer.photoUrl || null,
+      email: existingVer.email || null,
+      phoneNumber: existingVer.phoneNumber || null,
+      verified: Boolean(existingVer.verified),
+      tokenVersion: 1,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      lastLoginAt: nowIso,
+    };
+
+    usersMemoryStore[username] = newUser;
+    saveUsersStoreSync();
+    syncUserToFirestore(newUser);
+
+    verificationsStore[chatId] = {
+      verified: Boolean(newUser.verified),
+      status: existingVer.status || (newUser.verified ? 'verified' : 'active'),
+      provider: 'username',
+      photoUrl: newUser.photoUrl,
+      email: newUser.email,
+      name: newUser.displayName,
+      phoneNumber: newUser.phoneNumber,
+      role: newUser.role,
+      bio: newUser.bio,
+      username,
+      updatedAt: nowIso,
+    };
+    saveVerifications(verificationsStore);
+
+    if (!clientIntelStore[chatId]) clientIntelStore[chatId] = { chatId };
+    clientIntelStore[chatId].clientName = newUser.displayName;
+    clientIntelStore[chatId].role = newUser.role;
+    clientIntelStore[chatId].username = username;
+    saveClientIntel(clientIntelStore);
+
+    const token = signUserSessionToken(newUser);
+    setSessionCookieOnRes(req, res, token);
+
+    return res.status(201).json({
+      success: true,
+      token,
+      user: sanitizePublicUser(newUser),
+      profile: { chatId, ...verificationsStore[chatId] },
+    });
+  } catch (err) {
+    console.error('auth/register error:', err);
+    return res.status(500).json({ success: false, error: 'Registration failed. Please retry.' });
+  }
+});
+
+app.post('/api/auth/login', async (req, res) => {
+  try {
+    const ip = getClientIp(req);
+    const { username: rawUser, password } = req.body || {};
+    const username = normalizeUsername(rawUser);
+
+    const rl = checkRateLimit('auth_login', `${ip}:${username || 'anon'}`, 10, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.status(429).json({ success: false, error: `Too many login attempts. Retry in ${rl.retryAfterSec}s` });
+    }
+    if (!username || typeof password !== 'string' || !password) {
+      return res.status(400).json({ success: false, error: 'Enter your username and password.' });
+    }
+
+    const user = usersMemoryStore[username] || null;
+    const ok = await verifyPasswordScrypt(password, user);
+    if (!ok || !user) {
+      return res.status(401).json({ success: false, error: 'Invalid username or password.' });
+    }
+
+    const nowIso = new Date().toISOString();
+    user.lastLoginAt = nowIso;
+    scheduleUsersSave();
+    syncUserToFirestore(user);
+
+    const ver = verificationsStore[user.chatId] || {
+      verified: Boolean(user.verified),
+      status: 'active',
+      provider: 'username',
+      photoUrl: user.photoUrl || null,
+      email: user.email || null,
+      name: user.displayName || user.username,
+      phoneNumber: user.phoneNumber || null,
+      role: user.role || 'Indie Vocalist',
+      bio: user.bio || '',
+      username: user.username,
+    };
+
+    const token = signUserSessionToken(user);
+    setSessionCookieOnRes(req, res, token);
+
+    return res.json({
+      success: true,
+      token,
+      user: sanitizePublicUser(user),
+      profile: { chatId: user.chatId, ...ver },
+    });
+  } catch (err) {
+    console.error('auth/login error:', err);
+    return res.status(500).json({ success: false, error: 'Sign-in failed. Please retry.' });
+  }
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const token = extractUserTokenFromRequest(req);
+  const user = verifyUserSessionToken(token);
+  if (!user) {
+    return res.status(401).json({ success: false, authenticated: false, error: 'Session expired or not signed in.' });
+  }
+  const ver = verificationsStore[user.chatId] || {
+    verified: Boolean(user.verified),
+    status: 'active',
+    provider: 'username',
+    photoUrl: user.photoUrl || null,
+    email: user.email || null,
+    name: user.displayName || user.username,
+    phoneNumber: user.phoneNumber || null,
+    role: user.role || 'Indie Vocalist',
+    bio: user.bio || '',
+    username: user.username,
+  };
+  return res.json({
+    success: true,
+    authenticated: true,
+    user: sanitizePublicUser(user),
+    profile: { chatId: user.chatId, ...ver },
+  });
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  const token = extractUserTokenFromRequest(req);
+  const user = verifyUserSessionToken(token);
+  if (user && (req.body?.allDevices || req.query?.all === 'true')) {
+    user.tokenVersion = Number(user.tokenVersion || 1) + 1;
+    scheduleUsersSave();
+    syncUserToFirestore(user);
+  }
+  clearSessionCookieOnRes(req, res);
+  return res.json({ success: true });
+});
+
+app.post('/api/auth/change-password', async (req, res) => {
+  try {
+    const token = extractUserTokenFromRequest(req);
+    const user = verifyUserSessionToken(token);
+    if (!user) {
+      return res.status(401).json({ success: false, error: 'Sign in first to update your password.' });
+    }
+    const { currentPassword, newPassword } = req.body || {};
+    if (typeof currentPassword !== 'string' || typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 128) {
+      return res.status(400).json({ success: false, error: 'New password must be 6–128 characters.' });
+    }
+    const validCurrent = await verifyPasswordScrypt(currentPassword, user);
+    if (!validCurrent) {
+      return res.status(401).json({ success: false, error: 'Current password is incorrect.' });
+    }
+    const { passwordSalt, passwordHash, hashAlgo } = await hashPasswordScrypt(newPassword);
+    user.passwordSalt = passwordSalt;
+    user.passwordHash = passwordHash;
+    user.hashAlgo = hashAlgo;
+    user.tokenVersion = Number(user.tokenVersion || 1) + 1;
+    user.updatedAt = new Date().toISOString();
+    saveUsersStoreSync();
+    syncUserToFirestore(user);
+
+    const nextToken = signUserSessionToken(user);
+    setSessionCookieOnRes(req, res, nextToken);
+    return res.json({ success: true, token: nextToken, user: sanitizePublicUser(user) });
+  } catch (err) {
+    console.error('auth/change-password error:', err);
+    return res.status(500).json({ success: false, error: 'Could not update password.' });
   }
 });
 
@@ -2953,13 +3446,89 @@ const CURATED_YT_VIDEOS = [
   }
 ];
 
+const CURATED_YT_MOST_VIEWED_SHORTS = [
+  {
+    id: 'c-k2aNgnpdY',
+    title: 'क्या हुआ बताओ 😁',
+    tag: '#1 MOST VIEWED',
+    duration: 'Short',
+    views: 3000000,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/c-k2aNgnpdY/oar2.jpg'
+  },
+  {
+    id: 'xN-MwDYmjOg',
+    title: 'Dhuruv Rathee is from Rohtak 🤥',
+    tag: 'MOST VIEWED',
+    duration: 'Short',
+    views: 1300000,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/xN-MwDYmjOg/oar2.jpg'
+  },
+  {
+    id: '2fiiRg7hw8M',
+    title: 'Shiva Chaudhary in Chandigarh University 😎',
+    tag: 'MOST VIEWED',
+    duration: 'Short',
+    views: 1200000,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/2fiiRg7hw8M/oar2.jpg'
+  },
+  {
+    id: 'jJM4ZClPOhU',
+    title: 'SUBSCRIBE 👊😎',
+    tag: 'MOST VIEWED',
+    duration: 'Short',
+    views: 512000,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/jJM4ZClPOhU/oar2.jpg'
+  },
+  {
+    id: 'xhHQroa1Tk4',
+    title: 'Amanraj Gill 😎',
+    tag: 'MOST VIEWED',
+    duration: 'Short',
+    views: 448000,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/xhHQroa1Tk4/oar2.jpg'
+  },
+  {
+    id: '0SMEYEfrpx0',
+    title: 'Kaali Gaadi 💥',
+    tag: 'MOST VIEWED',
+    duration: 'Short',
+    views: 418000,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/0SMEYEfrpx0/oar2.jpg'
+  },
+  {
+    id: '5V50kuDBNWY',
+    title: 'Emotional 🫠 Aman Jaji with his mother',
+    tag: 'MOST VIEWED',
+    duration: 'Short',
+    views: 400000,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/5V50kuDBNWY/oar2.jpg'
+  },
+  {
+    id: 'dv8uedWfyGc',
+    title: '3 October 2026',
+    tag: 'MOST VIEWED',
+    duration: 'Short',
+    views: 299000,
+    isShort: true,
+    thumbnail: 'https://i.ytimg.com/vi/dv8uedWfyGc/oar2.jpg'
+  }
+];
+
 const CURATED_YT_SHORTS = [
+  ...CURATED_YT_MOST_VIEWED_SHORTS,
   {
     id: 'FSpNsvLyInQ',
     title: 'ANGAD 2 Pan India Film | Amit Saini Rohtakiya',
     tag: 'SHORTS',
     duration: 'Short',
-    views: 22,
+    views: 533,
     isShort: true,
     thumbnail: 'https://i.ytimg.com/vi/FSpNsvLyInQ/oar1.jpg'
   },
@@ -2968,25 +3537,16 @@ const CURATED_YT_SHORTS = [
     title: 'ANGAD 2: THE KHAGAD | Amit Saini Rohtakiya',
     tag: 'SHORTS',
     duration: 'Short',
-    views: 14,
+    views: 575,
     isShort: true,
     thumbnail: 'https://i.ytimg.com/vi/mrwHyQo9D08/oar1.jpg'
-  },
-  {
-    id: 'TYPrn2GZXto',
-    title: 'Raja Gujjar Fan Moment #Shorts',
-    tag: 'SHORTS',
-    duration: 'Short',
-    views: 1100,
-    isShort: true,
-    thumbnail: 'https://i.ytimg.com/vi/TYPrn2GZXto/oar1.jpg'
   },
   {
     id: 'YGtzhlbuAK0',
     title: 'Africa Tak Pahuncha Haryanvi Song DON! #Shorts',
     tag: 'SHORTS',
     duration: 'Short',
-    views: 686,
+    views: 762,
     isShort: true,
     thumbnail: 'https://i.ytimg.com/vi/YGtzhlbuAK0/oar1.jpg'
   }
@@ -3068,6 +3628,102 @@ function extractYtLockupVideos(obj, out = []) {
   return out;
 }
 
+function extractYtShortsLockups(obj, out = []) {
+  if (!obj || typeof obj !== 'object') return out;
+  if (obj.shortsLockupViewModel) {
+    const sl = obj.shortsLockupViewModel;
+    const vid = sl.onTap?.innertubeCommand?.reelWatchEndpoint?.videoId || '';
+    const title = decodeYtEntities(sl.overlayMetadata?.primaryText?.content || '');
+    const viewsText = sl.overlayMetadata?.secondaryText?.content || '';
+    const views = parseYoutubeViewCount(viewsText);
+    if (vid && title) {
+      out.push({
+        id: vid,
+        title,
+        views,
+        duration: 'Short',
+        isShort: true,
+        tag: views >= MIN_VISIBLE_YT_VIEWS ? 'MOST VIEWED' : 'SHORTS',
+        thumbnail: `https://i.ytimg.com/vi/${vid}/oar2.jpg`,
+      });
+    }
+  } else if (obj.reelItemRenderer?.videoId) {
+    const ri = obj.reelItemRenderer;
+    const title = decodeYtEntities(ri.headline?.simpleText || '');
+    const views = parseYoutubeViewCount(ri.viewCountText?.simpleText || '');
+    if (ri.videoId && title) {
+      out.push({
+        id: ri.videoId,
+        title,
+        views,
+        duration: 'Short',
+        isShort: true,
+        tag: views >= MIN_VISIBLE_YT_VIEWS ? 'MOST VIEWED' : 'SHORTS',
+        thumbnail: `https://i.ytimg.com/vi/${ri.videoId}/oar2.jpg`,
+      });
+    }
+  }
+  if (Array.isArray(obj)) {
+    for (const item of obj) extractYtShortsLockups(item, out);
+  } else {
+    for (const v of Object.values(obj)) extractYtShortsLockups(v, out);
+  }
+  return out;
+}
+
+async function fetchYoutubeTabWithPopular(tabUrl, isShortsTab) {
+  const result = { latest: [], popular: [], subscribers: null, videoCount: null };
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const htmlRes = await fetch(tabUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
+        'Accept-Language': 'en-US,en;q=0.9',
+      },
+    });
+    clearTimeout(timer);
+    if (!htmlRes.ok) return result;
+    const html = await htmlRes.text();
+    const subM = html.match(/([\d.,]+[KMB]?)\s+subscribers/i);
+    const vidM = html.match(/([\d.,]+[KMB]?)\s+videos/i);
+    if (subM?.[1]) result.subscribers = subM[1].replace(/\+?$/, '+');
+    if (vidM?.[1]) result.videoCount = vidM[1].replace(/\+?$/, '+');
+
+    const apiKey = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1];
+    const initMatch = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
+    if (!initMatch) return result;
+    const initData = JSON.parse(initMatch[1]);
+    const extractor = isShortsTab ? extractYtShortsLockups : extractYtLockupVideos;
+    result.latest = extractor(initData);
+
+    const popToken = findYtPopularChipToken(initData);
+    if (apiKey && popToken) {
+      const c2 = new AbortController();
+      const t2 = setTimeout(() => c2.abort(), 4000);
+      const popRes = await fetch(`https://www.youtube.com/youtubei/v1/browse?key=${apiKey}`, {
+        method: 'POST',
+        signal: c2.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
+        },
+        body: JSON.stringify({
+          context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
+          continuation: popToken,
+        }),
+      });
+      clearTimeout(t2);
+      if (popRes.ok) {
+        const popData = await popRes.json();
+        result.popular = extractor(popData);
+      }
+    }
+  } catch {}
+  return result;
+}
+
 function findYtPopularChipToken(obj) {
   if (!obj || typeof obj !== 'object') return null;
   if (obj.chipViewModel?.text === 'Popular') {
@@ -3107,12 +3763,6 @@ app.get('/api/youtube/videos', async (req, res) => {
   }
 
   let latestFromRss = [];
-  let popularFromChannel = [];
-  let latestFromChannel = [];
-  let liveSubscribers = '5.97K+';
-  let liveVideoCount = '633+';
-
-  // Fetch RSS + Channel Videos tab (with live Popular / Most Viewed continuation) in parallel
   const rssPromise = (async () => {
     try {
       const controller = new AbortController();
@@ -3142,7 +3792,7 @@ app.get('/api/youtube/videos', async (req, res) => {
             tag: isShort ? 'SHORTS' : (views >= MIN_VISIBLE_YT_VIEWS ? 'MOST VIEWED' : 'NEW RELEASE'),
             duration: isShort ? 'Short' : undefined,
             thumbnail: isShort
-              ? `https://i.ytimg.com/vi/${id}/oar1.jpg`
+              ? `https://i.ytimg.com/vi/${id}/oar2.jpg`
               : `https://i.ytimg.com/vi/${id}/hqdefault.jpg`
           };
         }).filter(Boolean).slice(0, 15);
@@ -3150,91 +3800,64 @@ app.get('/api/youtube/videos', async (req, res) => {
     } catch {}
   })();
 
-  const popularPromise = (async () => {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 4500);
-      const htmlRes = await fetch('https://www.youtube.com/@raoprime/videos', {
-        signal: controller.signal,
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
-          'Accept-Language': 'en-US,en;q=0.9',
-        },
-      });
-      clearTimeout(timer);
-      if (!htmlRes.ok) return;
-      const html = await htmlRes.text();
-      const subM = html.match(/([\d.,]+[KMB]?)\s+subscribers/i);
-      const vidM = html.match(/([\d.,]+[KMB]?)\s+videos/i);
-      if (subM?.[1]) liveSubscribers = subM[1].replace(/\+?$/, '+');
-      if (vidM?.[1]) liveVideoCount = vidM[1].replace(/\+?$/, '+');
+  const [videosTab, shortsTab] = await Promise.all([
+    fetchYoutubeTabWithPopular('https://www.youtube.com/@raoprime/videos', false),
+    fetchYoutubeTabWithPopular('https://www.youtube.com/@raoprime/shorts', true),
+    rssPromise,
+  ]);
 
-      const apiKey = (html.match(/"INNERTUBE_API_KEY":"([^"]+)"/) || [])[1];
-      const initMatch = html.match(/var ytInitialData = (\{[\s\S]*?\});<\/script>/);
-      if (!initMatch) return;
-      const initData = JSON.parse(initMatch[1]);
-      latestFromChannel = extractYtLockupVideos(initData);
+  const liveSubscribers = videosTab.subscribers || shortsTab.subscribers || '5.97K+';
+  const liveVideoCount = videosTab.videoCount || shortsTab.videoCount || '633+';
 
-      const popToken = findYtPopularChipToken(initData);
-      if (apiKey && popToken) {
-        const c2 = new AbortController();
-        const t2 = setTimeout(() => c2.abort(), 4000);
-        const popRes = await fetch(`https://www.youtube.com/youtubei/v1/browse?key=${apiKey}`, {
-          method: 'POST',
-          signal: c2.signal,
-          headers: {
-            'Content-Type': 'application/json',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36',
-          },
-          body: JSON.stringify({
-            context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'en', gl: 'IN' } },
-            continuation: popToken,
-          }),
-        });
-        clearTimeout(t2);
-        if (popRes.ok) {
-          const popData = await popRes.json();
-          popularFromChannel = extractYtLockupVideos(popData);
-        }
-      }
-    } catch {}
-  })();
-
-  await Promise.all([rssPromise, popularPromise]);
-
-  // Build authoritative Most Viewed leaderboard (sorted high -> low views, >= MIN_VISIBLE_YT_VIEWS)
-  const popularPool = new Map();
-  for (const item of [...popularFromChannel, ...latestFromChannel.filter(v => v.views >= MIN_VISIBLE_YT_VIEWS), ...latestFromRss.filter(v => !v.isShort && v.views >= MIN_VISIBLE_YT_VIEWS), ...CURATED_YT_MOST_VIEWED]) {
+  // Build Long Videos Most Viewed + Latest (clean dedup & sorting)
+  const longPopPool = new Map();
+  for (const item of [...videosTab.popular, ...videosTab.latest.filter(v => v.views >= MIN_VISIBLE_YT_VIEWS), ...latestFromRss.filter(v => !v.isShort && v.views >= MIN_VISIBLE_YT_VIEWS), ...CURATED_YT_MOST_VIEWED]) {
     if (!item?.id) continue;
-    const prev = popularPool.get(item.id);
-    if (!prev || item.views > prev.views) {
-      popularPool.set(item.id, item);
-    }
+    const prev = longPopPool.get(item.id);
+    if (!prev || item.views > prev.views) longPopPool.set(item.id, item);
   }
-  const mostViewed = Array.from(popularPool.values())
+  const longVideosMostViewed = Array.from(longPopPool.values())
     .filter(v => v.views >= MIN_VISIBLE_YT_VIEWS && !v.isShort)
     .sort((a, b) => b.views - a.views)
-    .slice(0, 8)
+    .slice(0, 10)
     .map((v, idx) => decorateYtItem({ ...v, tag: idx === 0 ? '#1 MOST VIEWED' : 'MOST VIEWED' }, idx + 1));
 
-  const mostViewedIds = new Set(mostViewed.map(v => v.id));
-
-  // Build Latest Releases list (view count hidden whenever < MIN_VISIBLE_YT_VIEWS)
-  const latestMap = new Map();
-  for (const item of [...latestFromChannel, ...latestFromRss.filter(v => !v.isShort), ...CURATED_YT_VIDEOS.filter(v => v.views < MIN_VISIBLE_YT_VIEWS)]) {
-    if (!item?.id || mostViewedIds.has(item.id)) continue;
-    if (!latestMap.has(item.id)) latestMap.set(item.id, decorateYtItem(item, null));
+  const longPopIds = new Set(longVideosMostViewed.map(v => v.id));
+  const longLatestMap = new Map();
+  for (const item of [...videosTab.latest, ...latestFromRss.filter(v => !v.isShort), ...CURATED_YT_VIDEOS.filter(v => v.views < MIN_VISIBLE_YT_VIEWS)]) {
+    if (!item?.id || longPopIds.has(item.id)) continue;
+    if (!longLatestMap.has(item.id)) longLatestMap.set(item.id, decorateYtItem({ ...item, isShort: false }, null));
   }
-  const latestVideos = Array.from(latestMap.values());
+  const longVideosLatest = Array.from(longLatestMap.values());
+
+  // Build Shorts Most Viewed (3M, 1.3M, 1.2M...) + Latest Shorts (low views hidden)
+  const shortsPopPool = new Map();
+  for (const item of [...shortsTab.popular, ...shortsTab.latest.filter(s => s.views >= MIN_VISIBLE_YT_VIEWS), ...latestFromRss.filter(s => s.isShort && s.views >= MIN_VISIBLE_YT_VIEWS), ...CURATED_YT_MOST_VIEWED_SHORTS]) {
+    if (!item?.id) continue;
+    const prev = shortsPopPool.get(item.id);
+    if (!prev || item.views > prev.views) shortsPopPool.set(item.id, { ...item, isShort: true });
+  }
+  const shortsMostViewed = Array.from(shortsPopPool.values())
+    .filter(s => s.views >= MIN_VISIBLE_YT_VIEWS)
+    .sort((a, b) => b.views - a.views)
+    .slice(0, 12)
+    .map((s, idx) => decorateYtItem({ ...s, isShort: true, tag: idx === 0 ? '#1 SHORT HIT' : 'MOST VIEWED' }, idx + 1));
+
+  const shortsPopIds = new Set(shortsMostViewed.map(s => s.id));
+  const shortsLatestMap = new Map();
+  for (const item of [...shortsTab.latest, ...latestFromRss.filter(s => s.isShort), ...CURATED_YT_SHORTS.filter(s => s.views < MIN_VISIBLE_YT_VIEWS)]) {
+    if (!item?.id || shortsPopIds.has(item.id)) continue;
+    if (!shortsLatestMap.has(item.id)) shortsLatestMap.set(item.id, decorateYtItem({ ...item, isShort: true }, null));
+  }
+  const shortsLatest = Array.from(shortsLatestMap.values());
 
   const videoMap = new Map();
-  for (const v of [...mostViewed, ...latestVideos]) {
+  for (const v of [...longVideosMostViewed, ...longVideosLatest]) {
     if (!videoMap.has(v.id)) videoMap.set(v.id, v);
   }
-
   const shortMap = new Map();
-  for (const item of [...latestFromRss.filter(v => v.isShort), ...CURATED_YT_SHORTS]) {
-    if (item?.id && !shortMap.has(item.id)) shortMap.set(item.id, decorateYtItem({ ...item, isShort: true }, null));
+  for (const s of [...shortsMostViewed, ...shortsLatest]) {
+    if (!shortMap.has(s.id)) shortMap.set(s.id, s);
   }
 
   const payload = {
@@ -3247,11 +3870,15 @@ app.get('/api/youtube/videos', async (req, res) => {
       subscribers: liveSubscribers,
       videoCount: liveVideoCount,
     },
-    mostViewed,
-    featured: mostViewed,
+    mostViewed: longVideosMostViewed,
+    longVideosMostViewed,
+    longVideosLatest,
+    shortsMostViewed,
+    shortsLatest,
+    featured: longVideosMostViewed,
     videos: Array.from(videoMap.values()),
     shorts: Array.from(shortMap.values()),
-    latest: latestVideos.length ? latestVideos : latestFromRss.map(v => decorateYtItem(v, null)),
+    latest: longVideosLatest.length ? longVideosLatest : latestFromRss.map(v => decorateYtItem(v, null)),
   };
   ytFeedCache = { fetchedAt: now, payload };
   res.json(payload);

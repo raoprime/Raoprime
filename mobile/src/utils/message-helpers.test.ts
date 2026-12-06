@@ -10,6 +10,7 @@ import {
   getDisplayName,
   isShortVideoItem,
   mergeChatMessages,
+  normalizeUsername,
   parseRoomCodeInput,
   resolveChatAttachment,
   searchMediaCatalog,
@@ -233,8 +234,19 @@ describe('Raoprime Ecosystem Mobile Helpers', () => {
         { id: 'hit2', title: 'Hit Two', views: 2800, thumbnail: 't' },
         { id: 'hit1', title: 'Hit One', views: 4100, thumbnail: 't' },
       ],
+      shorts: [
+        { id: 'sh_low', title: 'Fresh Soundcheck', views: 533, showViews: false, isShort: true, thumbnail: 't' },
+        { id: 'sh_hit2', title: 'Short Hit Two', views: 1300000, showViews: true, isShort: true, thumbnail: 't' },
+        { id: 'sh_hit1', title: 'Short Hit One', views: 3000000, showViews: true, isShort: true, thumbnail: 't' },
+      ],
       latest: [],
     });
     expect(ordered.videos.map((v) => v.id)).toEqual(['hit1', 'hit2', 'low1']);
+    expect(ordered.videosMostViewed.map((v) => v.id)).toEqual(['hit1', 'hit2']);
+    expect(ordered.videosLatest.map((v) => v.id)).toEqual(['low1']);
+    expect(ordered.shorts.map((s) => s.id)).toEqual(['sh_hit1', 'sh_hit2', 'sh_low']);
+    expect(ordered.shortsMostViewed.map((s) => s.id)).toEqual(['sh_hit1', 'sh_hit2']);
+    expect(ordered.shortsLatest.map((s) => s.id)).toEqual(['sh_low']);
+    expect(normalizeUsername(' @Arjun_Beats ')).toBe('arjun_beats');
   });
 });

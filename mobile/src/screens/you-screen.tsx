@@ -26,8 +26,10 @@ export function YouScreen() {
     profile,
     serverState,
     isServerOnline,
+    authUser,
     setActiveTab,
     setProfileEditorOpen,
+    setAuthSheetOpen,
     setWebSyncOpen,
     openSupportCenter,
     supportTickets,
@@ -91,7 +93,7 @@ export function YouScreen() {
               {profile.verified ? <VerifiedBadge size={16} color={Colors.accentBlue} /> : null}
             </View>
             <Text style={styles.handleLine}>
-              @{chatId}
+              @{authUser ? authUser.username : chatId}
               {profile.role ? ` · ${profile.role}` : ''}
             </Text>
           </View>
@@ -126,7 +128,21 @@ export function YouScreen() {
             accessibilityLabel="Copy room handle link"
           >
             <Text style={styles.actionBtnText} numberOfLines={1}>
-              Share studio ID
+              Share ID
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => {
+              triggerSelectionHaptic();
+              setAuthSheetOpen(true);
+            }}
+            style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={authUser ? `Signed in as ${authUser.username}` : 'Sign in or create account'}
+          >
+            <Text style={styles.actionBtnText} numberOfLines={1}>
+              {authUser ? `@${authUser.username}` : 'Sign in'}
             </Text>
           </Pressable>
         </View>
@@ -169,6 +185,27 @@ export function YouScreen() {
 
       {/* ── Support & Studio Section (Open Edge-to-Edge Rows) ──────────── */}
       <View style={styles.listSection}>
+        <Pressable
+          onPress={() => {
+            triggerSelectionHaptic();
+            setAuthSheetOpen(true);
+          }}
+          style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Manage username account and password"
+        >
+          <Feather name="user-check" size={20} color={authUser ? Colors.accentGreen : Colors.textPrimary} />
+          <View style={styles.rowTextWrap}>
+            <Text style={styles.rowTitle}>
+              {authUser ? `@${authUser.username} · Account` : 'Sign in / Create @username'}
+            </Text>
+            <Text style={styles.rowSub} numberOfLines={1}>
+              {authUser ? 'Password & cross-device chat sync active' : 'Sync studio chats across web & phone'}
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
+        </Pressable>
+
         <Pressable
           onPress={() => {
             triggerSelectionHaptic();

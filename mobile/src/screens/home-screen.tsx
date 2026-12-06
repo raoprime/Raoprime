@@ -60,6 +60,8 @@ export function HomeScreen() {
   } = useAudioStudio();
 
   const [filter, setFilter] = useState<HomeFilter>('All');
+  const [shortsTier, setShortsTier] = useState<'all' | 'mostViewed' | 'latest'>('all');
+  const [videoTier, setVideoTier] = useState<'all' | 'mostViewed' | 'latest'>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [menuVideo, setMenuVideo] = useState<YouTubeVideoItem | null>(null);
 
@@ -69,25 +71,42 @@ export function HomeScreen() {
     setRefreshing(false);
   };
 
-  const { videos, shorts } = useMemo(() => {
+  const { videos, shorts, videosMostViewed, videosLatest, shortsMostViewed, shortsLatest } = useMemo(() => {
     const split = splitYoutubeFeed(youtubeFeed);
+    const allShorts = split.shorts.length > 0 ? split.shorts : CURATED_SHORTS_FALLBACK;
     return {
       videos: split.videos,
-      shorts: split.shorts.length > 0 ? split.shorts : CURATED_SHORTS_FALLBACK,
+      shorts: allShorts,
+      videosMostViewed: split.videosMostViewed,
+      videosLatest: split.videosLatest,
+      shortsMostViewed: split.shortsMostViewed.length > 0
+        ? split.shortsMostViewed
+        : allShorts.filter((s) => (s.views ?? 0) >= 1000),
+      shortsLatest: split.shortsLatest,
     };
   }, [youtubeFeed]);
 
+  const displayedShorts = useMemo(() => {
+    if (shortsTier === 'mostViewed') return shortsMostViewed;
+    if (shortsTier === 'latest') return shortsLatest.length > 0 ? shortsLatest : shorts;
+    return shorts;
+  }, [shorts, shortsLatest, shortsMostViewed, shortsTier]);
+
   const filteredVideos = useMemo(() => {
+    let base = videos;
+    if (videoTier === 'mostViewed') base = videosMostViewed;
+    else if (videoTier === 'latest') base = videosLatest.length > 0 ? videosLatest : videos;
+
     if (filter === 'Live') {
-      return videos.filter(
+      return base.filter(
         (v) =>
           (v.tag ?? '').toLowerCase().includes('live') ||
           v.title.toLowerCase().includes('session') ||
           v.title.toLowerCase().includes('live'),
       );
     }
-    return videos;
-  }, [filter, videos]);
+    return base;
+  }, [filter, videoTier, videos, videosLatest, videosMostViewed]);
 
   const showQuickMixes = filter === 'All' || filter === 'Stems';
   const showShortsShelf = filter === 'All' || filter === 'Shorts';
@@ -207,7 +226,29 @@ export function HomeScreen() {
         {showShortsShelf && shorts.length > 0 ? (
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionHeading}>Portrait Clips</Text>
+              <View style={styles.sectionTitleGroup}>
+                <Text style={styles.sectionHeading}>Shorts</Text>
+                <View style={styles.tierRow}>
+                  {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
+                    const active = shortsTier === tier;
+                    const label = tier === 'all' ? 'All' : tier === 'mostViewed' ? 'Top' : 'Latest';
+                    return (
+                      <Pressable
+                        key={tier}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setShortsTier(tier);
+                        }}
+                        style={[styles.tierPill, active && styles.tierPillActive]}
+                      >
+                        <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
               <TactilePressable
                 onPress={() => setActiveShortIndex(0)}
                 style={styles.sectionAction}
@@ -224,12 +265,14 @@ export function HomeScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.shortsRow}
             >
-              {shorts.map((shortItem, idx) => (
+              {displayedShorts.map((shortItem) => {
+                const reelIdx = Math.max(0, shorts.findIndex((s) => s.id === shortItem.id));
+                return (
                 <TactilePressable
                   key={shortItem.id}
                   onPress={() => {
                     triggerSelectionHaptic();
-                    setActiveShortIndex(idx);
+                    setActiveShortIndex(reelIdx);
                   }}
                   style={styles.shortCardOuter}
                   accessibilityRole="button"
@@ -258,7 +301,8 @@ export function HomeScreen() {
                     {shortItem.title}
                   </Text>
                 </TactilePressable>
-              ))}
+                );
+              })}
             </ScrollView>
           </View>
         ) : null}
@@ -282,9 +326,31 @@ export function HomeScreen() {
         {showVideosFeed ? (
           <View style={styles.videoFeedBlock}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionHeading}>
-                {filter === 'Live' ? 'Live Sessions' : 'Studio Videos'}
-              </Text>
+              <View style={styles.sectionTitleGroup}>
+                <Text style={styles.sectionHeading}>
+                  {filter === 'Live' ? 'Live Sessions' : 'Studio Videos'}
+                </Text>
+                <View style={styles.tierRow}>
+                  {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
+                    const active = videoTier === tier;
+                    const label = tier === 'all' ? 'All' : tier === 'mostViewed' ? 'Top' : 'Latest';
+                    return (
+                      <Pressable
+                        key={tier}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setVideoTier(tier);
+                        }}
+                        style={[styles.tierPill, active && styles.tierPillActive]}
+                      >
+                        <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
+                          {label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
               <Text style={styles.sectionMetaText}>{filteredVideos.length} releases</Text>
             </View>
 
@@ -517,6 +583,36 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
+  },
+  sectionTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flexShrink: 1,
+  },
+  tierRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  tierPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3.5,
+    borderRadius: 999,
+    backgroundColor: Colors.surfaceElevated,
+  },
+  tierPillActive: {
+    backgroundColor: Colors.accentWhite,
+  },
+  tierPillText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 11,
+    color: Colors.textSecondary,
+  },
+  tierPillTextActive: {
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.background,
   },
   sectionHeading: {
     fontFamily: Fonts.displaySemiBold,

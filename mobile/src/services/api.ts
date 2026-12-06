@@ -503,3 +503,125 @@ export async function updateSupportTicketStatus(
     15000,
   );
 }
+
+export interface AuthSessionResponse {
+  success: boolean;
+  token?: string;
+  user?: {
+    id: string;
+    username: string;
+    displayName?: string | null;
+    role?: string | null;
+    chatId: string;
+    photoUrl?: string | null;
+    verified?: boolean;
+    createdAt?: string;
+  };
+  profile?: {
+    chatId?: string;
+    name?: string | null;
+    role?: string | null;
+    bio?: string | null;
+    photoUrl?: string | null;
+  };
+  error?: string;
+}
+
+export async function checkUsernameAvailable(
+  baseUrl: string,
+  username: string,
+): Promise<{ success: boolean; valid: boolean; available: boolean; normalized: string; reason?: string }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/auth/check-username?username=${encodeURIComponent(username)}`,
+    { method: 'GET' },
+    10000,
+  );
+}
+
+export async function registerUserAccount(
+  baseUrl: string,
+  payload: { username: string; password: string; displayName?: string; role?: string; linkGuestChatId?: string },
+): Promise<AuthSessionResponse> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/auth/register`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    18000,
+  );
+}
+
+export async function loginUserAccount(
+  baseUrl: string,
+  payload: { username: string; password: string },
+): Promise<AuthSessionResponse> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/auth/login`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+    18000,
+  );
+}
+
+export async function fetchCurrentAuthUser(
+  baseUrl: string,
+  token: string,
+): Promise<AuthSessionResponse> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/auth/me`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    },
+    12000,
+  );
+}
+
+export async function logoutUserAccount(
+  baseUrl: string,
+  token?: string | null,
+): Promise<{ success: boolean }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/auth/logout`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({}),
+    },
+    10000,
+  );
+}
+
+export async function changeUserPassword(
+  baseUrl: string,
+  token: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<AuthSessionResponse> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/auth/change-password`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    },
+    15000,
+  );
+}

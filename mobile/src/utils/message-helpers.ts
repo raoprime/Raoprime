@@ -120,18 +120,40 @@ export function isShortVideoItem(item: YouTubeVideoItem): boolean {
   return tag.includes('short') || title.includes('#short') || dur === 'short';
 }
 
+export function normalizeUsername(raw: string): string {
+  return String(raw || '').trim().toLowerCase().replace(/^@+/, '');
+}
+
 export function splitYoutubeFeed(feed: YouTubeFeedResponse | null | undefined): {
   videos: YouTubeVideoItem[];
   shorts: YouTubeVideoItem[];
+  videosMostViewed: YouTubeVideoItem[];
+  videosLatest: YouTubeVideoItem[];
+  shortsMostViewed: YouTubeVideoItem[];
+  shortsLatest: YouTubeVideoItem[];
 } {
-  if (!feed) return { videos: [], shorts: [] };
+  if (!feed) {
+    return {
+      videos: [],
+      shorts: [],
+      videosMostViewed: [],
+      videosLatest: [],
+      shortsMostViewed: [],
+      shortsLatest: [],
+    };
+  }
   const videoMap = new Map<string, YouTubeVideoItem>();
   const shortMap = new Map<string, YouTubeVideoItem>();
 
-  for (const item of [...(feed.mostViewed ?? []), ...(feed.videos ?? [])]) {
+  for (const item of [
+    ...(feed.longVideosMostViewed ?? []),
+    ...(feed.mostViewed ?? []),
+    ...(feed.videos ?? []),
+    ...(feed.longVideosLatest ?? []),
+  ]) {
     if (item?.id && !videoMap.has(item.id)) videoMap.set(item.id, { ...item, isShort: false });
   }
-  for (const item of feed.shorts ?? []) {
+  for (const item of [...(feed.shortsMostViewed ?? []), ...(feed.shorts ?? []), ...(feed.shortsLatest ?? [])]) {
     if (item?.id && !shortMap.has(item.id)) shortMap.set(item.id, { ...item, isShort: true });
   }
   for (const item of [...(feed.featured ?? []), ...(feed.latest ?? [])]) {
@@ -144,15 +166,26 @@ export function splitYoutubeFeed(feed: YouTubeFeedResponse | null | undefined): 
   }
 
   const allVideos = Array.from(videoMap.values());
-  const popularFirst = allVideos
+  const videosMostViewed = allVideos
     .filter((v) => (v.views ?? 0) >= 1000)
     .sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
-  const popularIds = new Set(popularFirst.map((v) => v.id));
-  const restLatest = allVideos.filter((v) => !popularIds.has(v.id));
+  const popularVideoIds = new Set(videosMostViewed.map((v) => v.id));
+  const videosLatest = allVideos.filter((v) => !popularVideoIds.has(v.id));
+
+  const allShorts = Array.from(shortMap.values());
+  const shortsMostViewed = allShorts
+    .filter((s) => (s.views ?? 0) >= 1000)
+    .sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
+  const popularShortIds = new Set(shortsMostViewed.map((s) => s.id));
+  const shortsLatest = allShorts.filter((s) => !popularShortIds.has(s.id));
 
   return {
-    videos: [...popularFirst, ...restLatest],
-    shorts: Array.from(shortMap.values()),
+    videos: [...videosMostViewed, ...videosLatest],
+    shorts: [...shortsMostViewed, ...shortsLatest],
+    videosMostViewed,
+    videosLatest,
+    shortsMostViewed,
+    shortsLatest,
   };
 }
 

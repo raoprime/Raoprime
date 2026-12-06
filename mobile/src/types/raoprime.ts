@@ -44,10 +44,25 @@ export interface YouTubeFeedResponse {
   success: boolean;
   channel: YouTubeChannelInfo;
   mostViewed?: YouTubeVideoItem[];
+  longVideosMostViewed?: YouTubeVideoItem[];
+  longVideosLatest?: YouTubeVideoItem[];
+  shortsMostViewed?: YouTubeVideoItem[];
+  shortsLatest?: YouTubeVideoItem[];
   featured: YouTubeVideoItem[];
   videos?: YouTubeVideoItem[];
   shorts?: YouTubeVideoItem[];
   latest: YouTubeVideoItem[];
+}
+
+export interface AuthUser {
+  id: string;
+  username: string;
+  displayName?: string | null;
+  role?: string | null;
+  chatId: string;
+  photoUrl?: string | null;
+  verified?: boolean;
+  createdAt?: string;
 }
 
 export interface ReplyQuote {

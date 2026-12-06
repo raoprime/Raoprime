@@ -18,6 +18,59 @@
   <link rel="stylesheet" href="/assets/app.css">
   <script src="https://unpkg.com/lucide@latest"></script>
 
+  <style id="ytStudioMotion">
+    /* Smooth YouTube-grade dark scrolling, tactile cards & Shorts rails */
+    html { scroll-behavior: smooth; scrollbar-color: #3a3a40 #0f0f0f; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f0f0f; }
+    ::-webkit-scrollbar-thumb { background: #303036; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #4a4a52; }
+
+    #ytScrollProgress {
+      position: fixed; top: 0; left: 0; height: 2px; width: 0%;
+      z-index: 80; pointer-events: none;
+      background: linear-gradient(90deg, #ff0033 0%, #ff6b35 60%, #ffd54f 100%);
+      transition: width 80ms linear;
+    }
+
+    @keyframes ytCardRise {
+      from { opacity: 0; transform: translateY(14px) scale(0.985); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .yt-popular-row, .yt-latest-row, .yt-short-card {
+      animation: ytCardRise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      animation-delay: calc(var(--yt-idx, 0) * 45ms);
+    }
+    .yt-shorts-rail {
+      display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 14px;
+      scroll-snap-type: x mandatory; scroll-behavior: smooth;
+      scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .yt-shorts-rail::-webkit-scrollbar { display: none; }
+    .yt-short-card {
+      scroll-snap-align: start; flex: 0 0 168px;
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 220ms ease, box-shadow 240ms ease;
+    }
+    @media (min-width: 640px) { .yt-short-card { flex: 0 0 194px; } }
+    .yt-short-card:hover { transform: translateY(-4px); }
+    .yt-short-card-top {
+      box-shadow: 0 12px 32px -12px rgba(255, 0, 51, 0.28);
+    }
+
+    section[data-yt-reveal] {
+      opacity: 0; transform: translateY(18px);
+      transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1), transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    section[data-yt-reveal].yt-revealed {
+      opacity: 1; transform: translateY(0);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      section[data-yt-reveal] { opacity: 1; transform: none; transition: none; }
+      .yt-popular-row, .yt-latest-row, .yt-short-card { animation: none; }
+    }
+  </style>
+
   <style>
     :root {
       --yt-bg-base: #0F0F0F;
@@ -199,10 +252,10 @@
         <a href="#demodrop" class="press-btn inline-flex items-center px-4 py-1.5 sm:py-2 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-xs font-medium whitespace-nowrap">
           Drop Demo
         </a>
-        <button type="button" id="navUserProfileBtn" onclick="openHomeProfileModal()" class="press-btn inline-flex items-center gap-2 pl-1 pr-1 sm:pr-3 py-1 rounded-full bg-[#212225] hover:bg-[#2E3035] border border-white/[0.08] text-xs font-medium text-[#F1F1F1] whitespace-nowrap cursor-pointer shrink-0" title="Your artist profile" aria-label="User Profile">
+        <button type="button" id="navUserProfileBtn" onclick="openHomeProfileModal()" class="press-btn inline-flex items-center gap-2 pl-1 pr-2.5 sm:pr-3 py-1 rounded-full bg-[#212225] hover:bg-[#2E3035] border border-white/[0.08] text-xs font-medium text-[#F1F1F1] whitespace-nowrap cursor-pointer shrink-0" title="Sign in or edit artist profile" aria-label="User Profile">
           <img id="homeNavAvatarImg" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Avatar" class="w-6 h-6 rounded-full object-cover hidden">
           <span id="homeNavAvatarInitial" class="w-6 h-6 rounded-full bg-[#18181E] border border-white/20 text-[#F4F4F6] text-[11px] font-semibold flex items-center justify-center">G</span>
-          <span id="homeNavUserName" class="hidden sm:inline max-w-[90px] truncate">Profile</span>
+          <span id="homeNavUserName" class="hidden sm:inline max-w-[110px] truncate">Sign in</span>
         </button>
       </div>
 
@@ -261,8 +314,8 @@
             <div class="text-xs text-[#8E918F] mt-0.5">Studio &amp; mix fee</div>
           </div>
           <div>
-            <div id="heroYtMetricVal" class="font-display text-2xl sm:text-[28px] font-medium text-[#F1F1F1] tabular-nums">5.95K+</div>
-            <div id="heroYtMetricSub" class="text-xs text-[#8E918F] mt-0.5">627+ YouTube videos</div>
+            <div id="heroYtMetricVal" class="font-display text-2xl sm:text-[28px] font-medium text-[#F1F1F1] tabular-nums">5.97K+</div>
+            <div id="heroYtMetricSub" class="text-xs text-[#8E918F] mt-0.5">633+ YouTube videos</div>
           </div>
         </div>
       </div>
@@ -747,6 +800,97 @@
         </div>
       </div>
 
+      <!-- 3. YOUTUBE SHORTS SHELF (9:16 Most Viewed Leaderboard + Latest Shorts without low counts) -->
+      <div id="ytShortsSection" class="pt-7 border-t border-white/[0.08] space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#FF0033]/18 border border-[#FF0033]/35 text-[#FF3B5C] shrink-0">
+              <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.77 10.32c-.77-.32-1.2-.5-1.2-.5L18 9.06c1.84-.96 2.53-3.23 1.56-5.06s-3.24-2.53-5.07-1.56L6 6.94c-1.29.68-2.07 2.04-2 3.49.07 1.42.93 2.67 2.22 3.25.03.01 1.2.5 1.2.5L6 14.93c-1.83.97-2.53 3.24-1.56 5.07.97 1.83 3.24 2.53 5.07 1.56l8.5-4.5c1.29-.68 2.06-2.04 1.99-3.49-.07-1.42-.94-2.68-2.23-3.25zM10 14.65v-5.3L15 12l-5 2.65z"/></svg>
+            </span>
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="font-display text-lg sm:text-xl font-medium text-[#F1F1F1]">Shorts</h3>
+                <span class="px-2 py-0.5 rounded-full bg-[#FF0033]/15 border border-[#FF0033]/30 text-[10px] font-bold uppercase tracking-wider text-[#FF8A80]">Top Hits</span>
+              </div>
+              <p class="text-xs text-[#8E918F]">Most viewed reels spotlighted first · low view counts hidden on latest</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="ytShortsTabAll" onclick="switchShortsTab('all')" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-all">All Shorts</button>
+            <button type="button" id="ytShortsTabMost" onclick="switchShortsTab('mostViewed')" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#272727] hover:bg-[#3A3A3A] text-[#F1F1F1] cursor-pointer transition-all">Most Viewed</button>
+            <button type="button" id="ytShortsTabLatest" onclick="switchShortsTab('latest')" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#272727] hover:bg-[#3A3A3A] text-[#F1F1F1] cursor-pointer transition-all">Latest</button>
+            <div class="hidden sm:flex items-center gap-1.5 ml-1">
+              <button type="button" onclick="scrollShortsRail(-1)" class="w-8 h-8 rounded-full bg-[#212124] hover:bg-[#323238] border border-white/[0.08] text-[#E4E4E7] flex items-center justify-center cursor-pointer" aria-label="Scroll shorts left">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <button type="button" onclick="scrollShortsRail(1)" class="w-8 h-8 rounded-full bg-[#212124] hover:bg-[#323238] border border-white/[0.08] text-[#E4E4E7] flex items-center justify-center cursor-pointer" aria-label="Scroll shorts right">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Most Viewed Shorts Carousel (Highlighted 3M, 1.3M, 1.2M...) -->
+        <div id="ytShortsMostWrap" class="space-y-2.5">
+          <div id="ytShortsMostList" class="yt-shorts-rail">
+            <button type="button" style="--yt-idx:0" onclick="openVideoModal('Amit Saini Rohtakiya New Song', 'https://www.youtube.com/embed/c-k2aNgnpdY?autoplay=1', true)" class="yt-short-card yt-short-card-top group text-left cursor-pointer focus:outline-none">
+              <div class="relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#141418] ring-1 ring-[#FF6B35]/40">
+                <img src="https://i.ytimg.com/vi/c-k2aNgnpdY/hqdefault.jpg" alt="Amit Saini Rohtakiya New Song" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"></div>
+                <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 border border-[#FF6B35]/50 text-[10px] font-bold text-[#FFD54F]">#01 · 3M views</span>
+                <span class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"><span class="w-11 h-11 rounded-full bg-black/80 border border-white/25 text-white flex items-center justify-center"><i data-lucide="play" class="w-4 h-4 fill-current ml-0.5"></i></span></span>
+                <div class="absolute bottom-2.5 inset-x-2.5 space-y-1">
+                  <div class="text-xs font-semibold text-white line-clamp-2 leading-snug">Amit Saini Rohtakiya New Song</div>
+                </div>
+              </div>
+            </button>
+            <button type="button" style="--yt-idx:1" onclick="openVideoModal('Amit Saini Rohtakiya #amitsainirohtakiya', 'https://www.youtube.com/embed/xN-MwDYmjOg?autoplay=1', true)" class="yt-short-card group text-left cursor-pointer focus:outline-none">
+              <div class="relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#141418] ring-1 ring-white/[0.12]">
+                <img src="https://i.ytimg.com/vi/xN-MwDYmjOg/hqdefault.jpg" alt="Amit Saini Rohtakiya Short" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"></div>
+                <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 border border-white/20 text-[10px] font-bold text-white">#02 · 1.3M views</span>
+                <div class="absolute bottom-2.5 inset-x-2.5"><div class="text-xs font-semibold text-white line-clamp-2 leading-snug">Amit Saini Rohtakiya #amitsainirohtakiya</div></div>
+              </div>
+            </button>
+            <button type="button" style="--yt-idx:2" onclick="openVideoModal('Gola Barud | Amit Saini Rohtakiya', 'https://www.youtube.com/embed/2fiiRg7hw8M?autoplay=1', true)" class="yt-short-card group text-left cursor-pointer focus:outline-none">
+              <div class="relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#141418] ring-1 ring-white/[0.12]">
+                <img src="https://i.ytimg.com/vi/2fiiRg7hw8M/hqdefault.jpg" alt="Gola Barud" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"></div>
+                <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 border border-white/20 text-[10px] font-bold text-white">#03 · 1.2M views</span>
+                <div class="absolute bottom-2.5 inset-x-2.5"><div class="text-xs font-semibold text-white line-clamp-2 leading-snug">Gola Barud | Amit Saini Rohtakiya</div></div>
+              </div>
+            </button>
+            <button type="button" style="--yt-idx:3" onclick="openVideoModal('Chora Gaam Aala', 'https://www.youtube.com/embed/jJM4ZClPOhU?autoplay=1', true)" class="yt-short-card group text-left cursor-pointer focus:outline-none">
+              <div class="relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#141418] ring-1 ring-white/[0.1]">
+                <img src="https://i.ytimg.com/vi/jJM4ZClPOhU/hqdefault.jpg" alt="Chora Gaam Aala" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"></div>
+                <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/80 border border-white/15 text-[10px] font-bold text-[#E4E4E7]">512K views</span>
+                <div class="absolute bottom-2.5 inset-x-2.5"><div class="text-xs font-semibold text-white line-clamp-2 leading-snug">Chora Gaam Aala</div></div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Latest Shorts Shelf (Strictly hides view counts below 1,000) -->
+        <div id="ytShortsLatestWrap" class="pt-3 border-t border-white/[0.06] space-y-2.5">
+          <div class="flex items-center justify-between text-xs text-[#8E918F]">
+            <span class="font-medium text-[#E4E4E7]">Latest Shorts</span>
+            <span>@raoprime/shorts</span>
+          </div>
+          <div id="ytShortsLatestList" class="yt-shorts-rail">
+            <button type="button" style="--yt-idx:0" onclick="openVideoModal('Live Soundcheck Cut', 'https://www.youtube.com/embed/FSpNsvLyInQ?autoplay=1', true)" class="yt-short-card group text-left cursor-pointer focus:outline-none">
+              <div class="relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#141418] ring-1 ring-white/[0.08]">
+                <img src="https://i.ytimg.com/vi/FSpNsvLyInQ/hqdefault.jpg" alt="Latest Studio Short" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300">
+                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"></div>
+                <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#D4D4D8]">SHORT</span>
+                <div class="absolute bottom-2.5 inset-x-2.5"><div class="text-xs font-medium text-[#F1F1F1] line-clamp-2 leading-snug">Live Soundcheck Cut · @raoprime</div></div>
+              </div>
+            </button>
+          </div>
+        </div>
+      </div>
+
     </div>
   </section>
 
@@ -940,7 +1084,7 @@
         <div class="md:col-span-3 space-y-3">
           <div class="text-xs font-medium text-[#F1F1F1]">Studio Operations</div>
           <ul class="space-y-2 text-xs text-[#8E918F]">
-            <li><a href="/download/android" download="Raoprime-v4.0.1.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
+            <li><a href="/download/android" download="Raoprime-v4.1.0.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
             <li><button type="button" onclick="openHomeSupportModal()" class="hover:text-[#F1F1F1] transition-colors cursor-pointer text-left">Priority Studio Support</button></li>
             <li><a href="/admin" class="hover:text-[#F1F1F1] transition-colors">Producer Desk Login</a></li>
             <li><a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="hover:text-[#F1F1F1] transition-colors">Watch Live Sessions</a></li>
@@ -986,20 +1130,23 @@
   <!-- 11. VIDEO LIGHTBOX & TOAST                               -->
   <!-- ======================================================== -->
   <div id="videoLightboxModal" onclick="if(event.target === this) closeVideoModal()" class="fixed inset-0 bg-black/95 backdrop-blur-md z-50 hidden flex flex-col items-center justify-center p-4">
-    <div class="w-full max-w-4xl space-y-3">
-      <div class="flex items-center justify-between text-[#F1F1F1]">
-        <h4 id="videoModalTitle" class="text-sm font-bold truncate">YouTube Video</h4>
-        <button type="button" onclick="closeVideoModal()" class="p-1.5 rounded-full bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] cursor-pointer" aria-label="Close modal">
+    <div id="videoModalDialog" class="w-full max-w-4xl space-y-3 transition-all duration-200">
+      <div class="flex items-center justify-between gap-3 text-[#F1F1F1]">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="videoModalBadge" class="hidden px-2 py-0.5 rounded-md bg-[#FF0033] text-[10px] font-bold uppercase tracking-wider text-white shrink-0">Shorts</span>
+          <h4 id="videoModalTitle" class="text-sm font-bold truncate">YouTube Video</h4>
+        </div>
+        <button type="button" onclick="closeVideoModal()" class="p-1.5 rounded-full bg-[#272727] hover:bg-[#3F3F3F] text-[#F1F1F1] cursor-pointer shrink-0" aria-label="Close modal">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div class="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-2xl">
+      <div id="videoIframeWrap" class="w-full aspect-video rounded-xl overflow-hidden bg-black shadow-2xl ring-1 ring-white/[0.1]">
         <iframe id="videoIframe" class="w-full h-full" src="" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
       </div>
     </div>
   </div>
 
-  <!-- Home Artist Profile Modal -->
+  <!-- Home Artist Profile & @username Account Modal -->
   <div id="homeProfileModal" onclick="if(event.target === this) closeHomeProfileModal()" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 sm:p-4">
     <div class="yt-surface-card w-full max-w-md rounded-3xl overflow-hidden flex flex-col max-h-[90dvh]">
       <div class="px-5 py-4 bg-[#16161B] border-b border-white/[0.08] flex items-center justify-between gap-3">
@@ -1013,7 +1160,10 @@
             <input id="homeAvatarFileInput" type="file" accept="image/*" class="hidden" onchange="handleHomeAvatarUpload(this)">
           </div>
           <div class="min-w-0">
-            <h3 id="homePreviewName" class="font-display text-base font-bold text-[#F1F1F1] truncate">Guest Artist</h3>
+            <div class="flex items-center gap-1.5">
+              <h3 id="homePreviewName" class="font-display text-base font-bold text-[#F1F1F1] truncate">Guest Artist</h3>
+              <span id="homeAuthStatusChip" class="hidden px-2 py-0.5 rounded-full bg-[#2BA640]/15 border border-[#2BA640]/35 text-[10px] font-semibold text-[#6EE7B7]">Account</span>
+            </div>
             <p id="homePreviewHandle" class="text-xs text-[#AAAAAA] truncate">@studio</p>
             <button type="button" id="homeRemovePhotoBtn" onclick="removeHomeProfilePhoto()" class="hidden text-[11px] font-medium text-[#F2B8B5] hover:underline cursor-pointer mt-0.5">Remove photo</button>
           </div>
@@ -1022,6 +1172,56 @@
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
+
+      <!-- Segmented Mode Bar: Profile vs Sign In / Create @username -->
+      <div class="px-5 pt-3 pb-2 bg-[#141418] border-b border-white/[0.06] flex items-center gap-1.5">
+        <button type="button" id="homeTabProfileBtn" onclick="switchHomeModalTab('profile')" class="flex-1 py-1.5 rounded-xl text-xs font-semibold bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-all">Artist Profile</button>
+        <button type="button" id="homeTabLoginBtn" onclick="switchHomeModalTab('login')" class="flex-1 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white cursor-pointer transition-all">Sign in</button>
+        <button type="button" id="homeTabRegisterBtn" onclick="switchHomeModalTab('register')" class="flex-1 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white cursor-pointer transition-all">Create @id</button>
+      </div>
+
+      <!-- Auth Form: Sign in / Register @username + password -->
+      <form id="homeAuthForm" onsubmit="submitHomeAuth(event)" class="hidden p-5 space-y-3.5 overflow-y-auto">
+        <p id="homeAuthSubtitle" class="text-xs text-[#AAAAAA] leading-relaxed">
+          Sign in with your unique <span class="text-[#F1F1F1] font-medium">@username</span> and password to sync chats and studio identity across Web and Android.
+        </p>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label for="authUsernameInput" class="text-xs font-medium text-[#CCCCCC]">Username</label>
+            <span id="authUsernameStatus" class="text-[11px] font-medium text-[#8E918F]"></span>
+          </div>
+          <div class="yt-recessed-well rounded-xl px-3.5 py-2.5 flex items-center gap-1.5 focus-within:border-[#3EA6FF]">
+            <span class="text-sm font-semibold text-[#8E918F]">@</span>
+            <input id="authUsernameInput" type="text" autocomplete="username" maxlength="24" placeholder="arjun_beats" oninput="onHomeUsernameInput()" class="flex-1 bg-transparent text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+          </div>
+        </div>
+
+        <div id="authDisplayNameGroup" class="hidden space-y-1.5">
+          <label for="authDisplayNameInput" class="text-xs font-medium text-[#CCCCCC] block">Display name (optional)</label>
+          <input id="authDisplayNameInput" type="text" maxlength="80" placeholder="e.g. Arjun Verma" class="yt-recessed-well w-full rounded-xl px-3.5 py-2.5 text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none focus:border-[#3EA6FF]">
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="authPasswordInput" class="text-xs font-medium text-[#CCCCCC] block">Password</label>
+          <div class="yt-recessed-well rounded-xl px-3.5 py-2.5 flex items-center gap-2 focus-within:border-[#3EA6FF]">
+            <input id="authPasswordInput" type="password" autocomplete="current-password" maxlength="128" placeholder="At least 8 characters" class="flex-1 bg-transparent text-sm text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+            <button type="button" onclick="togglePasswordEye('authPasswordInput')" class="text-[11px] text-[#AAAAAA] hover:text-white cursor-pointer shrink-0">Show</button>
+          </div>
+        </div>
+
+        <label id="authLinkChatRow" class="hidden items-center gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/[0.06] cursor-pointer">
+          <input id="authLinkChatCheck" type="checkbox" checked class="rounded border-white/20 bg-black text-[#3EA6FF]">
+          <span class="text-xs text-[#CCCCCC]">Keep &amp; link my current studio chat room</span>
+        </label>
+
+        <p id="homeAuthError" class="hidden text-xs text-[#F2B8B5] bg-[#5F1B1B]/40 border border-[#F2B8B5]/25 rounded-xl px-3 py-2"></p>
+
+        <div class="pt-1 flex items-center justify-end gap-2.5">
+          <button type="button" onclick="closeHomeProfileModal()" class="px-4 py-2 rounded-full bg-white/[0.07] hover:bg-white/[0.12] text-xs font-medium text-[#E4E4E7] cursor-pointer">Cancel</button>
+          <button type="submit" id="homeAuthSubmitBtn" class="press-btn px-5 py-2 rounded-full bg-[#3EA6FF] hover:bg-[#65B8FF] text-[#0F0F0F] text-xs font-semibold cursor-pointer">Sign in</button>
+        </div>
+      </form>
 
       <form id="homeProfileForm" onsubmit="saveHomeProfile(event)" class="p-5 space-y-3.5 overflow-y-auto">
         <div class="space-y-1.5">
@@ -1063,7 +1263,7 @@
             <div id="homeSyncRoomCode" class="text-[11px] text-[#AAAAAA] truncate">@studio</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <a href="/download/android" download="Raoprime-v4.0.1.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
+            <a href="/download/android" download="Raoprime-v4.1.0.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
             <button type="button" onclick="copyHomeSyncRoomCode()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#3EA6FF] cursor-pointer shrink-0">Copy Room ID</button>
           </div>
         </div>
@@ -1730,14 +1930,19 @@
       if (latSec) latSec.classList.toggle('pt-6', mode === 'all');
 
       if (!ytFeedData) return;
-      const popular = (ytFeedData.mostViewed || ytFeedData.featured || [])
-        .filter(v => Number(v.views || 0) >= YT_VIEW_THRESHOLD)
+      const popular = (ytFeedData.longVideosMostViewed || ytFeedData.mostViewed || ytFeedData.featured || [])
+        .filter(v => Number(v.views || 0) >= YT_VIEW_THRESHOLD && !v.isShort)
         .sort((a, b) => Number(b.views || 0) - Number(a.views || 0))
         .slice(0, mode === 'mostViewed' ? 8 : 5);
-      const latest = (ytFeedData.latest || []).filter(v => !v.isShort).slice(0, mode === 'latest' ? 10 : 6);
+      const latest = (ytFeedData.longVideosLatest || ytFeedData.latest || [])
+        .filter(v => !v.isShort)
+        .slice(0, mode === 'latest' ? 10 : 6);
 
       if (popular.length) popList.innerHTML = renderMostViewedRows(popular);
       if (latest.length) latList.innerHTML = renderLatestRows(latest);
+      if (typeof renderYoutubeShortsSection === 'function') {
+        renderYoutubeShortsSection(activeShortsMode);
+      }
     }
 
     let islandDismissed = false;
@@ -1911,7 +2116,20 @@
       }
     }
 
-    function openVideoModal(title, embedUrl) {
+    function openVideoModal(title, embedUrl, isShort) {
+      const dialog = document.getElementById('videoModalDialog');
+      const wrap = document.getElementById('videoIframeWrap');
+      const badge = document.getElementById('videoModalBadge');
+      if (dialog && wrap) {
+        if (isShort) {
+          dialog.className = 'w-full max-w-[390px] space-y-3 transition-all duration-200';
+          wrap.className = 'w-full aspect-[9/16] max-h-[80vh] rounded-2xl overflow-hidden bg-black shadow-2xl ring-1 ring-white/[0.14] mx-auto';
+        } else {
+          dialog.className = 'w-full max-w-4xl space-y-3 transition-all duration-200';
+          wrap.className = 'w-full aspect-video rounded-xl overflow-hidden bg-black shadow-2xl ring-1 ring-white/[0.1]';
+        }
+      }
+      if (badge) badge.classList.toggle('hidden', !isShort);
       document.getElementById('videoModalTitle').textContent = title;
       document.getElementById('videoIframe').src = embedUrl;
       document.getElementById('videoLightboxModal').classList.remove('hidden');
@@ -1970,15 +2188,19 @@
       setAv('homeNavAvatarImg', 'homeNavAvatarInitial', homeProfileState.photoUrl);
       setAv('homeModalAvatarImg', 'homeModalAvatarInitial', activePhoto);
 
+      const authHandle = (typeof homeAuthUser !== 'undefined' && homeAuthUser && homeAuthUser.username)
+        ? ('@' + homeAuthUser.username)
+        : '';
       const navName = document.getElementById('homeNavUserName');
-      if (navName) navName.textContent = homeProfileState.name ? displayName : 'Profile';
+      if (navName) navName.textContent = authHandle || (homeProfileState.name ? displayName : 'Sign in');
 
       const prevName = document.getElementById('homePreviewName');
       const prevHandle = document.getElementById('homePreviewHandle');
       const syncCodeEl = document.getElementById('homeSyncRoomCode');
       const rmBtn = document.getElementById('homeRemovePhotoBtn');
+      const shownHandle = authHandle || ('@' + roomId);
       if (prevName) prevName.textContent = displayName;
-      if (prevHandle) prevHandle.textContent = (homeProfileState.role && homeProfileState.name) ? (homeProfileState.role + ' · @' + roomId) : ('@' + roomId);
+      if (prevHandle) prevHandle.textContent = (homeProfileState.role && homeProfileState.name) ? (homeProfileState.role + ' · ' + shownHandle) : shownHandle;
       if (syncCodeEl) syncCodeEl.textContent = '@' + roomId + ' · Paste in Raoprime App → You';
       if (rmBtn) rmBtn.classList.toggle('hidden', !activePhoto);
 
@@ -2156,7 +2378,7 @@
             description: document.getElementById('hsDescription').value.trim(),
             contact: homeProfileState.email || homeProfileState.phoneNumber || '',
             escalateToChat: true,
-            diagnostics: { platform: 'web', appVersion: '4.0.1', serverMode: 'production', wsStatus: 'web' }
+            diagnostics: { platform: 'web', appVersion: '4.1.0', serverMode: 'production', wsStatus: 'web' }
           })
         });
         const d = await res.json();
@@ -2171,6 +2393,376 @@
         if (btn) { btn.disabled = false; btn.textContent = 'Submit Ticket'; }
       }
     }
+
+    // =========================================================================
+    // 12. YOUTUBE SHORTS RENDERER, SMOOTH SCROLL REVEALS & @USERNAME AUTH
+    // =========================================================================
+    let activeShortsMode = 'all';
+    let homeAuthMode = 'profile'; // 'profile' | 'login' | 'register'
+    let homeAuthUser = null;
+    let homeUsernameCheckTimer = null;
+
+    function scrollShortsRail(dir) {
+      const rail = document.getElementById('ytShortsMostList');
+      if (rail) rail.scrollBy({ left: dir * 420, behavior: 'smooth' });
+    }
+
+    function renderShortsCards(items, isMostViewedSection) {
+      return items.map((s, i) => {
+        const title = escapeYtHtml(s.title);
+        const safeJsTitle = escapeYtAttr(s.title);
+        const thumb = 'https://i.ytimg.com/vi/' + encodeURIComponent(s.id) + '/hqdefault.jpg';
+        const viewsText = formatYtViewsSafe(s);
+        const rank = s.rank || (i + 1);
+        const rankStr = '#' + (rank < 10 ? '0' + rank : rank);
+        const badgeText = isMostViewedSection && viewsText
+          ? (rankStr + ' · ' + viewsText)
+          : (viewsText ? viewsText : 'SHORT');
+        const badgeClass = isMostViewedSection && rank === 1
+          ? 'bg-black/80 border border-[#FF6B35]/55 text-[#FFD54F]'
+          : isMostViewedSection
+            ? 'bg-black/80 border border-white/20 text-white'
+            : 'bg-black/75 border border-white/10 text-[#D4D4D8]';
+        const ringClass = isMostViewedSection && rank === 1
+          ? 'ring-1 ring-[#FF6B35]/45'
+          : 'ring-1 ring-white/[0.1] group-hover:ring-white/25';
+
+        return `
+          <button type="button" style="--yt-idx:${i}" onclick="openVideoModal('${safeJsTitle}', 'https://www.youtube.com/embed/${encodeURIComponent(s.id)}?autoplay=1', true)" class="yt-short-card ${isMostViewedSection && rank === 1 ? 'yt-short-card-top' : ''} group text-left cursor-pointer focus:outline-none">
+            <div class="relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#141418] ${ringClass} transition-all">
+              <img src="${thumb}" alt="${title}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300">
+              <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"></div>
+              <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-bold backdrop-blur-sm ${badgeClass}">${escapeYtHtml(badgeText)}</span>
+              <span class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                <span class="w-11 h-11 rounded-full bg-black/80 backdrop-blur-md border border-white/25 text-white flex items-center justify-center scale-90 group-hover:scale-100 transition-transform"><svg class="w-4 h-4 fill-current ml-0.5" viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg></span>
+              </span>
+              <div class="absolute bottom-2.5 inset-x-2.5 space-y-1">
+                <div class="text-xs font-semibold text-white line-clamp-2 leading-snug">${title}</div>
+                ${!isMostViewedSection && viewsText ? `<div class="text-[10px] text-[#D4D4D8]">${escapeYtHtml(viewsText)}</div>` : ''}
+              </div>
+            </div>
+          </button>`;
+      }).join('');
+    }
+
+    function renderYoutubeShortsSection(mode) {
+      if (!ytFeedData) return;
+      const mostList = document.getElementById('ytShortsMostList');
+      const latList = document.getElementById('ytShortsLatestList');
+      const rawMost = Array.isArray(ytFeedData.shortsMostViewed) ? ytFeedData.shortsMostViewed
+        : (Array.isArray(ytFeedData.shorts) ? ytFeedData.shorts.filter(s => Number(s.views || 0) >= YT_VIEW_THRESHOLD) : []);
+      const popShorts = rawMost
+        .filter(s => Number(s.views || 0) >= YT_VIEW_THRESHOLD)
+        .sort((a, b) => Number(b.views || 0) - Number(a.views || 0))
+        .slice(0, mode === 'mostViewed' ? 14 : 10);
+
+      const popIds = new Set(popShorts.map(s => s.id));
+      const rawLat = Array.isArray(ytFeedData.shortsLatest) ? ytFeedData.shortsLatest
+        : (Array.isArray(ytFeedData.shorts) ? ytFeedData.shorts : []);
+      const latShorts = rawLat.filter(s => mode === 'latest' || !popIds.has(s.id)).slice(0, mode === 'latest' ? 14 : 8);
+
+      if (mostList && popShorts.length) mostList.innerHTML = renderShortsCards(popShorts, true);
+      if (latList && latShorts.length) latList.innerHTML = renderShortsCards(latShorts, false);
+    }
+
+    function switchShortsTab(mode) {
+      activeShortsMode = mode;
+      const btnAll = document.getElementById('ytShortsTabAll');
+      const btnMost = document.getElementById('ytShortsTabMost');
+      const btnLat = document.getElementById('ytShortsTabLatest');
+      const mostWrap = document.getElementById('ytShortsMostWrap');
+      const latWrap = document.getElementById('ytShortsLatestWrap');
+
+      const activeCls = 'px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-all';
+      const idleCls = 'px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#272727] hover:bg-[#3A3A3A] text-[#F1F1F1] cursor-pointer transition-all';
+      if (btnAll) btnAll.className = mode === 'all' ? activeCls : idleCls;
+      if (btnMost) btnMost.className = mode === 'mostViewed' ? activeCls : idleCls;
+      if (btnLat) btnLat.className = mode === 'latest' ? activeCls : idleCls;
+
+      if (mostWrap) mostWrap.classList.toggle('hidden', mode === 'latest');
+      if (latWrap) latWrap.classList.toggle('hidden', mode === 'mostViewed');
+      renderYoutubeShortsSection(mode);
+    }
+
+    function initYoutubeScrollEnvironment() {
+      if (!document.getElementById('ytScrollProgress')) {
+        const bar = document.createElement('div');
+        bar.id = 'ytScrollProgress';
+        document.body.prepend(bar);
+      }
+      const updateBar = () => {
+        const bar = document.getElementById('ytScrollProgress');
+        if (!bar) return;
+        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pct = Math.min(100, Math.max(0, (window.scrollY / max) * 100));
+        bar.style.width = pct.toFixed(1) + '%';
+      };
+      window.addEventListener('scroll', updateBar, { passive: true });
+      updateBar();
+
+      const sections = Array.from(document.querySelectorAll('main > section, body > section')).slice(1);
+      if ('IntersectionObserver' in window && sections.length) {
+        const revObs = new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('yt-revealed');
+              revObs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.06, rootMargin: '0px 0px -40px 0px' });
+        sections.forEach(sec => {
+          sec.setAttribute('data-yt-reveal', '1');
+          revObs.observe(sec);
+        });
+      }
+    }
+
+    function togglePasswordEye(inputId) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      el.type = el.type === 'password' ? 'text' : 'password';
+    }
+
+    function getHomeAuthToken() {
+      try { return localStorage.getItem('raoprime_auth_token') || ''; } catch (e) { return ''; }
+    }
+
+    function setHomeAuthToken(token) {
+      try {
+        if (token) localStorage.setItem('raoprime_auth_token', token);
+        else localStorage.removeItem('raoprime_auth_token');
+      } catch (e) {}
+    }
+
+    function renderHomeAccountChip() {
+      const chip = document.getElementById('homeAuthStatusChip');
+      const navName = document.getElementById('homeNavUserName');
+      const secBox = document.getElementById('homeSignedInActionsBox');
+      if (homeAuthUser && homeAuthUser.username) {
+        if (chip) { chip.textContent = '@' + homeAuthUser.username; chip.classList.remove('hidden'); }
+        if (navName) navName.textContent = '@' + homeAuthUser.username;
+        if (secBox) secBox.classList.remove('hidden');
+      } else {
+        if (chip) chip.classList.add('hidden');
+        if (navName && (!homeProfileState.name || homeProfileState.name === 'Guest Artist')) {
+          navName.textContent = 'Sign in';
+        }
+        if (secBox) secBox.classList.add('hidden');
+      }
+    }
+
+    function switchHomeModalTab(mode) {
+      homeAuthMode = mode;
+      const pForm = document.getElementById('homeProfileForm');
+      const aForm = document.getElementById('homeAuthForm');
+      const tProf = document.getElementById('homeTabProfileBtn');
+      const tLog = document.getElementById('homeTabLoginBtn');
+      const tReg = document.getElementById('homeTabRegisterBtn');
+      const errEl = document.getElementById('homeAuthError');
+      if (errEl) errEl.classList.add('hidden');
+
+      const activeTabCls = 'flex-1 py-1.5 rounded-xl text-xs font-semibold bg-[#F1F1F1] text-[#0F0F0F] cursor-pointer transition-all';
+      const idleTabCls = 'flex-1 py-1.5 rounded-xl text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white cursor-pointer transition-all';
+      if (tProf) tProf.className = mode === 'profile' ? activeTabCls : idleTabCls;
+      if (tLog) tLog.className = mode === 'login' ? activeTabCls : idleTabCls;
+      if (tReg) tReg.className = mode === 'register' ? activeTabCls : idleTabCls;
+
+      const isAuth = mode === 'login' || mode === 'register';
+      if (pForm) pForm.classList.toggle('hidden', isAuth);
+      if (aForm) aForm.classList.toggle('hidden', !isAuth);
+
+      const dnGrp = document.getElementById('authDisplayNameGroup');
+      const linkRow = document.getElementById('authLinkChatRow');
+      const btn = document.getElementById('homeAuthSubmitBtn');
+      const st = document.getElementById('authUsernameStatus');
+      const passIn = document.getElementById('authPasswordInput');
+      if (dnGrp) dnGrp.classList.toggle('hidden', mode !== 'register');
+      if (linkRow) {
+        linkRow.classList.toggle('hidden', mode !== 'register');
+        linkRow.classList.toggle('flex', mode === 'register');
+      }
+      if (btn) btn.textContent = mode === 'register' ? 'Create Account' : 'Sign in';
+      if (passIn) passIn.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
+      if (st) { st.textContent = ''; st.className = 'text-[11px] font-medium text-[#8E918F]'; }
+      if (mode === 'register') onHomeUsernameInput();
+    }
+
+    function onHomeUsernameInput() {
+      const inp = document.getElementById('authUsernameInput');
+      const st = document.getElementById('authUsernameStatus');
+      if (!inp || !st) return;
+      const raw = inp.value.trim().toLowerCase().replace(/^@+/, '');
+      if (homeAuthMode !== 'register' || !raw) { st.textContent = ''; return; }
+      if (!/^[a-z][a-z0-9_]{2,23}$/.test(raw)) {
+        st.textContent = '3-24 chars (a-z, 0-9, _)';
+        st.className = 'text-[11px] font-medium text-[#FBBF24]';
+        return;
+      }
+      st.textContent = 'Checking...';
+      st.className = 'text-[11px] font-medium text-[#AAAAAA]';
+      clearTimeout(homeUsernameCheckTimer);
+      homeUsernameCheckTimer = setTimeout(async () => {
+        try {
+          const r = await fetch('/api/auth/check-username?username=' + encodeURIComponent(raw));
+          const d = await r.json();
+          if (inp.value.trim().toLowerCase().replace(/^@+/, '') !== raw) return;
+          if (d.available) {
+            st.textContent = '@' + d.normalized + ' available';
+            st.className = 'text-[11px] font-semibold text-[#4ADE80]';
+          } else {
+            st.textContent = d.reason || 'Unavailable';
+            st.className = 'text-[11px] font-medium text-[#F87171]';
+          }
+        } catch (e) { st.textContent = ''; }
+      }, 240);
+    }
+
+    async function submitHomeAuth(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('homeAuthError');
+      const btn = document.getElementById('homeAuthSubmitBtn');
+      const username = (document.getElementById('authUsernameInput')?.value || '').trim();
+      const password = document.getElementById('authPasswordInput')?.value || '';
+      const displayName = (document.getElementById('authDisplayNameInput')?.value || '').trim();
+      const linkChat = Boolean(document.getElementById('authLinkChatCheck')?.checked);
+
+      if (errEl) errEl.classList.add('hidden');
+      if (btn) { btn.disabled = true; btn.textContent = homeAuthMode === 'register' ? 'Creating...' : 'Signing in...'; }
+      try {
+        const endpoint = homeAuthMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+        const body = homeAuthMode === 'register'
+          ? { username, password, displayName: displayName || undefined, linkGuestChatId: linkChat ? getOrInitVisitorRoomId() : undefined }
+          : { username, password };
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const d = await res.json();
+        if (!res.ok || !d.success) throw new Error(d.error || 'Authentication failed');
+        setHomeAuthToken(d.token || '');
+        homeAuthUser = d.user;
+        try { localStorage.setItem('raoprime_client', d.user.chatId); } catch (e2) {}
+        homeProfileState = {
+          ...homeProfileState,
+          chatId: d.user.chatId,
+          username: d.user.username,
+          name: d.profile?.name || d.user.displayName || d.user.username,
+          role: d.profile?.role || d.user.role || 'Indie Vocalist',
+          bio: d.profile?.bio || '',
+          phoneNumber: d.profile?.phoneNumber || '',
+          email: d.profile?.email || '',
+          photoUrl: d.profile?.photoUrl || null
+        };
+        try { localStorage.setItem('raoprime_profile', JSON.stringify(homeProfileState)); } catch (e3) {}
+        if (document.getElementById('authPasswordInput')) document.getElementById('authPasswordInput').value = '';
+        applyHomeProfileUI();
+        renderHomeAccountChip();
+        switchHomeModalTab('profile');
+        closeHomeProfileModal();
+        showToast((homeAuthMode === 'register' ? 'Created @' : 'Signed in as @') + d.user.username);
+      } catch (err) {
+        if (errEl) { errEl.textContent = err.message || 'Authentication failed'; errEl.classList.remove('hidden'); }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = homeAuthMode === 'register' ? 'Create Account' : 'Sign in'; }
+      }
+    }
+
+    async function signOutHomeAccount() {
+      try {
+        const tok = getHomeAuthToken();
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: tok ? { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' } : { 'Content-Type': 'application/json' },
+          body: JSON.stringify({})
+        });
+      } catch (e) {}
+      setHomeAuthToken('');
+      homeAuthUser = null;
+      renderHomeAccountChip();
+      applyHomeProfileUI();
+      showToast('Signed out of account');
+    }
+
+    async function hydrateHomeAuthSession() {
+      const pForm = document.getElementById('homeProfileForm');
+      if (pForm && !document.getElementById('homeSignedInActionsBox')) {
+        const secWrap = document.createElement('div');
+        secWrap.id = 'homeSignedInActionsBox';
+        secWrap.className = 'hidden pt-2 border-t border-white/[0.08] space-y-2.5';
+        secWrap.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-medium text-[#CCCCCC]">Account Security</span>
+            <button type="button" onclick="signOutHomeAccount()" class="text-xs font-medium text-[#F2B8B5] hover:underline cursor-pointer">Sign out</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="homeCurPassInput" type="password" placeholder="Current password" class="yt-recessed-well rounded-xl px-3 py-2 text-xs text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+            <input id="homeNewPassInput" type="password" placeholder="New password (8+ chars)" class="yt-recessed-well rounded-xl px-3 py-2 text-xs text-[#F1F1F1] placeholder-[#71717A] focus:outline-none">
+          </div>
+          <button type="button" onclick="changeHomePassword()" class="w-full py-2 rounded-xl bg-white/[0.07] hover:bg-white/[0.14] text-xs font-medium text-[#F1F1F1] cursor-pointer">Update Password</button>
+        `;
+        pForm.appendChild(secWrap);
+      }
+
+      try {
+        const tok = getHomeAuthToken();
+        const res = await fetch('/api/auth/me', {
+          credentials: 'same-origin',
+          headers: tok ? { Authorization: 'Bearer ' + tok } : {}
+        });
+        if (!res.ok) {
+          if (res.status === 401 && tok) setHomeAuthToken('');
+          renderHomeAccountChip();
+          return;
+        }
+        const d = await res.json();
+        if (d.success && d.user) {
+          homeAuthUser = d.user;
+          try { localStorage.setItem('raoprime_client', d.user.chatId); } catch (e2) {}
+          homeProfileState = {
+            ...homeProfileState,
+            chatId: d.user.chatId,
+            username: d.user.username,
+            name: d.profile?.name || d.user.displayName || homeProfileState.name,
+            role: d.profile?.role || d.user.role || homeProfileState.role,
+            bio: d.profile?.bio ?? homeProfileState.bio,
+            photoUrl: d.profile?.photoUrl !== undefined ? d.profile.photoUrl : homeProfileState.photoUrl
+          };
+          applyHomeProfileUI();
+          renderHomeAccountChip();
+        }
+      } catch (e) {}
+    }
+
+    async function changeHomePassword() {
+      const cur = document.getElementById('homeCurPassInput')?.value || '';
+      const next = document.getElementById('homeNewPassInput')?.value || '';
+      if (!cur || next.length < 8) { showToast('Enter current password and 8+ char new password'); return; }
+      try {
+        const tok = getHomeAuthToken();
+        const res = await fetch('/api/auth/change-password', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) },
+          body: JSON.stringify({ currentPassword: cur, newPassword: next })
+        });
+        const d = await res.json();
+        if (!res.ok || !d.success) throw new Error(d.error || 'Could not update password');
+        if (d.token) setHomeAuthToken(d.token);
+        document.getElementById('homeCurPassInput').value = '';
+        document.getElementById('homeNewPassInput').value = '';
+        showToast('Password updated securely');
+      } catch (err) {
+        showToast(err.message || 'Password update failed');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initYoutubeScrollEnvironment();
+      hydrateHomeAuthSession();
+    });
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {

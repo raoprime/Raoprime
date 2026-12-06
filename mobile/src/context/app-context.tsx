@@ -13,15 +13,21 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import * as WebBrowser from 'expo-web-browser';
 import { APP_VERSION, APP_VERSION_CODE } from '../constants/catalog';
 import {
+  changeUserPassword,
+  checkUsernameAvailable,
   deleteChatMessage,
   editChatMessage,
   fetchAppUpdateInfo,
   fetchChatMessages,
+  fetchCurrentAuthUser,
   fetchSupportTickets,
   fetchYoutubeFeed,
+  loginUserAccount,
+  logoutUserAccount,
   markRoomMessagesSeen,
   type PickedUploadFile,
   reactToMessage,
+  registerUserAccount,
   sendChatHeartbeat,
   sendChatMessage,
   sendTypingStatus,
@@ -41,6 +47,7 @@ import type {
   AppPreferences,
   AppTabKey,
   AppUpdateInfo,
+  AuthUser,
   ChatMessage,
   LocalCacheSummary,
   ReplyQuote,
@@ -68,6 +75,14 @@ interface AppContextValue {
   chatId: string;
   switchRoom: (rawRoomInput: string) => Promise<{ ok: boolean; error?: string; chatId?: string }>;
   profile: UserProfile;
+  authUser: AuthUser | null;
+  isAuthSheetOpen: boolean;
+  setAuthSheetOpen: (open: boolean) => void;
+  checkUsernameAvailability: (username: string) => Promise<{ available: boolean; normalized: string; reason?: string }>;
+  signInWithUsername: (payload: { username: string; password: string }) => Promise<{ ok: boolean; error?: string }>;
+  registerWithUsername: (payload: { username: string; password: string; displayName?: string; linkGuestChatId?: string }) => Promise<{ ok: boolean; error?: string }>;
+  signOutAccount: () => Promise<void>;
+  changePasswordAccount: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   saveProfile: (patch: {
     name: string;
     role: string;
@@ -194,6 +209,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isNotificationsOpen, setNotificationsOpen] = useState(false);
   const [isProfileEditorOpen, setProfileEditorOpen] = useState(false);
   const [isWebSyncOpen, setWebSyncOpen] = useState(false);
+  const [isAuthSheetOpen, setAuthSheetOpen] = useState(false);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(null);
   const [isSupportOpen, setSupportOpen] = useState(false);
   const [supportInitialTopic, setSupportInitialTopic] = useState<string | null>(null);
   const [supportTickets, setSupportTickets] = useState<SupportTicketRecord[]>([]);
@@ -369,13 +387,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      const [storedSrv, storedRoom, cachedYt, storedPrefs] = await Promise.all([
+      const [storedSrv, storedRoom, cachedYt, storedPrefs, storedAuth] = await Promise.all([
         AppStorage.loadServerState(),
         initialUrlParams.chat
           ? AppStorage.setChatId(initialUrlParams.chat)
           : AppStorage.loadOrCreateChatId(),
         AppStorage.loadCachedYoutubeFeed(),
         AppStorage.loadPreferences(),
+        AppStorage.loadAuthSession(),
       ]);
 
       const resolvedSrv = initialUrlParams.baseUrl
@@ -389,6 +408,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ]);
 
       if (!active) return;
+
+      if (storedAuth.token) {
+        setAuthToken(storedAuth.token);
+      }
 
       setHapticsEnabled(storedPrefs.hapticsEnabled);
       setPreferences(storedPrefs);
@@ -932,6 +955,141 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refreshSupportTickets();
   }, [hydrated, chatId, refreshSupportTickets]);
 
+  const checkUsernameAvailability = useCallback(
+    async (username: string) => {
+      try {
+        const res = await checkUsernameAvailable(serverUrlRef.current, username);
+        return {
+          available: Boolean(res.available),
+          normalized: res.normalized || username.toLowerCase(),
+          reason: res.reason,
+        };
+      } catch {
+        return { available: false, normalized: username.toLowerCase(), reason: 'Unable to check' };
+      }
+    },
+    [],
+  );
+
+  const applyAuthenticatedResponse = useCallback(
+    async (res: Awaited<ReturnType<typeof loginUserAccount>>) => {
+      if (!res.token || !res.user) {
+        return { ok: false, error: res.error || 'Authentication failed' };
+      }
+      await AppStorage.saveAuthSession(res.token, res.user.username);
+      setAuthToken(res.token);
+      setAuthUser(res.user);
+      const nextRoom = await AppStorage.setChatId(res.user.chatId);
+      setChatId(nextRoom);
+      const nextProfile: UserProfile = {
+        ...profile,
+        chatId: nextRoom,
+        name: res.profile?.name ?? res.user.displayName ?? res.user.username,
+        role: res.profile?.role ?? res.user.role ?? profile.role ?? 'Indie Vocalist',
+        bio: res.profile?.bio ?? profile.bio ?? null,
+        photoUrl: res.profile?.photoUrl ?? res.user.photoUrl ?? profile.photoUrl ?? null,
+        verified: Boolean(res.user.verified ?? profile.verified),
+        status: res.user.verified ? 'verified' : 'account',
+        provider: 'username',
+      };
+      setProfile(nextProfile);
+      await AppStorage.saveProfile(nextProfile);
+      setMessages([]);
+      setMessagesLoading(true);
+      loadRoomData(serverUrlRef.current, nextRoom);
+      return { ok: true };
+    },
+    [loadRoomData, profile],
+  );
+
+  const signInWithUsername = useCallback(
+    async (payload: { username: string; password: string }) => {
+      try {
+        const res = await loginUserAccount(serverUrlRef.current, payload);
+        const out = await applyAuthenticatedResponse(res);
+        if (out.ok) {
+          triggerSuccessHaptic();
+          showToast(`Signed in as @${res.user?.username || payload.username}`);
+        }
+        return out;
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Sign in failed' };
+      }
+    },
+    [applyAuthenticatedResponse, showToast],
+  );
+
+  const registerWithUsername = useCallback(
+    async (payload: { username: string; password: string; displayName?: string; linkGuestChatId?: string }) => {
+      try {
+        const res = await registerUserAccount(serverUrlRef.current, payload);
+        const out = await applyAuthenticatedResponse(res);
+        if (out.ok) {
+          triggerSuccessHaptic();
+          showToast(`Created @${res.user?.username || payload.username}`);
+        }
+        return out;
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Registration failed' };
+      }
+    },
+    [applyAuthenticatedResponse, showToast],
+  );
+
+  const signOutAccount = useCallback(async () => {
+    try {
+      await logoutUserAccount(serverUrlRef.current, authToken);
+    } catch {}
+    await AppStorage.saveAuthSession(null, null);
+    setAuthToken(null);
+    setAuthUser(null);
+    triggerSuccessHaptic();
+    showToast('Signed out');
+  }, [authToken, showToast]);
+
+  const changePasswordAccount = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      if (!authToken) return { ok: false, error: 'Sign in first' };
+      try {
+        const res = await changeUserPassword(serverUrlRef.current, authToken, currentPassword, newPassword);
+        if (res.token && authUser) {
+          await AppStorage.saveAuthSession(res.token, authUser.username);
+          setAuthToken(res.token);
+        }
+        triggerSuccessHaptic();
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Could not update password' };
+      }
+    },
+    [authToken, authUser],
+  );
+
+  useEffect(() => {
+    if (!hydrated || !authToken || authUser) return;
+    let active = true;
+    fetchCurrentAuthUser(serverState.resolvedUrl, authToken)
+      .then((res) => {
+        if (!active || !res.user) return;
+        setAuthUser(res.user);
+        if (res.user.chatId && res.user.chatId !== chatIdRef.current) {
+          AppStorage.setChatId(res.user.chatId).then((savedRoom) => {
+            if (!active) return;
+            setChatId(savedRoom);
+          });
+        }
+      })
+      .catch((err) => {
+        if (err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 401) {
+          AppStorage.saveAuthSession(null, null);
+          setAuthToken(null);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [authToken, authUser, hydrated, serverState.resolvedUrl]);
+
   useEffect(() => {
     if (!hydrated) return;
     checkAppUpdate(false);
@@ -976,6 +1134,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       chatId,
       switchRoom,
       profile,
+      authUser,
+      isAuthSheetOpen,
+      setAuthSheetOpen,
+      checkUsernameAvailability,
+      signInWithUsername,
+      registerWithUsername,
+      signOutAccount,
+      changePasswordAccount,
       saveProfile,
       messages,
       messagesLoading,
@@ -1043,6 +1209,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       chatId,
       switchRoom,
       profile,
+      authUser,
+      isAuthSheetOpen,
+      setAuthSheetOpen,
+      checkUsernameAvailability,
+      signInWithUsername,
+      registerWithUsername,
+      signOutAccount,
+      changePasswordAccount,
       saveProfile,
       messages,
       messagesLoading,

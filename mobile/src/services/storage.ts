@@ -162,6 +162,33 @@ export const AppStorage = {
     } catch {}
   },
 
+  async loadAuthSession(): Promise<{ token: string | null; username: string | null }> {
+    try {
+      const raw = await AsyncStorage.getItem('raoprime_auth_session_v1');
+      if (!raw) return { token: null, username: null };
+      const parsed = JSON.parse(raw) as { token?: string; username?: string };
+      return {
+        token: parsed.token || null,
+        username: parsed.username || null,
+      };
+    } catch {
+      return { token: null, username: null };
+    }
+  },
+
+  async saveAuthSession(token: string | null, username: string | null): Promise<void> {
+    try {
+      if (token && username) {
+        await AsyncStorage.setItem(
+          'raoprime_auth_session_v1',
+          JSON.stringify({ token, username }),
+        );
+      } else {
+        await AsyncStorage.removeItem('raoprime_auth_session_v1');
+      }
+    } catch {}
+  },
+
   async loadCachedYoutubeFeed(): Promise<YouTubeFeedResponse | null> {
     try {
       const raw = await AsyncStorage.getItem(KEYS.youtubeCache);

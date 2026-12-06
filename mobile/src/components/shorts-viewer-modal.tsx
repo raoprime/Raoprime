@@ -15,7 +15,7 @@ import { BrandAssets, CURATED_SHORTS_FALLBACK } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
-import { formatCompactViews, splitYoutubeFeed } from '../utils/message-helpers';
+import { formatHighlightedViews, splitYoutubeFeed } from '../utils/message-helpers';
 import { EmbedVideoFrame } from './embed-video-frame';
 import { StudioImage } from './studio-image';
 import { HairlineDivider, ModalSafeContainer } from './ui-primitives';
@@ -144,7 +144,10 @@ export function ShortsViewerModal() {
                         </View>
                         <Text style={styles.chanHandle}>@raoprime</Text>
                         <VerifiedBadge size={12} color={Colors.accentBlue} />
-                        <Text style={styles.viewTag}>· {formatCompactViews(item.views)}</Text>
+                        {(() => {
+                          const vLabel = formatHighlightedViews(item.views, item.showViews);
+                          return vLabel ? <Text style={styles.viewTag}>· {vLabel}</Text> : null;
+                        })()}
                       </View>
                       <Text style={styles.shortTitle} numberOfLines={2}>
                         {item.title}
