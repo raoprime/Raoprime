@@ -16,7 +16,6 @@ import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
 import type { YouTubeVideoItem } from '../types/raoprime';
-import { triggerSelectionHaptic } from '../utils/haptics';
 import {
   formatDurationSeconds,
   formatHighlightedPlays,
@@ -76,7 +75,10 @@ export function HomeScreen() {
 
   const { videos, shorts, videosMostViewed, videosLatest, shortsMostViewed, shortsLatest, musicSongs, musicMostPlayed, musicAlbums } = useMemo(() => {
     const split = splitYoutubeFeed(youtubeFeed);
-    const allShorts = split.shorts.length > 0 ? split.shorts : CURATED_SHORTS_FALLBACK;
+    const allShorts =
+      split.shorts.length > 0
+        ? split.shorts
+        : [...CURATED_SHORTS_FALLBACK].sort((a, b) => (b.views ?? 0) - (a.views ?? 0));
     const ytm = getMusicCatalogFromFeed(youtubeFeed);
     const allSongs = ytm.musicSongs.length > 0 ? ytm.musicSongs : CURATED_YT_MUSIC_FALLBACK;
     const topSongs = ytm.musicMostPlayed.length > 0
@@ -134,10 +136,7 @@ export function HomeScreen() {
             return (
               <Pressable
                 key={f}
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setFilter(f);
-                }}
+                onPress={() => setFilter(f)}
                 style={styles.filterTab}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
@@ -177,10 +176,7 @@ export function HomeScreen() {
                     return (
                       <Pressable
                         key={tier}
-                        onPress={() => {
-                          triggerSelectionHaptic();
-                          setMusicTier(tier);
-                        }}
+                        onPress={() => setMusicTier(tier)}
                         style={[styles.tierPill, active && styles.tierPillActive]}
                       >
                         <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
@@ -193,7 +189,6 @@ export function HomeScreen() {
               </View>
               <TactilePressable
                 onPress={() => {
-                  triggerSelectionHaptic();
                   WebBrowser.openBrowserAsync(
                     youtubeFeed?.musicChannelUrl || 'https://music.youtube.com/channel/UCjQBwogDQpqaFnS7e_qNYSQ',
                   ).catch(() => {});
@@ -210,6 +205,7 @@ export function HomeScreen() {
             {musicTier === 'albums' && musicAlbums.length > 0 ? (
               <ScrollView
                 horizontal
+                decelerationRate="fast"
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.mixesRow}
               >
@@ -219,7 +215,6 @@ export function HomeScreen() {
                     onPress={() => {
                       const first = alb.tracks?.[0];
                       if (first) {
-                        triggerSelectionHaptic();
                         setActiveWatchVideo({
                           id: first.id,
                           title: `${alb.title} — ${first.title}`,
@@ -256,6 +251,7 @@ export function HomeScreen() {
             ) : (
               <ScrollView
                 horizontal
+                decelerationRate="fast"
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.mixesRow}
               >
@@ -265,7 +261,6 @@ export function HomeScreen() {
                     <TactilePressable
                       key={song.id}
                       onPress={() => {
-                        triggerSelectionHaptic();
                         setActiveWatchVideo({
                           id: song.id,
                           title: `${song.title} — ${song.artist}`,
@@ -323,10 +318,7 @@ export function HomeScreen() {
                     return (
                       <Pressable
                         key={tier}
-                        onPress={() => {
-                          triggerSelectionHaptic();
-                          setShortsTier(tier);
-                        }}
+                        onPress={() => setShortsTier(tier)}
                         style={[styles.tierPill, active && styles.tierPillActive]}
                       >
                         <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
@@ -348,20 +340,18 @@ export function HomeScreen() {
               </TactilePressable>
             </View>
 
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.shortsRow}
-            >
-              {displayedShorts.map((shortItem) => {
+              <ScrollView
+                horizontal
+                decelerationRate="fast"
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.mixesRow}
+              >
+                {displayedShorts.map((shortItem, sIdx) => {
                 const reelIdx = Math.max(0, shorts.findIndex((s) => s.id === shortItem.id));
                 return (
                 <TactilePressable
                   key={shortItem.id}
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setActiveShortIndex(reelIdx);
-                  }}
+                  onPress={() => setActiveShortIndex(reelIdx)}
                   style={styles.shortCardOuter}
                   accessibilityRole="button"
                   accessibilityLabel={`Watch short ${shortItem.title}`}
@@ -374,14 +364,38 @@ export function HomeScreen() {
                       />
                       {(() => {
                         const shortViews = formatHighlightedViews(shortItem.views, shortItem.showViews);
-                        if (!shortViews) return null;
+                        const popIdx = shortsMostViewed.findIndex((s) => s.id === shortItem.id);
+                        const rankNum = shortItem.rank ?? (popIdx >= 0 ? popIdx + 1 : null);
+                        const isTopRanked = shortsTier !== 'latest' && Boolean(shortViews) && rankNum !== null;
+                        const isTopOne = isTopRanked && rankNum === 1;
                         return (
-                          <View style={styles.shortViewsBadge}>
-                            <Feather name="play" size={9} color={Colors.accentWhite} />
-                            <Text style={styles.shortViewsText}>
-                              {shortViews.replace(' views', '')}
-                            </Text>
-                          </View>
+                          <>
+                            {isTopRanked ? (
+                              <View
+                                style={[
+                                  styles.shortRankBadge,
+                                  isTopOne && styles.shortRankBadgeTop,
+                                ]}
+                              >
+                                <Text
+                                  style={[
+                                    styles.shortRankText,
+                                    isTopOne && styles.shortRankTextTop,
+                                  ]}
+                                >
+                                  #{rankNum < 10 ? `0${rankNum}` : rankNum}
+                                </Text>
+                              </View>
+                            ) : null}
+                            {shortViews ? (
+                              <View style={styles.shortViewsBadge}>
+                                <Feather name="play" size={9} color={Colors.accentWhite} />
+                                <Text style={styles.shortViewsText}>
+                                  {shortViews.replace(' views', '')}
+                                </Text>
+                              </View>
+                            ) : null}
+                          </>
                         );
                       })()}
                     </View>
@@ -423,10 +437,7 @@ export function HomeScreen() {
                     return (
                       <Pressable
                         key={tier}
-                        onPress={() => {
-                          triggerSelectionHaptic();
-                          setVideoTier(tier);
-                        }}
+                        onPress={() => setVideoTier(tier)}
                         style={[styles.tierPill, active && styles.tierPillActive]}
                       >
                         <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
@@ -463,10 +474,7 @@ export function HomeScreen() {
                   <View key={vid.id}>
                     <TactilePressable
                       scaleTo={0.985}
-                      onPress={() => {
-                        triggerSelectionHaptic();
-                        setActiveWatchVideo(vid);
-                      }}
+                      onPress={() => setActiveWatchVideo(vid)}
                       style={styles.videoRowCard}
                       accessibilityRole="button"
                       accessibilityLabel={`Watch video ${vid.title}`}
@@ -512,7 +520,6 @@ export function HomeScreen() {
                         <Pressable
                           onPress={(e) => {
                             e.stopPropagation();
-                            triggerSelectionHaptic();
                             setMenuVideo(vid);
                           }}
                           style={styles.moreBtn}
@@ -548,10 +555,7 @@ export function HomeScreen() {
                 </Text>
               </View>
               <TactilePressable
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setActiveTab('music');
-                }}
+                onPress={() => setActiveTab('music')}
                 style={styles.sectionAction}
                 accessibilityRole="button"
                 accessibilityLabel="Open 4-stem Mix Lab"
@@ -877,6 +881,29 @@ const styles = StyleSheet.create({
   shortThumb: {
     width: '100%',
     height: '100%',
+  },
+  shortRankBadge: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    backgroundColor: 'rgba(8, 8, 10, 0.84)',
+    borderWidth: HairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+  },
+  shortRankBadgeTop: {
+    borderColor: 'rgba(255, 107, 53, 0.6)',
+  },
+  shortRankText: {
+    fontFamily: Fonts.displayBold,
+    fontSize: 10,
+    color: Colors.accentWhite,
+    fontVariant: ['tabular-nums'],
+  },
+  shortRankTextTop: {
+    color: '#FFD54F',
   },
   shortViewsBadge: {
     position: 'absolute',

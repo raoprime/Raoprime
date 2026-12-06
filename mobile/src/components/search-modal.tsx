@@ -5,7 +5,6 @@ import { BrandAssets, CURATED_SHORTS_FALLBACK, CURATED_YT_MUSIC_FALLBACK } from 
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
-import { triggerSelectionHaptic } from '../utils/haptics';
 import {
   formatDurationSeconds,
   formatHighlightedPlays,
@@ -115,10 +114,7 @@ export function SearchModal() {
             {SUGGESTIONS.map((s) => (
               <Pressable
                 key={s}
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setQuery(s);
-                }}
+                onPress={() => setQuery(s)}
                 style={[styles.chip, query === s && styles.chipActive]}
               >
                 <Text style={[styles.chipText, query === s && { color: Colors.textInverse }]}>

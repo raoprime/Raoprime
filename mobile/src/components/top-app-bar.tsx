@@ -5,7 +5,6 @@ import { BrandAssets } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
 import { Colors, Fonts, HairlineWidth, Spacing } from '../theme';
-import { triggerSelectionHaptic } from '../utils/haptics';
 import { StudioImage } from './studio-image';
 import { LiveStatusDot, TactilePressable } from './ui-primitives';
 
@@ -41,10 +40,7 @@ export function TopAppBar() {
       <View style={styles.row}>
         <View style={styles.leftCluster}>
           <TactilePressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setActiveTab('home');
-            }}
+            onPress={() => setActiveTab('home')}
             style={styles.brandPress}
             accessibilityRole="button"
             accessibilityLabel="Raoprime Home"
@@ -56,10 +52,7 @@ export function TopAppBar() {
           </TactilePressable>
 
           <TactilePressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setActiveStoryIndex(0);
-            }}
+            onPress={() => setActiveStoryIndex(0)}
             style={styles.charterTrigger}
             hitSlop={8}
             accessibilityRole="button"
@@ -76,10 +69,7 @@ export function TopAppBar() {
 
         <View style={styles.actionsRow}>
           <TactilePressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setSearchOpen(true);
-            }}
+            onPress={() => setSearchOpen(true)}
             style={styles.bareGlyphBtn}
             hitSlop={6}
             accessibilityRole="button"
@@ -90,10 +80,7 @@ export function TopAppBar() {
 
           {activeTab === 'you' ? (
             <TactilePressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                openSupportCenter();
-              }}
+              onPress={() => openSupportCenter()}
               style={styles.bareGlyphBtn}
               hitSlop={6}
               accessibilityRole="button"
@@ -106,10 +93,7 @@ export function TopAppBar() {
             </TactilePressable>
           ) : (
             <TactilePressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                setNotificationsOpen(true);
-              }}
+              onPress={() => setNotificationsOpen(true)}
               style={styles.bareGlyphBtn}
               hitSlop={6}
               accessibilityRole="button"

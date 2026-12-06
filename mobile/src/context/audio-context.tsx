@@ -11,7 +11,6 @@ import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 import { getStemAudioUrl, RAOPRIME_TRACKS, STEMS_META } from '../constants/catalog';
 import type { StemName, StudioTrack } from '../types/raoprime';
-import { triggerImpactHaptic, triggerSelectionHaptic } from '../utils/haptics';
 import { useApp } from './app-context';
 
 type StemVolumes = Record<StemName, number>;
@@ -253,7 +252,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
       const safeIdx = ((index % RAOPRIME_TRACKS.length) + RAOPRIME_TRACKS.length) % RAOPRIME_TRACKS.length;
       setCurrentTrackIndex(safeIdx);
       setHasStartedOnce(true);
-      triggerSelectionHaptic();
       const ok = ensurePlayersForTrack(safeIdx);
       if (ok && autoPlay) {
         playLoadedStems();
@@ -266,7 +264,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   selectTrackRef.current = selectTrack;
 
   const togglePlayPause = useCallback(() => {
-    triggerImpactHaptic();
     const ok = ensurePlayersForTrack(currentTrackIndex);
     if (!ok) return;
     if (isPlaying) {
@@ -296,7 +293,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     (nextRate: number) => {
       const clamped = [0.85, 1, 1.25, 1.5].includes(nextRate) ? nextRate : 1.0;
       setPlaybackRate(clamped);
-      triggerSelectionHaptic();
       for (const meta of STEMS_META) {
         const p = playersRef.current[meta.key];
         if (p) p.playbackRate = clamped;
@@ -327,7 +323,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const toggleStemMute = useCallback(
     (stem: StemName) => {
-      triggerSelectionHaptic();
       setStemMuted((prev) => {
         const next = { ...prev, [stem]: !prev[stem] };
         mutedRef.current = next;
@@ -340,7 +335,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
   const toggleStemSolo = useCallback(
     (stem: StemName) => {
-      triggerSelectionHaptic();
       setSoloStem((prev) => {
         const next = prev === stem ? null : stem;
         soloRef.current = next;
@@ -352,7 +346,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetMixer = useCallback(() => {
-    triggerImpactHaptic();
     setStemVolumes(DEFAULT_VOLUMES);
     setStemMuted(DEFAULT_MUTED);
     setSoloStem(null);
@@ -364,7 +357,6 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
   }, [applyMixLevels, showToast]);
 
   const dismissMiniPlayer = useCallback(() => {
-    triggerSelectionHaptic();
     pauseLoadedStems();
     setFullPlayerOpen(false);
     setHasStartedOnce(false);

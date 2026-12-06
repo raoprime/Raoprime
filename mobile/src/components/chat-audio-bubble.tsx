@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { Colors, Fonts } from '../theme';
-import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatDurationSeconds } from '../utils/message-helpers';
 
 let activeVoicePlayerStopper: (() => void) | null = null;
@@ -92,7 +91,6 @@ export function ChatAudioBubble({
   };
 
   const togglePlay = () => {
-    triggerSelectionHaptic();
     const p = ensurePlayer();
     if (!p) return;
     if (playing) {
@@ -111,7 +109,6 @@ export function ChatAudioBubble({
   };
 
   const cycleRate = () => {
-    triggerSelectionHaptic();
     const speeds = [1, 1.5, 2];
     const next = speeds[(speeds.indexOf(rate) + 1) % speeds.length];
     setRate(next);

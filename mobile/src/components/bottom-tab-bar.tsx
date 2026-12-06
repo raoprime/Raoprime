@@ -4,7 +4,6 @@ import { Feather } from '@expo/vector-icons';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, HairlineWidth } from '../theme';
 import type { AppTabKey } from '../types/raoprime';
-import { triggerSelectionHaptic } from '../utils/haptics';
 import { AvatarBadge } from './avatar-badge';
 import { useDeviceInsets } from './ui-primitives';
 
@@ -77,7 +76,6 @@ export function BottomTabBar() {
             <Pressable
               key={tab.key}
               onPress={() => {
-                triggerSelectionHaptic();
                 setActiveTab(tab.key);
               }}
               style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.68 }]}

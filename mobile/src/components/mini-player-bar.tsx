@@ -4,7 +4,6 @@ import { Feather } from '@expo/vector-icons';
 import { BrandAssets, STEMS_META } from '../constants/catalog';
 import { useAudioStudio } from '../context/audio-context';
 import { Colors, Fonts, HairlineWidth, Spacing } from '../theme';
-import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatDurationSeconds } from '../utils/message-helpers';
 import { StudioImage } from './studio-image';
 import { AnimatedWaveform, TactilePressable } from './ui-primitives';
@@ -43,10 +42,7 @@ export function MiniPlayerBar() {
       </View>
 
       <Pressable
-        onPress={() => {
-          triggerSelectionHaptic();
-          setFullPlayerOpen(true);
-        }}
+        onPress={() => setFullPlayerOpen(true)}
         style={styles.row}
         accessibilityRole="button"
         accessibilityLabel={`Now playing ${currentTrack.title}. Expand soundstage player`}

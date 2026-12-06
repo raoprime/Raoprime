@@ -111,10 +111,7 @@ export function FullPlayerSheet() {
       <ModalSafeContainer style={styles.modalRoot}>
         <View style={styles.sheetHeader}>
           <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setFullPlayerOpen(false);
-            }}
+            onPress={() => setFullPlayerOpen(false)}
             style={styles.headerBtn}
             hitSlop={8}
             accessibilityRole="button"
@@ -146,10 +143,7 @@ export function FullPlayerSheet() {
             </Pressable>
 
             <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                cycleSpeed();
-              }}
+              onPress={() => cycleSpeed()}
               style={styles.speedBtn}
               hitSlop={6}
               accessibilityRole="button"
@@ -248,10 +242,7 @@ export function FullPlayerSheet() {
             <View style={styles.mixerHeader}>
               <Text style={styles.mixerTitle}>4-Stem Console</Text>
               <Pressable
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  resetMixer();
-                }}
+                onPress={() => resetMixer()}
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel="Reset mix channels"
@@ -347,10 +338,7 @@ export function FullPlayerSheet() {
           <HairlineDivider />
 
           <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              WebBrowser.openBrowserAsync(currentTrack.ytUrl).catch(() => {});
-            }}
+            onPress={() => WebBrowser.openBrowserAsync(currentTrack.ytUrl).catch(() => {})}
             style={styles.ytRowLink}
             accessibilityRole="link"
             accessibilityLabel="Watch session on YouTube"

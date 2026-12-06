@@ -22,7 +22,7 @@ import type {
   SupportPriority,
   SupportTicketRecord,
 } from '../types/raoprime';
-import { triggerImpactHaptic, triggerSelectionHaptic } from '../utils/haptics';
+import { triggerSuccessHaptic } from '../utils/haptics';
 import { formatTimeShort } from '../utils/message-helpers';
 import { HairlineDivider, LiveStatusDot, ModalSafeContainer, TactilePressable } from './ui-primitives';
 
@@ -163,7 +163,6 @@ export function SupportHubModal() {
   ]);
 
   const handleLaunchTopic = (topicKey: SupportCategory) => {
-    triggerSelectionHaptic();
     setCategory(topicKey);
     setSubmittedTicket(null);
     setTab('new');
@@ -179,7 +178,6 @@ export function SupportHubModal() {
       return;
     }
     setSubmitting(true);
-    triggerImpactHaptic();
     const res = await createSupportTicket({
       category,
       priority,
@@ -193,6 +191,7 @@ export function SupportHubModal() {
       showToast(res.error || 'Could not submit support ticket');
       return;
     }
+    triggerSuccessHaptic();
     setSubmittedTicket(res.ticket);
     setSubject('');
     setDescription('');
@@ -201,9 +200,9 @@ export function SupportHubModal() {
 
   const handleToggleResolve = async (ticket: SupportTicketRecord) => {
     const next = ticket.status === 'resolved' ? 'open' : 'resolved';
-    triggerSelectionHaptic();
     const res = await setSupportTicketStatus(ticket.id, next);
     if (res.ok) {
+      if (next === 'resolved') triggerSuccessHaptic();
       showToast(next === 'resolved' ? 'Ticket marked resolved' : 'Ticket reopened');
     } else {
       showToast(res.error || 'Update failed');
@@ -272,7 +271,6 @@ export function SupportHubModal() {
               <Pressable
                 key={item.key}
                 onPress={() => {
-                  triggerSelectionHaptic();
                   setTab(item.key);
                   if (item.key === 'tickets') refreshSupportTickets();
                 }}
@@ -365,7 +363,6 @@ export function SupportHubModal() {
             {/* Shortcut Row for Studio Settings */}
             <Pressable
               onPress={() => {
-                triggerSelectionHaptic();
                 setSupportOpen(false);
                 setWebSyncOpen(true);
               }}
@@ -386,10 +383,7 @@ export function SupportHubModal() {
                     <View key={faq.q}>
                       {idx > 0 ? <HairlineDivider /> : null}
                       <Pressable
-                        onPress={() => {
-                          triggerSelectionHaptic();
-                          setExpandedFaqIdx(open ? null : idx);
-                        }}
+                        onPress={() => setExpandedFaqIdx(open ? null : idx)}
                         style={styles.faqRow}
                       >
                         <Text style={styles.faqQuestion}>{faq.q}</Text>
@@ -472,10 +466,7 @@ export function SupportHubModal() {
                       return (
                         <Pressable
                           key={cat}
-                          onPress={() => {
-                            triggerSelectionHaptic();
-                            setCategory(cat);
-                          }}
+                          onPress={() => setCategory(cat)}
                           style={[styles.catChip, active && styles.catChipActive]}
                         >
                           <Text style={[styles.catChipText, active && styles.catChipTextActive]}>
@@ -500,10 +491,7 @@ export function SupportHubModal() {
                       return (
                         <Pressable
                           key={item.key}
-                          onPress={() => {
-                            triggerSelectionHaptic();
-                            setPriority(item.key);
-                          }}
+                          onPress={() => setPriority(item.key)}
                           style={[styles.priorityCard, active && styles.priorityCardActive]}
                         >
                           <Text style={[styles.priorityTitle, active && { color: Colors.textPrimary }]}>
@@ -562,10 +550,7 @@ export function SupportHubModal() {
                   </View>
                   <Switch
                     value={escalateToChat}
-                    onValueChange={(v) => {
-                      triggerSelectionHaptic();
-                      setEscalateToChat(v);
-                    }}
+                    onValueChange={(v) => setEscalateToChat(v)}
                     trackColor={{ false: Colors.surfaceHighest, true: Colors.accentGreenSoft }}
                     thumbColor={escalateToChat ? Colors.accentGreen : Colors.textMuted}
                   />
@@ -616,10 +601,7 @@ export function SupportHubModal() {
                 return (
                   <View key={ticket.id} style={styles.ticketCard}>
                     <Pressable
-                      onPress={() => {
-                        triggerSelectionHaptic();
-                        setExpandedTicketId(expanded ? '__none__' : ticket.id);
-                      }}
+                      onPress={() => setExpandedTicketId(expanded ? '__none__' : ticket.id)}
                       style={styles.ticketTop}
                       accessibilityRole="button"
                       accessibilityLabel={`Toggle ticket ${ticket.ticketCode}`}
@@ -708,7 +690,6 @@ export function SupportHubModal() {
           <View style={styles.bottomDock}>
             <TactilePressable
               onPress={() => {
-                triggerSelectionHaptic();
                 setSubmittedTicket(null);
                 setTab('new');
               }}
@@ -722,7 +703,6 @@ export function SupportHubModal() {
 
             <TactilePressable
               onPress={() => {
-                triggerSelectionHaptic();
                 setSupportOpen(false);
                 setActiveTab('chat');
               }}

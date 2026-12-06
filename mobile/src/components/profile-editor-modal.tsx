@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -16,463 +15,111 @@ import { Feather } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { ARTIST_ROLES } from '../constants/catalog';
 import { useApp } from '../context/app-context';
-import { Colors, Fonts, HairlineWidth, Spacing, WebInputReset } from '../theme';
-import { triggerImpactHaptic, triggerSelectionHaptic } from '../utils/haptics';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
+import { triggerSuccessHaptic } from '../utils/haptics';
 import { AvatarBadge } from './avatar-badge';
-import { HairlineDivider, ModalSafeContainer } from './ui-primitives';
-
-type EditFieldKey = 'name' | 'role' | 'bio' | 'phone' | 'email';
-
-const FIELD_META: Record<
-  Exclude<EditFieldKey, 'role'>,
-  {
-    title: string;
-    placeholder: string;
-    helper: string;
-    maxLength: number;
-    multiline?: boolean;
-    keyboardType?: 'default' | 'phone-pad' | 'email-address';
-    autoCapitalize?: 'none' | 'sentences' | 'words';
-  }
-> = {
-  name: {
-    title: 'Name',
-    placeholder: 'Your stage or artist name',
-    helper: 'Shown on your artist profile and inside studio chat rooms.',
-    maxLength: 60,
-    autoCapitalize: 'words',
-  },
-  bio: {
-    title: 'Bio',
-    placeholder: 'Vocals, lyrics, instruments, or focus',
-    helper: 'A short note about your craft so producers know your sound.',
-    maxLength: 140,
-    multiline: true,
-    autoCapitalize: 'sentences',
-  },
-  phone: {
-    title: 'Phone',
-    placeholder: '+91 98...',
-    helper: 'Private contact shared only with studio producers when needed.',
-    maxLength: 24,
-    keyboardType: 'phone-pad',
-    autoCapitalize: 'none',
-  },
-  email: {
-    title: 'Email',
-    placeholder: 'artist@example.com',
-    helper: 'Used for master rights confirmations and release receipts.',
-    maxLength: 80,
-    keyboardType: 'email-address',
-    autoCapitalize: 'none',
-  },
-};
+import { HairlineDivider, ModalSafeContainer, TactilePressable } from './ui-primitives';
 
 /**
- * ProfileEditorModal — Instagram-style open clean profile editor (v4.0.0).
- *
- * Overview presents centered avatar + clean edge-to-edge tap rows (`Name`,
- * `Craft`, `Bio`, `Phone`, `Email`), drilling into focused single-field views
- * or a full vertical `Craft` list with checkmark selection.
+ * Flagship Unified 1-Screen Artist Profile Editor (`v5.0.0`):
+ * Zero multi-page double-confirm friction — Avatar stage + inline fields +
+ * Craft selector pills + dirty-aware single Save action.
  */
 export function ProfileEditorModal() {
   const {
     profile,
-    saveProfile,
+    authUser,
+    chatId,
     isProfileEditorOpen,
     setProfileEditorOpen,
-    openSupportCenter,
+    setAuthSheetOpen,
+    saveProfile,
     showToast,
   } = useApp();
 
-  const [name, setName] = useState(profile.name || '');
-  const [role, setRole] = useState(profile.role || ARTIST_ROLES[0]);
-  const [bio, setBio] = useState(profile.bio || '');
-  const [phone, setPhone] = useState(profile.phoneNumber || '');
-  const [email, setEmail] = useState(profile.email || '');
-  const [photoUrl, setPhotoUrl] = useState<string | null | undefined>(profile.photoUrl);
-
-  const [activeField, setActiveField] = useState<EditFieldKey | null>(null);
-  const [fieldDraft, setFieldDraft] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [name, setName] = useState('');
+  const [role, setRole] = useState<string>(ARTIST_ROLES[0]);
+  const [bio, setBio] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [email, setEmail] = useState('');
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (isProfileEditorOpen) {
-      setName(profile.name || '');
-      setRole(profile.role || ARTIST_ROLES[0]);
-      setBio(profile.bio || '');
-      setPhone(profile.phoneNumber || '');
-      setEmail(profile.email || '');
-      setPhotoUrl(profile.photoUrl);
-      setActiveField(null);
-      setFieldDraft('');
-    }
+    if (!isProfileEditorOpen) return;
+    setName(profile.name ?? '');
+    setRole(profile.role ?? ARTIST_ROLES[0]);
+    setBio(profile.bio ?? '');
+    setPhoneNumber(profile.phoneNumber ?? '');
+    setEmail(profile.email ?? '');
+    setPhotoUrl(profile.photoUrl ?? null);
+    setIsSaving(false);
   }, [isProfileEditorOpen, profile]);
 
-  const handleCloseOrBack = () => {
-    if (saving) return;
-    if (activeField) {
-      triggerSelectionHaptic();
-      setActiveField(null);
-      return;
-    }
-    setProfileEditorOpen(false);
-  };
-
-  const openTextFieldEditor = (key: Exclude<EditFieldKey, 'role'>) => {
-    triggerSelectionHaptic();
-    const currentVal =
-      key === 'name'
-        ? name
-        : key === 'bio'
-          ? bio
-          : key === 'phone'
-            ? phone
-            : email;
-    setFieldDraft(currentVal);
-    setActiveField(key);
-  };
-
-  const commitFieldDraft = () => {
-    if (!activeField || activeField === 'role') {
-      setActiveField(null);
-      return;
-    }
-    const nextVal = fieldDraft;
-    if (activeField === 'name') {
-      if (!nextVal.trim()) {
-        showToast('Display name cannot be empty');
-        return;
-      }
-      setName(nextVal);
-    } else if (activeField === 'bio') {
-      setBio(nextVal);
-    } else if (activeField === 'phone') {
-      setPhone(nextVal);
-    } else if (activeField === 'email') {
-      setEmail(nextVal);
-    }
-    triggerSelectionHaptic();
-    setActiveField(null);
-  };
+  const isDirty =
+    name.trim() !== (profile.name ?? '').trim() ||
+    role !== (profile.role ?? ARTIST_ROLES[0]) ||
+    bio.trim() !== (profile.bio ?? '').trim() ||
+    phoneNumber.trim() !== (profile.phoneNumber ?? '').trim() ||
+    email.trim() !== (profile.email ?? '').trim() ||
+    photoUrl !== (profile.photoUrl ?? null);
 
   const pickAvatar = async () => {
-    triggerSelectionHaptic();
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        showToast('Allow photo permissions to choose an avatar');
+      if (!perm.granted && Platform.OS !== 'web') {
+        showToast('Photo library access needed for avatar');
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.45,
+        quality: 0.72,
         base64: true,
       });
-      if (!res.canceled && res.assets?.[0]) {
-        const asset = res.assets[0];
-        if (asset.base64) {
-          const mime = asset.mimeType || 'image/jpeg';
-          const dataUri = `data:${mime};base64,${asset.base64}`;
-          if (dataUri.length > 250000) {
-            showToast('Choose a smaller photo (under 250 KB)');
-            return;
-          }
-          setPhotoUrl(dataUri);
-        } else {
-          setPhotoUrl(asset.uri);
-        }
-        triggerImpactHaptic();
+      if (res.canceled || !res.assets?.length) return;
+      const asset = res.assets[0];
+      if (asset.base64) {
+        const mime = asset.mimeType || 'image/jpeg';
+        setPhotoUrl(`data:${mime};base64,${asset.base64}`);
+      } else {
+        setPhotoUrl(asset.uri);
       }
     } catch {
-      showToast('Could not open image picker');
+      showToast('Could not select photo');
     }
   };
 
   const handleSaveProfile = async () => {
-    if (!name.trim()) {
-      showToast('Enter your display name');
-      return;
-    }
-    setSaving(true);
-    const res = await saveProfile({
-      name: name.trim(),
-      role: role || ARTIST_ROLES[0],
-      bio: bio.trim(),
-      phoneNumber: phone.trim(),
-      email: email.trim(),
-      photoUrl,
-    });
-    setSaving(false);
-    if (res.ok) {
-      triggerImpactHaptic();
-      showToast('Profile updated');
-      setProfileEditorOpen(false);
-    } else {
-      showToast(res.error || 'Could not update profile');
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      const res = await saveProfile({
+        name: name.trim(),
+        role,
+        bio: bio.trim(),
+        phoneNumber: phoneNumber.trim(),
+        email: email.trim(),
+        photoUrl,
+      });
+      if (res.ok) {
+        triggerSuccessHaptic();
+        showToast('Profile updated');
+        setProfileEditorOpen(false);
+      } else {
+        showToast(res.error ?? 'Could not save profile');
+      }
+    } finally {
+      setIsSaving(false);
     }
   };
 
-  const renderOverview = () => (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={styles.scrollBody}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Centered Instagram-style Avatar Trigger */}
-      <View style={styles.avatarBlock}>
-        <Pressable
-          onPress={pickAvatar}
-          style={({ pressed }) => [pressed && styles.pressedFade]}
-          accessibilityRole="button"
-          accessibilityLabel="Change profile photo"
-        >
-          {photoUrl && photoUrl.startsWith('data:') ? (
-            <Image source={{ uri: photoUrl }} style={styles.previewAvatar} />
-          ) : (
-            <AvatarBadge
-              profile={{ ...profile, name: name || 'R', photoUrl: photoUrl ?? null }}
-              size={80}
-            />
-          )}
-        </Pressable>
-
-        <View style={styles.avatarLinks}>
-          <Pressable
-            onPress={pickAvatar}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Edit profile picture"
-          >
-            <Text style={styles.editPictureLink}>Edit picture</Text>
-          </Pressable>
-          {photoUrl ? (
-            <>
-              <Text style={styles.dotSep}>·</Text>
-              <Pressable
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setPhotoUrl(null);
-                }}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Remove profile picture"
-              >
-                <Text style={styles.removePictureLink}>Remove</Text>
-              </Pressable>
-            </>
-          ) : null}
-        </View>
-      </View>
-
-      <HairlineDivider />
-
-      {/* Profile Identity Rows */}
-      <View style={styles.tableGroup}>
-        <Pressable
-          onPress={() => openTextFieldEditor('name')}
-          style={({ pressed }) => [styles.fieldRow, pressed && styles.rowPressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Edit name"
-        >
-          <View style={styles.rowBody}>
-            <Text style={styles.fieldLabel}>Name</Text>
-            <Text style={name.trim() ? styles.fieldValue : styles.fieldPlaceholder}>
-              {name.trim() || 'Add your name'}
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-        </Pressable>
-
-        <HairlineDivider insetHorizontal={16} />
-
-        <Pressable
-          onPress={() => {
-            triggerSelectionHaptic();
-            setActiveField('role');
-          }}
-          style={({ pressed }) => [styles.fieldRow, pressed && styles.rowPressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Select artist craft"
-        >
-          <View style={styles.rowBody}>
-            <Text style={styles.fieldLabel}>Craft</Text>
-            <Text style={styles.fieldValue}>{role || ARTIST_ROLES[0]}</Text>
-          </View>
-          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-        </Pressable>
-
-        <HairlineDivider insetHorizontal={16} />
-
-        <Pressable
-          onPress={() => openTextFieldEditor('bio')}
-          style={({ pressed }) => [styles.fieldRow, pressed && styles.rowPressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Edit bio"
-        >
-          <View style={styles.rowBody}>
-            <Text style={styles.fieldLabel}>Bio</Text>
-            <Text
-              style={bio.trim() ? styles.fieldValue : styles.fieldPlaceholder}
-              numberOfLines={3}
-            >
-              {bio.trim() || 'Tell producers about your vocals, instruments, or vibe'}
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-        </Pressable>
-      </View>
-
-      <HairlineDivider />
-
-      {/* Contact Info Section */}
-      <View style={styles.sectionHeaderWrap}>
-        <Text style={styles.sectionTitle}>Contact info</Text>
-      </View>
-
-      <View style={styles.tableGroup}>
-        <Pressable
-          onPress={() => openTextFieldEditor('phone')}
-          style={({ pressed }) => [styles.fieldRow, pressed && styles.rowPressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Edit phone number"
-        >
-          <View style={styles.rowBody}>
-            <Text style={styles.fieldLabel}>Phone</Text>
-            <Text style={phone.trim() ? styles.fieldValue : styles.fieldPlaceholder}>
-              {phone.trim() || 'Add WhatsApp or phone'}
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-        </Pressable>
-
-        <HairlineDivider insetHorizontal={16} />
-
-        <Pressable
-          onPress={() => openTextFieldEditor('email')}
-          style={({ pressed }) => [styles.fieldRow, pressed && styles.rowPressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Edit email address"
-        >
-          <View style={styles.rowBody}>
-            <Text style={styles.fieldLabel}>Email</Text>
-            <Text style={email.trim() ? styles.fieldValue : styles.fieldPlaceholder}>
-              {email.trim() || 'Add email address'}
-            </Text>
-          </View>
-          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-        </Pressable>
-      </View>
-
-      <HairlineDivider />
-
-      {/* Verification Help Link */}
-      <Pressable
-        onPress={() => {
-          triggerSelectionHaptic();
-          setProfileEditorOpen(false);
-          openSupportCenter('Profile & Verification');
-        }}
-        style={({ pressed }) => [styles.helpRow, pressed && styles.rowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Account and verification support"
-      >
-        <Text style={styles.helpLinkText}>Personal & verification support</Text>
-        <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-      </Pressable>
-    </ScrollView>
-  );
-
-  const renderRolePicker = () => (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={styles.roleListWrap}
-      showsVerticalScrollIndicator={false}
-    >
-      <Text style={styles.roleLead}>
-        Choose your primary studio craft shown alongside your handle.
-      </Text>
-      {ARTIST_ROLES.map((item, idx) => {
-        const selected = role === item;
-        return (
-          <React.Fragment key={item}>
-            <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                setRole(item);
-                setActiveField(null);
-              }}
-              style={({ pressed }) => [styles.roleRow, pressed && styles.rowPressed]}
-              accessibilityRole="button"
-              accessibilityLabel={`Select craft ${item}`}
-            >
-              <Text style={[styles.roleRowText, selected && styles.roleRowTextActive]}>
-                {item}
-              </Text>
-              {selected ? (
-                <Feather name="check" size={20} color={Colors.accentBlue} />
-              ) : null}
-            </Pressable>
-            {idx < ARTIST_ROLES.length - 1 ? <HairlineDivider insetHorizontal={16} /> : null}
-          </React.Fragment>
-        );
-      })}
-    </ScrollView>
-  );
-
-  const renderFieldSubEditor = (key: Exclude<EditFieldKey, 'role'>) => {
-    const meta = FIELD_META[key];
-    return (
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={styles.subEditorBody}
-        keyboardShouldPersistTaps="handled"
-      >
-        <Text style={styles.subLabel}>{meta.title}</Text>
-        <View style={styles.subInputRow}>
-          <TextInput
-            value={fieldDraft}
-            onChangeText={setFieldDraft}
-            placeholder={meta.placeholder}
-            placeholderTextColor={Colors.textMuted}
-            style={[styles.subInput, WebInputReset, meta.multiline && styles.subInputMulti]}
-            maxLength={meta.maxLength}
-            multiline={Boolean(meta.multiline)}
-            keyboardType={meta.keyboardType || 'default'}
-            autoCapitalize={meta.autoCapitalize || 'sentences'}
-            autoFocus
-            returnKeyType={meta.multiline ? 'default' : 'done'}
-            onSubmitEditing={meta.multiline ? undefined : commitFieldDraft}
-            accessibilityLabel={`${meta.title} input`}
-          />
-          {fieldDraft.length > 0 && !meta.multiline ? (
-            <Pressable
-              onPress={() => setFieldDraft('')}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={`Clear ${meta.title}`}
-            >
-              <Feather name="x-circle" size={16} color={Colors.textMuted} />
-            </Pressable>
-          ) : null}
-        </View>
-        <Text style={styles.subHelper}>
-          {meta.helper}
-          {meta.multiline ? `  (${fieldDraft.length}/${meta.maxLength})` : ''}
-        </Text>
-      </ScrollView>
-    );
+  const previewProfile = {
+    ...profile,
+    name: name.trim() || profile.name,
+    photoUrl,
   };
-
-  const headerTitle =
-    activeField === 'role'
-      ? 'Craft'
-      : activeField
-        ? FIELD_META[activeField].title
-        : 'Edit profile';
 
   return (
     <Modal
@@ -481,59 +128,240 @@ export function ProfileEditorModal() {
       transparent={false}
       statusBarTranslucent
       navigationBarTranslucent
-      presentationStyle="fullScreen"
-      onRequestClose={handleCloseOrBack}
+      onRequestClose={() => setProfileEditorOpen(false)}
     >
-      <ModalSafeContainer style={styles.root}>
+      <ModalSafeContainer style={styles.screenRoot}>
+        {/* Clean 3-Slot Editorial Header */}
+        <View style={styles.header}>
+          <Pressable
+            onPress={() => setProfileEditorOpen(false)}
+            style={styles.cancelBtn}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Cancel editing profile"
+          >
+            <Text style={styles.cancelText}>Cancel</Text>
+          </Pressable>
+
+          <Text style={styles.headerTitle}>Edit Profile</Text>
+
+          <Pressable
+            onPress={handleSaveProfile}
+            disabled={!isDirty || isSaving}
+            style={({ pressed }) => [
+              styles.savePillBtn,
+              (!isDirty || isSaving) && styles.savePillDisabled,
+              pressed && isDirty && { opacity: 0.85 },
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel="Save profile changes"
+          >
+            {isSaving ? (
+              <ActivityIndicator size="small" color={Colors.textInverse} />
+            ) : (
+              <Text
+                style={[
+                  styles.savePillText,
+                  (!isDirty || isSaving) && styles.savePillTextDisabled,
+                ]}
+              >
+                Save
+              </Text>
+            )}
+          </Pressable>
+        </View>
+
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
-          {/* Open Clean Instagram Top Header */}
-          <View style={styles.header}>
-            <Pressable
-              onPress={handleCloseOrBack}
-              style={styles.iconBtn}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel={activeField ? 'Back to edit profile' : 'Close edit profile'}
-            >
-              <Feather
-                name={activeField ? 'arrow-left' : 'x'}
-                size={22}
-                color={Colors.textPrimary}
-              />
-            </Pressable>
-
-            <Text style={styles.headerTitle} numberOfLines={1}>
-              {headerTitle}
-            </Text>
-
-            {activeField === 'role' ? (
-              <View style={styles.iconBtn} />
-            ) : (
-              <Pressable
-                onPress={activeField ? commitFieldDraft : handleSaveProfile}
-                disabled={saving}
-                style={styles.iconBtn}
-                hitSlop={10}
-                accessibilityRole="button"
-                accessibilityLabel={activeField ? 'Apply field edit' : 'Save profile changes'}
-              >
-                {saving ? (
-                  <ActivityIndicator size="small" color={Colors.accentBlue} />
-                ) : (
-                  <Feather name="check" size={22} color={Colors.accentBlue} />
-                )}
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Avatar Hero Stage */}
+            <View style={styles.avatarStage}>
+              <Pressable onPress={pickAvatar} style={styles.avatarCircleTap}>
+                <AvatarBadge profile={previewProfile} size={88} />
+                <View style={styles.avatarEditBadge}>
+                  <Feather name="camera" size={13} color={Colors.accentWhite} />
+                </View>
               </Pressable>
-            )}
-          </View>
 
-          {activeField === 'role'
-            ? renderRolePicker()
-            : activeField
-              ? renderFieldSubEditor(activeField)
-              : renderOverview()}
+              <View style={styles.photoActionRow}>
+                <Pressable onPress={pickAvatar} style={styles.photoBtn} hitSlop={6}>
+                  <Text style={styles.photoBtnText}>Change photo</Text>
+                </Pressable>
+                {photoUrl ? (
+                  <Pressable
+                    onPress={() => setPhotoUrl(null)}
+                    style={styles.photoRemoveBtn}
+                    hitSlop={6}
+                  >
+                    <Text style={styles.photoRemoveText}>Remove</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+
+            {/* Card 1: Public Artist Identity */}
+            <View style={styles.groupBlock}>
+              <Text style={styles.groupHeading}>Artist Identity</Text>
+              <View style={styles.groupCard}>
+                <View style={styles.inputRow}>
+                  <Text style={styles.fieldLabel}>Display Name</Text>
+                  <TextInput
+                    value={name}
+                    onChangeText={setName}
+                    placeholder="Stage name or artist name"
+                    placeholderTextColor={Colors.textMuted}
+                    maxLength={40}
+                    style={[styles.lineInput, WebInputReset]}
+                  />
+                </View>
+
+                <HairlineDivider />
+
+                <View style={styles.craftFieldWrap}>
+                  <Text style={styles.fieldLabel}>Primary Craft</Text>
+                  <View style={styles.craftGrid}>
+                    {ARTIST_ROLES.map((item) => {
+                      const active = role === item;
+                      return (
+                        <Pressable
+                          key={item}
+                          onPress={() => setRole(item)}
+                          style={[styles.craftChip, active && styles.craftChipActive]}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: active }}
+                        >
+                          <Text
+                            style={[
+                              styles.craftChipText,
+                              active && styles.craftChipTextActive,
+                            ]}
+                          >
+                            {item}
+                          </Text>
+                          {active ? (
+                            <Feather name="check" size={12} color={Colors.textInverse} />
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+
+                <HairlineDivider />
+
+                <View style={styles.inputRow}>
+                  <View style={styles.labelRowBetween}>
+                    <Text style={styles.fieldLabel}>Studio Bio</Text>
+                    <Text style={styles.charCount}>{bio.length}/140</Text>
+                  </View>
+                  <TextInput
+                    value={bio}
+                    onChangeText={setBio}
+                    placeholder="Sound, influences, or collaboration goals"
+                    placeholderTextColor={Colors.textMuted}
+                    multiline
+                    maxLength={140}
+                    style={[styles.bioInput, WebInputReset]}
+                  />
+                </View>
+              </View>
+            </View>
+
+            {/* Card 2: Private Studio Contact */}
+            <View style={styles.groupBlock}>
+              <Text style={styles.groupHeading}>Private Producer Contact</Text>
+              <View style={styles.groupCard}>
+                <View style={styles.inputRow}>
+                  <Text style={styles.fieldLabel}>WhatsApp / Phone</Text>
+                  <TextInput
+                    value={phoneNumber}
+                    onChangeText={setPhoneNumber}
+                    placeholder="+91 98765 43210"
+                    placeholderTextColor={Colors.textMuted}
+                    keyboardType="phone-pad"
+                    maxLength={24}
+                    style={[styles.lineInput, WebInputReset]}
+                  />
+                </View>
+
+                <HairlineDivider />
+
+                <View style={styles.inputRow}>
+                  <Text style={styles.fieldLabel}>Email Address</Text>
+                  <TextInput
+                    value={email}
+                    onChangeText={setEmail}
+                    placeholder="you@studio.com"
+                    placeholderTextColor={Colors.textMuted}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    maxLength={80}
+                    style={[styles.lineInput, WebInputReset]}
+                  />
+                </View>
+              </View>
+              <Text style={styles.helperCaption}>
+                Shared privately with Raoprime Studio Desk only when pitching demos or support tickets.
+              </Text>
+            </View>
+
+            {/* Linked Account Quick Switch */}
+            <View style={styles.groupBlock}>
+              <Pressable
+                onPress={() => {
+                  setProfileEditorOpen(false);
+                  setAuthSheetOpen(true);
+                }}
+                style={({ pressed }) => [styles.accountCard, pressed && styles.rowPressed]}
+                accessibilityRole="button"
+                accessibilityLabel="Manage Studio Username Account"
+              >
+                <View style={styles.accountBadge}>
+                  <Feather name="shield" size={16} color={Colors.accentBlue} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={styles.accountTitle}>
+                    {authUser ? `@${authUser.username}` : 'Guest Room'}
+                  </Text>
+                  <Text style={styles.accountSub}>
+                    Room @{chatId} · {authUser ? 'Manage password or switch handle' : 'Tap to claim @username'}
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+              </Pressable>
+            </View>
+
+            {/* Full-Width Primary Save CTA at Bottom */}
+            <View style={styles.bottomCtaWrap}>
+              <TactilePressable
+                onPress={handleSaveProfile}
+                disabled={!isDirty || isSaving}
+                style={[
+                  styles.bottomSaveBtn,
+                  (!isDirty || isSaving) && styles.bottomSaveBtnDisabled,
+                ]}
+              >
+                {isSaving ? (
+                  <ActivityIndicator size="small" color={Colors.textInverse} />
+                ) : (
+                  <Text
+                    style={[
+                      styles.bottomSaveText,
+                      (!isDirty || isSaving) && styles.bottomSaveTextDisabled,
+                    ]}
+                  >
+                    {isDirty ? 'Save Profile Changes' : 'No Changes to Save'}
+                  </Text>
+                )}
+              </TactilePressable>
+            </View>
+          </ScrollView>
         </KeyboardAvoidingView>
       </ModalSafeContainer>
     </Modal>
@@ -544,188 +372,260 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  root: {
+  screenRoot: {
     flex: 1,
     backgroundColor: Colors.background,
   },
   header: {
-    height: 54,
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
     borderBottomWidth: HairlineWidth,
     borderBottomColor: Colors.hairline,
   },
-  iconBtn: {
-    width: 44,
-    height: 44,
+  cancelBtn: {
+    paddingVertical: 6,
+    paddingRight: 10,
+  },
+  cancelText: {
+    fontSize: 14.5,
+    fontFamily: Fonts.bodyMedium,
+    color: Colors.textSecondary,
+  },
+  headerTitle: {
+    fontSize: 16.5,
+    fontFamily: Fonts.displaySemiBold,
+    color: Colors.textPrimary,
+    letterSpacing: -0.2,
+  },
+  savePillBtn: {
+    minWidth: 64,
+    height: 32,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.accentWhite,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  savePillDisabled: {
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+  },
+  savePillText: {
+    fontSize: 13,
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textInverse,
+  },
+  savePillTextDisabled: {
+    color: Colors.textMuted,
+  },
+  scrollContent: {
+    paddingBottom: 60,
+  },
+  avatarStage: {
+    alignItems: 'center',
+    paddingTop: 24,
+    paddingBottom: 18,
+    gap: 12,
+  },
+  avatarCircleTap: {
+    position: 'relative',
+  },
+  avatarEditBadge: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: Colors.surfaceHighest,
+    borderWidth: 2,
+    borderColor: Colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: {
-    flex: 1,
-    fontSize: 18,
-    fontFamily: Fonts.displaySemiBold,
-    color: Colors.textPrimary,
-    marginLeft: 4,
-    letterSpacing: -0.2,
-  },
-  scrollBody: {
-    paddingBottom: 60,
-  },
-  avatarBlock: {
-    alignItems: 'center',
-    paddingVertical: 24,
-    gap: 12,
-  },
-  previewAvatar: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-  },
-  avatarLinks: {
+  photoActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
-  editPictureLink: {
-    fontSize: 14,
-    fontFamily: Fonts.bodyMedium,
+  photoBtn: {
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    borderRadius: Radii.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
+  photoBtnText: {
+    fontSize: 12.5,
+    fontFamily: Fonts.bodySemiBold,
     color: Colors.accentBlue,
   },
-  dotSep: {
-    fontSize: 14,
+  photoRemoveBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  photoRemoveText: {
+    fontSize: 12.5,
+    fontFamily: Fonts.bodyMedium,
     color: Colors.textMuted,
   },
-  removePictureLink: {
-    fontSize: 14,
+  groupBlock: {
+    paddingHorizontal: Spacing.lg,
+    marginTop: 14,
+    gap: 8,
+  },
+  groupHeading: {
+    fontSize: 12,
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+    paddingLeft: 4,
+  },
+  groupCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.lg,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    overflow: 'hidden',
+  },
+  inputRow: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 6,
+  },
+  labelRowBetween: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  fieldLabel: {
+    fontSize: 12,
     fontFamily: Fonts.bodyMedium,
     color: Colors.textSecondary,
   },
-  pressedFade: {
-    opacity: 0.72,
+  charCount: {
+    fontSize: 11,
+    fontFamily: Fonts.bodyMedium,
+    color: Colors.textMuted,
+    fontVariant: ['tabular-nums'],
   },
-  tableGroup: {
+  lineInput: {
+    fontSize: 15,
+    lineHeight: 21,
+    fontFamily: Fonts.bodyRegular,
+    color: Colors.textPrimary,
     paddingVertical: 2,
   },
-  fieldRow: {
+  bioInput: {
+    fontSize: 14.5,
+    lineHeight: 20,
+    fontFamily: Fonts.bodyRegular,
+    color: Colors.textPrimary,
+    minHeight: 62,
+    textAlignVertical: 'top',
+    paddingVertical: 2,
+  },
+  craftFieldWrap: {
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  craftGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  craftChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 14,
+    gap: 5,
+    backgroundColor: Colors.background,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    borderRadius: Radii.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  craftChipActive: {
+    backgroundColor: Colors.accentWhite,
+    borderColor: Colors.accentWhite,
+  },
+  craftChipText: {
+    fontSize: 12.5,
+    fontFamily: Fonts.bodyMedium,
+    color: Colors.textSecondary,
+  },
+  craftChipTextActive: {
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textInverse,
+  },
+  helperCaption: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontFamily: Fonts.bodyRegular,
+    color: Colors.textMuted,
+    paddingHorizontal: 4,
+  },
+  accountCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.lg,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
   },
   rowPressed: {
     backgroundColor: Colors.surfacePressed,
   },
-  rowBody: {
-    flex: 1,
-    gap: 3,
-  },
-  fieldLabel: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textSecondary,
-  },
-  fieldValue: {
-    fontSize: 15,
-    lineHeight: 21,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textPrimary,
-  },
-  fieldPlaceholder: {
-    fontSize: 15,
-    lineHeight: 21,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textMuted,
-  },
-  sectionHeaderWrap: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: 18,
-    paddingBottom: 6,
-  },
-  sectionTitle: {
-    fontSize: 13,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.textSecondary,
-  },
-  helpRow: {
-    flexDirection: 'row',
+  accountBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Colors.accentBlueMuted,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 16,
+    justifyContent: 'center',
   },
-  helpLinkText: {
-    fontSize: 14.5,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.accentBlue,
-  },
-  roleListWrap: {
-    paddingBottom: 40,
-  },
-  roleLead: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textSecondary,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: 14,
-    paddingBottom: 10,
-  },
-  roleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 16,
-  },
-  roleRowText: {
-    fontSize: 15.5,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textPrimary,
-  },
-  roleRowTextActive: {
+  accountTitle: {
+    fontSize: 14,
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.accentBlue,
-  },
-  subEditorBody: {
-    paddingHorizontal: Spacing.lg,
-    paddingTop: 20,
-    gap: 10,
-  },
-  subLabel: {
-    fontSize: 12,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.textSecondary,
-  },
-  subInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderFocus,
-    paddingBottom: 8,
-    gap: 10,
-  },
-  subInput: {
-    flex: 1,
     color: Colors.textPrimary,
-    fontSize: 16,
-    lineHeight: 22,
-    fontFamily: Fonts.bodyRegular,
-    paddingVertical: 4,
   },
-  subInputMulti: {
-    minHeight: 72,
-    textAlignVertical: 'top',
-  },
-  subHelper: {
-    fontSize: 12.5,
-    lineHeight: 18,
+  accountSub: {
+    fontSize: 12,
     fontFamily: Fonts.bodyRegular,
     color: Colors.textSecondary,
-    marginTop: 4,
+  },
+  bottomCtaWrap: {
+    paddingHorizontal: Spacing.lg,
+    marginTop: 22,
+  },
+  bottomSaveBtn: {
+    height: 46,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.accentWhite,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bottomSaveBtnDisabled: {
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+  },
+  bottomSaveText: {
+    fontSize: 14.5,
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textInverse,
+  },
+  bottomSaveTextDisabled: {
+    color: Colors.textMuted,
   },
 });

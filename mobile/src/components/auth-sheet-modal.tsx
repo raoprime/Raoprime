@@ -15,7 +15,6 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
-import { triggerSelectionHaptic } from '../utils/haptics';
 import { ModalSafeContainer } from './ui-primitives';
 
 export function AuthSheetModal() {
@@ -148,6 +147,9 @@ export function AuthSheetModal() {
           <View style={styles.sheet}>
             <View style={styles.grabber} />
             <View style={styles.headerRow}>
+              <View style={styles.headerBadgeIcon}>
+                <Feather name="shield" size={16} color={Colors.accentBlue} />
+              </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={styles.title}>
                   {authUser ? `@${authUser.username}` : 'Raoprime Studio Account'}
@@ -233,7 +235,6 @@ export function AuthSheetModal() {
                   <View style={styles.modeSwitchRow}>
                     <Pressable
                       onPress={() => {
-                        triggerSelectionHaptic();
                         setMode('login');
                         setErrorText(null);
                       }}
@@ -250,7 +251,6 @@ export function AuthSheetModal() {
                     </Pressable>
                     <Pressable
                       onPress={() => {
-                        triggerSelectionHaptic();
                         setMode('register');
                         setErrorText(null);
                       }}
@@ -399,6 +399,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: HairlineWidth,
     borderBottomColor: Colors.hairline,
     gap: 12,
+  },
+  headerBadgeIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: Colors.accentBlueMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
     fontFamily: Fonts.displaySemiBold,

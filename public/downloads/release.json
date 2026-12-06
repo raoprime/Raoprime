@@ -1,8 +1,8 @@
 {
   "appName": "Raoprime Studio",
-  "latestVersion": "4.2.0",
-  "latestVersionCode": 18,
+  "latestVersion": "5.0.0",
+  "latestVersionCode": 19,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v4.2.0: Live YouTube Music songs & albums right at the top of Studio Streams/Home, demo practice stems moved cleanly below, and friendlier navigation & search."
+  "releaseNotes": "Raoprime Studio v5.0.0: Redesigned Artist Profile & nested sub-pages, 1-screen Edit Profile, precision selective haptics, official @raoprime YouTube Music in the Music tab, and smoother website playback & Shorts stepping."
 }

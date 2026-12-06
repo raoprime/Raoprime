@@ -304,17 +304,22 @@ const htmlContent = `<!DOCTYPE html>
           Free mixing, lossless 4-stem masters, and direct producer collaboration — while independent artists retain 100% of their rights.
         </p>
 
-        <!-- Clean Primary + Ghost Actions -->
+        <!-- Clean Primary + Secondary Actions -->
         <div class="flex flex-wrap items-center gap-3 pt-1">
-          <button type="button" id="heroPlayBtn" onclick="toggleMainPlayer()" class="press-btn px-6 py-2.5 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-sm font-medium inline-flex items-center gap-2 shadow-[0_8px_24px_rgba(255,255,255,0.10)] cursor-pointer">
+          <a href="#ytMusicShowcaseSection" id="heroYtmCta" class="press-btn px-6 py-2.5 rounded-full bg-[#F1F1F1] hover:bg-white text-[#0F0F0F] text-sm font-semibold inline-flex items-center gap-2 shadow-[0_8px_24px_rgba(255,255,255,0.10)]">
+            <span class="text-[#FF0033]">${YT_ICON_SVG}</span>
+            <span>Stream YouTube Music</span>
+          </a>
+
+          <button type="button" id="heroPlayBtn" onclick="toggleMainPlayer()" class="press-btn px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.08] text-[#F1F1F1] text-sm font-medium inline-flex items-center gap-2 cursor-pointer whitespace-nowrap">
             <i id="heroPlayIcon" data-lucide="play" class="w-4 h-4 fill-current"></i>
             <i id="heroPauseIcon" data-lucide="pause" class="w-4 h-4 fill-current hidden"></i>
-            <span id="heroPlayText">Listen to preview</span>
+            <span id="heroPlayText">4-Stem Preview</span>
           </button>
 
-          <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="press-btn px-5 py-2.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.06] text-[#F1F1F1] text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap">
-            <span class="text-[#FF0033]">${YT_ICON_SVG}</span>
+          <a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="press-btn px-4 py-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.06] text-[#D4D4D8] text-sm font-medium inline-flex items-center gap-1.5 whitespace-nowrap">
             <span>@raoprime</span>
+            <i data-lucide="external-link" class="w-3.5 h-3.5 text-[#8E918F]"></i>
           </a>
         </div>
 
@@ -359,6 +364,17 @@ const htmlContent = `<!DOCTYPE html>
 
     </div>
   </section>
+
+  <!-- Sticky Quick-Jump Category Rail -->
+  <div id="stickyJumpRail" class="sticky top-14 sm:top-16 z-30 w-full bg-[#0F0F0F]/85 backdrop-blur-xl border-y border-white/[0.05]">
+    <div class="max-w-[1340px] mx-auto px-4 sm:px-6 h-11 flex items-center gap-2 overflow-x-auto no-scrollbar">
+      <a href="#ytMusicShowcaseSection" data-jump-target="ytMusicShowcaseSection" class="jump-chip px-3 py-1 rounded-full text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] whitespace-nowrap transition-colors">YouTube Music</a>
+      <a href="#youtube" data-jump-target="youtube" class="jump-chip px-3 py-1 rounded-full text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white whitespace-nowrap transition-colors">Studio Videos</a>
+      <a href="#ytShortsSection" data-jump-target="ytShortsSection" class="jump-chip px-3 py-1 rounded-full text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white whitespace-nowrap transition-colors">Shorts</a>
+      <a href="#mixer" data-jump-target="mixer" class="jump-chip px-3 py-1 rounded-full text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white whitespace-nowrap transition-colors">4-Stem Mix Lab</a>
+      <a href="#demodrop" data-jump-target="demodrop" class="jump-chip px-3 py-1 rounded-full text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white whitespace-nowrap transition-colors">Submit Demo</a>
+    </div>
+  </div>
 
   <!-- ======================================================== -->
   <!-- 3. STUDIO STREAMS (YOUTUBE MUSIC ON TOP · DEMO STEMS BELOW) -->
@@ -1210,7 +1226,7 @@ const htmlContent = `<!DOCTYPE html>
         <div class="md:col-span-3 space-y-3">
           <div class="text-xs font-medium text-[#F1F1F1]">Studio Operations</div>
           <ul class="space-y-2 text-xs text-[#8E918F]">
-            <li><a href="/download/android" download="Raoprime-v4.2.0.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
+            <li><a href="/download/android" download="Raoprime-v5.0.0.apk" class="hover:text-[#F1F1F1] transition-colors">Download Android App (.apk)</a></li>
             <li><button type="button" onclick="openHomeSupportModal()" class="hover:text-[#F1F1F1] transition-colors cursor-pointer text-left">Priority Studio Support</button></li>
             <li><a href="/admin" class="hover:text-[#F1F1F1] transition-colors">Producer Desk Login</a></li>
             <li><a href="https://www.youtube.com/@raoprime" target="_blank" rel="noopener noreferrer" class="hover:text-[#F1F1F1] transition-colors">Watch Live Sessions</a></li>
@@ -1277,6 +1293,11 @@ const htmlContent = `<!DOCTYPE html>
         <a id="videoModalYtmLink" href="https://music.youtube.com" target="_blank" rel="noopener noreferrer" class="px-4 py-1.5 rounded-full bg-[#FF0033] hover:bg-[#E0002D] text-xs font-semibold text-white inline-flex items-center gap-1.5">
           <span>Open in YouTube Music</span>
         </a>
+      </div>
+      <div id="videoModalShortsBar" class="hidden pt-1 flex items-center justify-between gap-3">
+        <button type="button" onclick="stepShortModal(-1)" class="px-3.5 py-1.5 rounded-full bg-[#212124] hover:bg-[#323238] border border-white/[0.1] text-xs font-medium text-[#F1F1F1] cursor-pointer">Prev Short</button>
+        <span id="videoModalShortsCount" class="text-xs text-[#AAAAAA] tabular-nums">1 / 1</span>
+        <button type="button" onclick="stepShortModal(1)" class="px-3.5 py-1.5 rounded-full bg-[#212124] hover:bg-[#323238] border border-white/[0.1] text-xs font-medium text-[#F1F1F1] cursor-pointer">Next Short</button>
       </div>
     </div>
   </div>
@@ -1398,7 +1419,7 @@ const htmlContent = `<!DOCTYPE html>
             <div id="homeSyncRoomCode" class="text-[11px] text-[#AAAAAA] truncate">@studio</div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <a href="/download/android" download="Raoprime-v4.2.0.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
+            <a href="/download/android" download="Raoprime-v5.0.0.apk" class="px-3 py-1.5 rounded-full bg-white text-[#0F0F0F] hover:bg-zinc-200 text-[11px] font-semibold shrink-0">Android APK</a>
             <button type="button" onclick="copyHomeSyncRoomCode()" class="px-3 py-1.5 rounded-full bg-[#282A2C] hover:bg-[#3A3C3F] text-[11px] font-medium text-[#3EA6FF] cursor-pointer shrink-0">Copy Room ID</button>
           </div>
         </div>
@@ -2258,12 +2279,16 @@ const htmlContent = `<!DOCTYPE html>
     let ytmSearchQuery = '';
     let activeYtmPlaylistSongs = [];
     let activeYtmIndex = -1;
+    let activeShortsList = [];
+    let activeShortModalIdx = -1;
 
-    function openVideoModal(title, embedUrl, isShort, musicContext) {
+    function openVideoModal(title, embedUrl, isShort, musicContext, shortIdx) {
       const dialog = document.getElementById('videoModalDialog');
       const wrap = document.getElementById('videoIframeWrap');
       const badge = document.getElementById('videoModalBadge');
       const musicBar = document.getElementById('videoModalMusicBar');
+      const shortsBar = document.getElementById('videoModalShortsBar');
+      const shortsCount = document.getElementById('videoModalShortsCount');
       const ytmLink = document.getElementById('videoModalYtmLink');
       if (dialog && wrap) {
         if (isShort) {
@@ -2287,9 +2312,32 @@ const htmlContent = `<!DOCTYPE html>
           activeYtmIndex = -1;
         }
       }
+      if (shortsBar) {
+        const showShortsNav = Boolean(isShort) && activeShortsList.length > 1;
+        shortsBar.classList.toggle('hidden', !showShortsNav);
+        if (showShortsNav && shortsCount && typeof shortIdx === 'number') {
+          activeShortModalIdx = shortIdx;
+          shortsCount.textContent = (shortIdx + 1) + ' / ' + activeShortsList.length;
+        } else if (!isShort) {
+          activeShortModalIdx = -1;
+        }
+      }
       document.getElementById('videoModalTitle').textContent = title;
       document.getElementById('videoIframe').src = embedUrl;
       document.getElementById('videoLightboxModal').classList.remove('hidden');
+    }
+
+    function openShortFromList(idx) {
+      const s = activeShortsList[idx];
+      if (!s) return;
+      openVideoModal(s.title || 'YouTube Short', 'https://www.youtube.com/embed/' + encodeURIComponent(s.id) + '?autoplay=1', true, null, idx);
+    }
+
+    function stepShortModal(delta) {
+      if (!activeShortsList.length) return;
+      const base = activeShortModalIdx >= 0 ? activeShortModalIdx : 0;
+      const next = (base + delta + activeShortsList.length) % activeShortsList.length;
+      openShortFromList(next);
     }
 
     function openYoutubeMusicSong(idx) {
@@ -2663,7 +2711,7 @@ const htmlContent = `<!DOCTYPE html>
             description: document.getElementById('hsDescription').value.trim(),
             contact: homeProfileState.email || homeProfileState.phoneNumber || '',
             escalateToChat: true,
-            diagnostics: { platform: 'web', appVersion: '4.2.0', serverMode: 'production', wsStatus: 'web' }
+            diagnostics: { platform: 'web', appVersion: '5.0.0', serverMode: 'production', wsStatus: 'web' }
           })
         });
         const d = await res.json();
@@ -2692,10 +2740,10 @@ const htmlContent = `<!DOCTYPE html>
       if (rail) rail.scrollBy({ left: dir * 420, behavior: 'smooth' });
     }
 
-    function renderShortsCards(items, isMostViewedSection) {
+    function renderShortsCards(items, isMostViewedSection, baseOffset = 0) {
       return items.map((s, i) => {
         const title = escapeYtHtml(s.title);
-        const safeJsTitle = escapeYtAttr(s.title);
+        const listIdx = baseOffset + i;
         const thumb = 'https://i.ytimg.com/vi/' + encodeURIComponent(s.id) + '/hqdefault.jpg';
         const viewsText = formatYtViewsSafe(s);
         const rank = s.rank || (i + 1);
@@ -2713,7 +2761,7 @@ const htmlContent = `<!DOCTYPE html>
           : 'ring-1 ring-white/[0.1] group-hover:ring-white/25';
 
         return \`
-          <button type="button" style="--yt-idx:\${i}" onclick="openVideoModal('\${safeJsTitle}', 'https://www.youtube.com/embed/\${encodeURIComponent(s.id)}?autoplay=1', true)" class="yt-short-card \${isMostViewedSection && rank === 1 ? 'yt-short-card-top' : ''} group text-left cursor-pointer focus:outline-none">
+          <button type="button" style="--yt-idx:\${i}" onclick="openShortFromList(\${listIdx})" class="yt-short-card \${isMostViewedSection && rank === 1 ? 'yt-short-card-top' : ''} group text-left cursor-pointer focus:outline-none">
             <div class="relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#141418] \${ringClass} transition-all">
               <img src="\${thumb}" alt="\${title}" loading="lazy" class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-300">
               <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/15 to-transparent"></div>
@@ -2746,8 +2794,15 @@ const htmlContent = `<!DOCTYPE html>
         : (Array.isArray(ytFeedData.shorts) ? ytFeedData.shorts : []);
       const latShorts = rawLat.filter(s => mode === 'latest' || !popIds.has(s.id)).slice(0, mode === 'latest' ? 14 : 8);
 
-      if (mostList && popShorts.length) mostList.innerHTML = renderShortsCards(popShorts, true);
-      if (latList && latShorts.length) latList.innerHTML = renderShortsCards(latShorts, false);
+      activeShortsList = mode === 'mostViewed'
+        ? popShorts
+        : mode === 'latest'
+          ? latShorts
+          : [...popShorts, ...latShorts];
+      const latOffset = mode === 'all' ? popShorts.length : 0;
+
+      if (mostList && popShorts.length) mostList.innerHTML = renderShortsCards(popShorts, true, 0);
+      if (latList && latShorts.length) latList.innerHTML = renderShortsCards(latShorts, false, latOffset);
     }
 
     function switchShortsTab(mode) {
@@ -2800,6 +2855,31 @@ const htmlContent = `<!DOCTYPE html>
           revObs.observe(sec);
         });
       }
+
+      const jumpLinks = Array.from(document.querySelectorAll('#stickyJumpRail [data-jump-target]'));
+      if ('IntersectionObserver' in window && jumpLinks.length) {
+        const activeJumpCls = 'jump-chip px-3 py-1 rounded-full text-xs font-medium bg-[#F1F1F1] text-[#0F0F0F] whitespace-nowrap transition-colors';
+        const idleJumpCls = 'jump-chip px-3 py-1 rounded-full text-xs font-medium bg-white/[0.06] text-[#CCCCCC] hover:text-white whitespace-nowrap transition-colors';
+        const spyObs = new IntersectionObserver((entries) => {
+          const vis = entries.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+          if (!vis || !vis.target.id) return;
+          jumpLinks.forEach(el => {
+            el.className = el.getAttribute('data-jump-target') === vis.target.id ? activeJumpCls : idleJumpCls;
+          });
+        }, { threshold: 0.25, rootMargin: '-80px 0px -45% 0px' });
+        jumpLinks.forEach(el => {
+          const t = document.getElementById(el.getAttribute('data-jump-target'));
+          if (t) spyObs.observe(t);
+        });
+      }
+
+      window.addEventListener('keydown', (ev) => {
+        const modal = document.getElementById('videoLightboxModal');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (ev.key === 'Escape') closeVideoModal();
+        else if (ev.key === 'ArrowRight' && activeShortModalIdx >= 0) stepShortModal(1);
+        else if (ev.key === 'ArrowLeft' && activeShortModalIdx >= 0) stepShortModal(-1);
+      });
     }
 
     function togglePasswordEye(inputId) {

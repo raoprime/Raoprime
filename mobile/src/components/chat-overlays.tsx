@@ -137,10 +137,7 @@ export function Emoji3DPickerTray({
             return (
               <Pressable
                 key={t.key}
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setCategory(t.key);
-                }}
+                onPress={() => setCategory(t.key)}
                 style={[styles.emojiTabPill, active && styles.emojiTabPillActive]}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
@@ -164,10 +161,7 @@ export function Emoji3DPickerTray({
         {items.map((item) => (
           <Pressable
             key={item.id}
-            onPress={() => {
-              triggerSelectionHaptic();
-              onSelectEmoji(item.glyph);
-            }}
+            onPress={() => onSelectEmoji(item.glyph)}
             onLongPress={() => {
               triggerSelectionHaptic();
               onSendSoloEmoji(item.glyph);
@@ -235,7 +229,6 @@ export function PhotoLightboxModal({
           </Pressable>
           <Pressable
             onPress={() => {
-              triggerSelectionHaptic();
               WebBrowser.openBrowserAsync(photo.url).catch(() => {});
             }}
             style={styles.lightboxIconBtn}
@@ -389,10 +382,7 @@ export function RoomInfoModal({
             </Pressable>
 
             <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                onOpenWebRoom();
-              }}
+              onPress={() => onOpenWebRoom()}
               style={({ pressed }) => [styles.quickActionTile, pressed && { opacity: 0.72 }]}
               accessibilityRole="button"
               accessibilityLabel="Open web room"
@@ -403,7 +393,6 @@ export function RoomInfoModal({
 
             <Pressable
               onPress={() => {
-                triggerSelectionHaptic();
                 onClose();
                 onOpenSwitchRoom();
               }}
@@ -417,7 +406,6 @@ export function RoomInfoModal({
 
             <Pressable
               onPress={() => {
-                triggerSelectionHaptic();
                 onClose();
                 onOpenHighlights();
               }}
@@ -449,10 +437,7 @@ export function RoomInfoModal({
               return (
                 <Pressable
                   key={t.key}
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setMediaTab(t.key);
-                  }}
+                  onPress={() => setMediaTab(t.key)}
                   style={[styles.mediaChip, active && styles.mediaChipActive]}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: active }}
@@ -476,7 +461,6 @@ export function RoomInfoModal({
                 <Pressable
                   key={id}
                   onPress={() => {
-                    triggerSelectionHaptic();
                     if (att.kind === 'image') {
                       onOpenPhoto(
                         absUrl,

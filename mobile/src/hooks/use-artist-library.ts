@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchArtistDemos } from '../services/api';
 import { AppStorage, type StoredDemoEntry } from '../services/storage';
-import { triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
 import { formatDemoStatusLabel } from '../utils/message-helpers';
+import { triggerSuccessHaptic } from '../utils/haptics';
 
 type LibrarySnapshot = {
   chatId: string;
@@ -107,7 +107,6 @@ export function useArtistLibrary(chatId: string) {
 
   const toggleSavedTrack = useCallback(async (trackId: string) => {
     const savedTrackIds = await AppStorage.toggleSavedTrackId(trackId);
-    triggerSelectionHaptic();
     emit({ ...snapshot, savedTrackIds, ready: true });
     return savedTrackIds.includes(trackId);
   }, []);

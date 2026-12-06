@@ -39,7 +39,6 @@ export function WatchSheetModal() {
   const channel = youtubeFeed?.channel;
 
   const openExternalYoutube = () => {
-    triggerSelectionHaptic();
     WebBrowser.openBrowserAsync(
       `https://www.youtube.com/watch?v=${activeWatchVideo.id}`,
     ).catch(() => {});
@@ -154,10 +153,7 @@ export function WatchSheetModal() {
                 <View key={vid.id}>
                   <TactilePressable
                     scaleTo={0.985}
-                    onPress={() => {
-                      triggerSelectionHaptic();
-                      setActiveWatchVideo(vid);
-                    }}
+                    onPress={() => setActiveWatchVideo(vid)}
                     style={styles.upNextCard}
                   >
                     <View style={styles.upNextThumbWrap}>

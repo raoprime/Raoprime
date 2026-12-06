@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,584 +13,583 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
-import * as WebBrowser from 'expo-web-browser';
-import { APP_VERSION } from '../constants/catalog';
+import { APP_VERSION, APP_VERSION_CODE } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
-import { checkServerHealth } from '../services/api';
-import type { ServerMode } from '../types/raoprime';
-import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
-import { triggerImpactHaptic, triggerSelectionHaptic } from '../utils/haptics';
-import { HairlineDivider, ModalSafeContainer } from './ui-primitives';
+import { useArtistLibrary } from '../hooks/use-artist-library';
+import { fetchSupportDiagnostics } from '../services/api';
+import { Colors, DefaultServerConfig, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
+import type { ServerMode, SupportDiagnosticsPayload } from '../types/raoprime';
+import { triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
+import { parseRoomCodeInput } from '../utils/message-helpers';
+import { HairlineDivider, LiveStatusDot, ModalSafeContainer, TactilePressable } from './ui-primitives';
 
-type SettingsPage = 'main' | 'room' | 'speed' | 'charter' | 'diagnostics';
+type SettingsPage = 'main' | 'room' | 'charter' | 'diagnostics';
 
-const SPEED_OPTIONS: Array<{ rate: number; label: string; hint: string }> = [
-  { rate: 0.85, label: '0.85x', hint: 'Slower · Practice vocals & phrasing' },
-  { rate: 1, label: '1x', hint: 'Normal speed' },
-  { rate: 1.25, label: '1.25x', hint: 'Slightly faster review' },
-  { rate: 1.5, label: '1.5x', hint: 'Quick draft pass' },
+const SPEED_OPTIONS = [0.85, 1, 1.25, 1.5] as const;
+
+const SERVER_OPTIONS: Array<{
+  mode: ServerMode;
+  title: string;
+  subtitle: string;
+}> = [
+  {
+    mode: 'production',
+    title: 'Raoprime Cloud',
+    subtitle: DefaultServerConfig.productionUrl,
+  },
+  {
+    mode: 'local',
+    title: 'Local Studio Server',
+    subtitle: Platform.OS === 'android' ? '10.0.2.2:4000' : DefaultServerConfig.localUrl,
+  },
+  {
+    mode: 'custom',
+    title: 'Custom Endpoint',
+    subtitle: 'Set private LAN or tunnel URL',
+  },
 ];
 
-const SERVER_OPTIONS: Array<{ mode: ServerMode; label: string; hint: string }> = [
-  { mode: 'production', label: 'Raoprime Cloud', hint: 'raoprime.onrender.com' },
-  { mode: 'local', label: 'Local Studio', hint: 'localhost:4000' },
-  { mode: 'custom', label: 'Custom Server', hint: 'Enter private URL' },
-];
-
-const PAGE_TITLES: Record<SettingsPage, string> = {
-  main: 'Settings',
-  room: 'Studio room',
-  speed: 'Playback speed',
-  charter: 'Rights charter',
-  diagnostics: 'Server & diagnostics',
-};
+function SettingIconWell({
+  icon,
+  color = Colors.textPrimary,
+  bg = Colors.surfaceElevated,
+}: {
+  icon: keyof typeof Feather.glyphMap;
+  color?: string;
+  bg?: string;
+}) {
+  return (
+    <View style={[styles.iconWell, { backgroundColor: bg }]}>
+      <Feather name={icon} size={16} color={color} />
+    </View>
+  );
+}
 
 /**
- * WebSyncSheet / StudioSettingsSheet — Pure Instagram / YouTube Open Settings (v4.0.0).
- *
- * Open `#08080A` canvas, quiet grouped typography, full-bleed hairline rules,
- * bare crisp icons, and native drill-down lists (`Studio room`, `Playback speed`,
- * `Rights charter`, and long-press `Server & diagnostics`). Zero panel boxes or pill clutter.
+ * Flagship Grouped Studio Settings & Cross-Device Sync (`v5.0.0`):
+ * Inline Playback Speed segmenter, clean Switch controls (haptic strictly on turn-on),
+ * visible Cache usage breakdown + JSON export, transparent Diagnostics, and Room Sync.
  */
 export function WebSyncSheet() {
   const {
     chatId,
+    authUser,
+    profile,
     serverState,
-    isServerOnline,
-    switchServerMode,
-    switchRoom,
     isWebSyncOpen,
     setWebSyncOpen,
+    setAuthSheetOpen,
+    switchRoom,
+    switchServerMode,
+    isServerOnline,
+    wsStatus,
     preferences,
     updatePreferences,
     cacheSummary,
     refreshCacheSummary,
     clearLocalCaches,
+    isCheckingUpdate,
+    updateInfo,
+    isUpdateAvailable,
+    checkAppUpdate,
+    supportTickets,
     showToast,
   } = useApp();
+
   const { playbackRate, setPlaybackSpeed, resetMixer } = useAudioStudio();
+  const { submittedDemos, savedTrackIds } = useArtistLibrary(chatId);
 
   const [subPage, setSubPage] = useState<SettingsPage>('main');
-  const [roomInput, setRoomInput] = useState(chatId);
-  const [roomError, setRoomError] = useState<string | null>(null);
-  const [customUrl, setCustomUrl] = useState(serverState.customUrl || '');
-  const [probeState, setProbeState] = useState<'idle' | 'probing' | 'ok' | 'fail'>('idle');
-  const [probeText, setProbeText] = useState<string | null>(null);
+  const [roomInput, setRoomInput] = useState('');
+  const [customUrlInput, setCustomUrlInput] = useState(serverState.customUrl);
+  const [busy, setBusy] = useState(false);
   const [clearingCache, setClearingCache] = useState(false);
-  const [copiedNotice, setCopiedNotice] = useState(false);
-  const [mixerResetNotice, setMixerResetNotice] = useState(false);
-
-  const webChatUrl = `${serverState.resolvedUrl.replace(/\/+$/, '')}/chat?room=${encodeURIComponent(chatId)}`;
+  const [confirmMixReset, setConfirmMixReset] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [diagInfo, setDiagInfo] = useState<{
+    diagnostics: SupportDiagnosticsPayload;
+    latencyMs: number;
+  } | null>(null);
 
   useEffect(() => {
     if (isWebSyncOpen) {
       setSubPage('main');
-      setRoomInput(chatId);
-      setRoomError(null);
-      setCustomUrl(serverState.customUrl || '');
-      setProbeState('idle');
-      setProbeText(null);
+      setRoomInput('');
+      setCustomUrlInput(serverState.customUrl);
+      setErrorMsg(null);
+      setConfirmMixReset(false);
       refreshCacheSummary();
     }
-  }, [chatId, isWebSyncOpen, refreshCacheSummary, serverState.customUrl]);
+  }, [isWebSyncOpen, refreshCacheSummary, serverState.customUrl]);
 
-  const navigateTo = useCallback((page: SettingsPage) => {
+  useEffect(() => {
+    if (subPage !== 'diagnostics' || !serverState.resolvedUrl) return;
+    fetchSupportDiagnostics(serverState.resolvedUrl)
+      .then((res) => setDiagInfo(res))
+      .catch(() => setDiagInfo(null));
+  }, [serverState.resolvedUrl, subPage]);
+
+  const isLive = wsStatus === 'connected' || isServerOnline;
+  const pageTitle =
+    subPage === 'room'
+      ? 'Room Handle & Sync'
+      : subPage === 'charter'
+        ? '100% Ownership Charter'
+        : subPage === 'diagnostics'
+          ? 'Server & Diagnostics'
+          : 'Studio Settings';
+
+  const handleCopyInvite = async () => {
+    const url = `${serverState.resolvedUrl.replace(/\/+$/, '')}/chat?room=${encodeURIComponent(chatId)}`;
+    await Clipboard.setStringAsync(url);
     triggerSelectionHaptic();
-    setSubPage(page);
-  }, []);
-
-  const handleBackOrClose = useCallback(() => {
-    if (subPage !== 'main') {
-      triggerSelectionHaptic();
-      setSubPage('main');
-      setRoomError(null);
-      return;
-    }
-    setWebSyncOpen(false);
-  }, [setWebSyncOpen, subPage]);
-
-  const copyRoomLink = async () => {
-    triggerSelectionHaptic();
-    try {
-      await Clipboard.setStringAsync(webChatUrl);
-      setCopiedNotice(true);
-      setTimeout(() => setCopiedNotice(false), 2200);
-      showToast('Room invite link copied');
-    } catch {
-      showToast(`Room @${chatId}`);
-    }
-  };
-
-  const openWebPortal = () => {
-    triggerSelectionHaptic();
-    WebBrowser.openBrowserAsync(webChatUrl).catch(() => {
-      showToast('Unable to open browser');
-    });
+    showToast(`Copied invite for @${chatId}`);
   };
 
   const handleJoinRoom = async () => {
-    setRoomError(null);
-    const res = await switchRoom(roomInput);
-    if (!res.ok) {
-      setRoomError(res.error || 'Enter a valid room handle (letters & numbers)');
+    const parsed = parseRoomCodeInput(roomInput);
+    if (!parsed) {
+      setErrorMsg('Paste a valid @handle or Web Chat invite link.');
       return;
     }
-    triggerImpactHaptic();
-    showToast(`Switched to @${res.chatId}`);
-    setSubPage('main');
-  };
-
-  const runServerProbe = async () => {
-    setProbeState('probing');
-    setProbeText(null);
-    const t0 = Date.now();
-    try {
-      const health = await checkServerHealth(serverState.resolvedUrl);
-      const ms = Date.now() - t0;
-      setProbeState('ok');
-      setProbeText(`Online · ${health.status || 'healthy'} (${ms} ms)`);
-    } catch {
-      setProbeState('fail');
-      setProbeText('Server did not respond in time');
+    setBusy(true);
+    setErrorMsg(null);
+    const res = await switchRoom(parsed);
+    setBusy(false);
+    if (res.ok) {
+      triggerSuccessHaptic();
+      showToast(`Synced to room @${res.chatId}`);
+      setSubPage('main');
+    } else {
+      setErrorMsg(res.error || 'Could not join room');
     }
   };
 
-  const handleClearCache = async () => {
-    if (clearingCache) return;
-    setClearingCache(true);
-    triggerSelectionHaptic();
-    await clearLocalCaches();
-    setClearingCache(false);
-    showToast('Offline media cache cleared');
+  const handleExportStudioJson = async () => {
+    const snapshot = {
+      appVersion: APP_VERSION,
+      versionCode: APP_VERSION_CODE,
+      exportedAt: new Date().toISOString(),
+      chatId,
+      username: authUser?.username ?? null,
+      profile,
+      preferences,
+      savedTrackIds,
+      submittedDemos,
+      supportTicketsCount: supportTickets.length,
+    };
+    await Clipboard.setStringAsync(JSON.stringify(snapshot, null, 2));
+    triggerSuccessHaptic();
+    showToast('Studio backup JSON copied to clipboard');
   };
 
-  const formatRateBadge = (rate: number) => `${rate}x`;
+  const handleResetMixTap = () => {
+    if (!confirmMixReset) {
+      setConfirmMixReset(true);
+      setTimeout(() => setConfirmMixReset(false), 3000);
+      return;
+    }
+    setConfirmMixReset(false);
+    resetMixer();
+    triggerSuccessHaptic();
+  };
 
   const renderMainSettings = () => (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={styles.scrollContent}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Group 1: Studio room */}
-      <Text style={styles.sectionHeader}>Studio room</Text>
+    <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      {/* Group 1: Identity & Room */}
+      <View style={styles.groupBlock}>
+        <Text style={styles.groupHeading}>Account & Sync</Text>
+        <View style={styles.groupCard}>
+          <Pressable
+            onPress={() => {
+              setWebSyncOpen(false);
+              setAuthSheetOpen(true);
+            }}
+            style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
+          >
+            <SettingIconWell icon="shield" color={Colors.accentBlue} bg={Colors.accentBlueMuted} />
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Studio Account</Text>
+              <Text style={styles.rowSub} numberOfLines={1}>
+                {authUser ? `@${authUser.username} · Password protected` : 'Sign in or register @username'}
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+          </Pressable>
 
-      <Pressable
-        onPress={() => navigateTo('room')}
-        style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Studio room and web sync"
-      >
-        <Feather name="at-sign" size={20} color={Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Room handle</Text>
-          <Text style={styles.rowSub} numberOfLines={1}>
-            Switch room, copy invite link & open web
-          </Text>
+          <HairlineDivider insetHorizontal={58} />
+
+          <Pressable
+            onPress={() => setSubPage('room')}
+            style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
+          >
+            <SettingIconWell
+              icon="refresh-cw"
+              color={Colors.accentAmber}
+              bg="rgba(251, 191, 36, 0.14)"
+            />
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Room Handle & Sync</Text>
+              <Text style={styles.rowSub} numberOfLines={1}>
+                Active room @{chatId} · {isLive ? 'Live' : 'Connecting'}
+              </Text>
+            </View>
+            <LiveStatusDot active={isLive} color={isLive ? Colors.accentGreen : Colors.textMuted} size={6} />
+            <Feather name="chevron-right" size={16} color={Colors.textMuted} style={{ marginLeft: 4 }} />
+          </Pressable>
         </View>
-        <Text style={styles.rightValue} numberOfLines={1}>
-          @{chatId}
-        </Text>
-        <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-      </Pressable>
-
-      <HairlineDivider />
-
-      {/* Group 2: Playback & sound */}
-      <Text style={styles.sectionHeader}>Playback & sound</Text>
-
-      <Pressable
-        onPress={() => navigateTo('speed')}
-        style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Select playback speed"
-      >
-        <Feather name="sliders" size={20} color={Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Playback speed</Text>
-          <Text style={styles.rowSub} numberOfLines={1}>
-            Stem & instrumental tempo
-          </Text>
-        </View>
-        <Text style={styles.rightValue}>{formatRateBadge(playbackRate)}</Text>
-        <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-      </Pressable>
-
-      <View style={styles.listRow}>
-        <Feather name="skip-forward" size={20} color={Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Auto-play next track</Text>
-          <Text style={styles.rowSub}>Continue stem queue automatically</Text>
-        </View>
-        <Switch
-          value={preferences.autoPlayNextStem}
-          onValueChange={(val) => {
-            triggerSelectionHaptic();
-            updatePreferences({ autoPlayNextStem: val });
-          }}
-          trackColor={{ false: '#2A2A34', true: Colors.accentBlue }}
-          thumbColor={Colors.accentWhite}
-          accessibilityLabel="Toggle auto-play next track"
-        />
       </View>
 
-      <View style={styles.listRow}>
-        <Feather name="smartphone" size={20} color={Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Haptic feedback</Text>
-          <Text style={styles.rowSub}>Tactile vibration response</Text>
+      {/* Group 2: Audio & Interaction */}
+      <View style={styles.groupBlock}>
+        <Text style={styles.groupHeading}>Audio & Touch</Text>
+        <View style={styles.groupCard}>
+          <View style={styles.speedBlock}>
+            <View style={styles.speedHeader}>
+              <SettingIconWell icon="sliders" color={Colors.accentGreen} bg={Colors.accentGreenSoft} />
+              <View style={styles.rowTextCol}>
+                <Text style={styles.rowTitle}>Mix Lab Playback Speed</Text>
+                <Text style={styles.rowSub}>Applies across 4-stem practice players</Text>
+              </View>
+            </View>
+            <View style={styles.speedSegmentRow}>
+              {SPEED_OPTIONS.map((rate) => {
+                const active = Math.abs(playbackRate - rate) < 0.01;
+                return (
+                  <Pressable
+                    key={rate}
+                    onPress={() => setPlaybackSpeed(rate)}
+                    style={[styles.speedSegBtn, active && styles.speedSegBtnActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.speedSegText, active && styles.speedSegTextActive]}>
+                      {rate}x
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <HairlineDivider />
+
+          <View style={styles.groupRow}>
+            <SettingIconWell icon="play-circle" color={Colors.textPrimary} />
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Auto-play Next Stem</Text>
+              <Text style={styles.rowSub}>Seamless studio queue rotation</Text>
+            </View>
+            <Switch
+              value={preferences.autoPlayNextStem}
+              onValueChange={(val) => {
+                if (val) triggerSelectionHaptic();
+                updatePreferences({ autoPlayNextStem: val });
+              }}
+              trackColor={{ false: Colors.surfaceHighest, true: Colors.accentGreenSoft }}
+              thumbColor={preferences.autoPlayNextStem ? Colors.accentGreen : Colors.textMuted}
+            />
+          </View>
+
+          <HairlineDivider insetHorizontal={58} />
+
+          <View style={styles.groupRow}>
+            <SettingIconWell icon="smartphone" color={Colors.accentBlue} bg={Colors.accentBlueMuted} />
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Precision Haptics</Text>
+              <Text style={styles.rowSub}>Tactile cues only on key gestures & saves</Text>
+            </View>
+            <Switch
+              value={preferences.hapticsEnabled}
+              onValueChange={(val) => {
+                if (val) triggerSelectionHaptic();
+                updatePreferences({ hapticsEnabled: val });
+              }}
+              trackColor={{ false: Colors.surfaceHighest, true: Colors.accentGreenSoft }}
+              thumbColor={preferences.hapticsEnabled ? Colors.accentGreen : Colors.textMuted}
+            />
+          </View>
+
+          <HairlineDivider insetHorizontal={58} />
+
+          <Pressable
+            onPress={handleResetMixTap}
+            style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
+          >
+            <SettingIconWell icon="rotate-ccw" color={Colors.accentRed} bg={Colors.accentRedSoft} />
+            <View style={styles.rowTextCol}>
+              <Text style={[styles.rowTitle, confirmMixReset && { color: Colors.accentRed }]}>
+                {confirmMixReset ? 'Tap again to reset stems' : 'Reset Mix Lab Levels'}
+              </Text>
+              <Text style={styles.rowSub}>Restore all 4 stems to balanced defaults</Text>
+            </View>
+          </Pressable>
         </View>
-        <Switch
-          value={preferences.hapticsEnabled}
-          onValueChange={(val) => {
-            updatePreferences({ hapticsEnabled: val });
-          }}
-          trackColor={{ false: '#2A2A34', true: Colors.accentBlue }}
-          thumbColor={Colors.accentWhite}
-          accessibilityLabel="Toggle haptics"
-        />
       </View>
 
-      <Pressable
-        onPress={() => {
-          triggerSelectionHaptic();
-          resetMixer();
-          setMixerResetNotice(true);
-          setTimeout(() => setMixerResetNotice(false), 2200);
-          showToast('Studio mixer levels reset to 100%');
-        }}
-        style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Reset studio mixer balance"
-      >
-        <Feather name="refresh-cw" size={20} color={Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Reset studio mixer</Text>
-          <Text style={[styles.rowSub, mixerResetNotice && { color: Colors.accentGreen }]}>
-            {mixerResetNotice
-              ? 'All stems restored to 100%'
-              : 'Restore vocals, drums & instrumental balance'}
-          </Text>
+      {/* Group 3: Cache & Diagnostics */}
+      <View style={styles.groupBlock}>
+        <Text style={styles.groupHeading}>Storage & Network</Text>
+        <View style={styles.groupCard}>
+          <View style={styles.storageBox}>
+            <View style={styles.storageStatsRow}>
+              <View style={styles.statMini}>
+                <Text style={styles.statMiniVal}>{cacheSummary.cachedVideosCount}</Text>
+                <Text style={styles.statMiniLbl}>Videos</Text>
+              </View>
+              <View style={styles.statMini}>
+                <Text style={styles.statMiniVal}>{cacheSummary.cachedMessagesCount}</Text>
+                <Text style={styles.statMiniLbl}>Msgs</Text>
+              </View>
+              <View style={styles.statMini}>
+                <Text style={styles.statMiniVal}>{cacheSummary.demosCount}</Text>
+                <Text style={styles.statMiniLbl}>Demos</Text>
+              </View>
+              <View style={styles.statMini}>
+                <Text style={styles.statMiniVal}>{cacheSummary.estimatedKb} KB</Text>
+                <Text style={styles.statMiniLbl}>Cache</Text>
+              </View>
+            </View>
+
+            <View style={styles.storageActionsRow}>
+              <Pressable
+                disabled={clearingCache}
+                onPress={async () => {
+                  setClearingCache(true);
+                  await clearLocalCaches();
+                  setClearingCache(false);
+                }}
+                style={({ pressed }) => [styles.pillBtn, pressed && styles.rowPressed]}
+              >
+                {clearingCache ? (
+                  <ActivityIndicator size="small" color={Colors.textPrimary} />
+                ) : (
+                  <>
+                    <Feather name="trash-2" size={13} color={Colors.textPrimary} />
+                    <Text style={styles.pillBtnText}>Clear Cache</Text>
+                  </>
+                )}
+              </Pressable>
+
+              <Pressable
+                onPress={handleExportStudioJson}
+                style={({ pressed }) => [styles.pillBtn, pressed && styles.rowPressed]}
+              >
+                <Feather name="copy" size={13} color={Colors.accentBlue} />
+                <Text style={[styles.pillBtnText, { color: Colors.accentBlue }]}>Export JSON</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <HairlineDivider />
+
+          <Pressable
+            onPress={() => setSubPage('diagnostics')}
+            style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
+          >
+            <SettingIconWell icon="server" color={Colors.textPrimary} />
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Server & Diagnostics</Text>
+              <Text style={styles.rowSub} numberOfLines={1}>
+                {serverState.mode.toUpperCase()} · {serverState.resolvedUrl.replace(/^https?:\/\//, '')}
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+          </Pressable>
         </View>
-        <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-      </Pressable>
+      </View>
 
-      <HairlineDivider />
+      {/* Group 4: Charter & Version */}
+      <View style={styles.groupBlock}>
+        <Text style={styles.groupHeading}>About Raoprime</Text>
+        <View style={styles.groupCard}>
+          <Pressable
+            onPress={() => setSubPage('charter')}
+            style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
+          >
+            <SettingIconWell icon="award" color={Colors.accentGreen} bg={Colors.accentGreenSoft} />
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>100% Ownership Charter</Text>
+              <Text style={styles.rowSub}>Zero label cut · Non-profit studio house</Text>
+            </View>
+            <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+          </Pressable>
 
-      {/* Group 3: Storage & legal */}
-      <Text style={styles.sectionHeader}>Storage & legal</Text>
+          <HairlineDivider insetHorizontal={58} />
 
-      <Pressable
-        onPress={handleClearCache}
-        style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Clear offline cache"
-      >
-        <Feather name="trash-2" size={20} color={Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Clear cache</Text>
-          <Text style={styles.rowSub}>
-            {cacheSummary.cachedVideosCount} videos · {cacheSummary.cachedMessagesCount} messages
-          </Text>
+          <Pressable
+            onPress={() => checkAppUpdate(true)}
+            style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
+          >
+            <SettingIconWell icon="info" color={Colors.textSecondary} />
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>Check App Version</Text>
+              <Text style={styles.rowSub}>
+                v{APP_VERSION} (Build {APP_VERSION_CODE})
+                {isUpdateAvailable ? ` · New v${updateInfo?.latestVersion}` : ''}
+              </Text>
+            </View>
+            {isCheckingUpdate ? (
+              <ActivityIndicator size="small" color={Colors.accentBlue} />
+            ) : (
+              <Feather name="refresh-cw" size={15} color={Colors.textMuted} />
+            )}
+          </Pressable>
         </View>
-        {clearingCache ? (
-          <ActivityIndicator size="small" color={Colors.accentBlue} />
-        ) : (
-          <Text style={styles.rightValue}>{cacheSummary.estimatedKb} KB</Text>
-        )}
-      </Pressable>
-
-      <Pressable
-        onPress={() => {
-          triggerSelectionHaptic();
-          const exportUrl = `${serverState.resolvedUrl.replace(/\/+$/, '')}/api/me/export?chatId=${encodeURIComponent(chatId)}`;
-          WebBrowser.openBrowserAsync(exportUrl).catch(() => {
-            showToast('Unable to download export in browser');
-          });
-        }}
-        style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Export studio room data"
-      >
-        <Feather name="download" size={20} color={Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Export room data</Text>
-          <Text style={styles.rowSub}>Download messages, demos & profile JSON</Text>
-        </View>
-        <Feather name="external-link" size={18} color={Colors.textMuted} />
-      </Pressable>
-
-      <Pressable
-        onPress={() => navigateTo('charter')}
-        style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="View Artist Rights Charter"
-      >
-        <Feather name="shield" size={20} color={Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Rights charter</Text>
-        </View>
-        <Text style={styles.rightValue}>100% Ownership</Text>
-        <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-      </Pressable>
-
-      <HairlineDivider />
-
-      {/* Quiet Version Footer (Long-press opens hidden Server & Diagnostics) */}
-      <Pressable
-        onLongPress={() => {
-          triggerImpactHaptic();
-          navigateTo('diagnostics');
-        }}
-        onPress={() => showToast(`Raoprime Studio v${APP_VERSION}`)}
-        delayLongPress={450}
-        style={styles.footerPress}
-        accessibilityRole="button"
-        accessibilityLabel="Raoprime version information"
-      >
-        <Text style={styles.footerText}>Raoprime Studio · v{APP_VERSION}</Text>
-      </Pressable>
+      </View>
     </ScrollView>
   );
 
   const renderRoomSubPage = () => (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={styles.scrollContent}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.subIntroWrap}>
-        <Text style={styles.fieldLabel}>Current room</Text>
-        <Text style={styles.roomBigHandle}>@{chatId}</Text>
-        <Text style={styles.subLead} numberOfLines={2}>
-          {webChatUrl}
-        </Text>
-      </View>
-
-      <HairlineDivider />
-
-      <Pressable
-        onPress={copyRoomLink}
-        style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Copy studio room link"
-      >
-        <Feather name={copiedNotice ? 'check' : 'copy'} size={20} color={copiedNotice ? Colors.accentGreen : Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Copy invite link</Text>
-          <Text style={[styles.rowSub, copiedNotice && { color: Colors.accentGreen }]}>
-            {copiedNotice ? 'Invite link copied to clipboard' : 'Share or paste into desktop browser'}
+    <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <View style={styles.groupBlock}>
+        <View style={styles.heroStatusCard}>
+          <View style={styles.heroStatusTop}>
+            <Text style={styles.fieldLabel}>CURRENT STUDIO ROOM</Text>
+            <LiveStatusDot active={isLive} color={isLive ? Colors.accentGreen : Colors.textMuted} size={6} />
+          </View>
+          <Text style={styles.roomBigHandle}>@{chatId}</Text>
+          <Text style={styles.subLead}>
+            Messages, demos, and support tickets automatically mirror with your desktop browser session.
           </Text>
+
+          <TactilePressable onPress={handleCopyInvite} style={styles.tonalBtn}>
+            <Feather name="copy" size={14} color={Colors.textPrimary} />
+            <Text style={styles.tonalBtnText}>Copy Web Sync Link</Text>
+          </TactilePressable>
         </View>
-      </Pressable>
-
-      <HairlineDivider insetHorizontal={16} />
-
-      <Pressable
-        onPress={openWebPortal}
-        style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Open studio room on web"
-      >
-        <Feather name="external-link" size={20} color={Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Open web studio</Text>
-          <Text style={styles.rowSub}>Launch synced chat room in browser</Text>
-        </View>
-      </Pressable>
-
-      <HairlineDivider />
-
-      <View style={styles.subFormWrap}>
-        <Text style={styles.sectionHeaderNoPad}>Switch or join room</Text>
-        <Text style={styles.subLead}>
-          Enter an artist handle or paste any Raoprime Web chat link to sync conversations.
-        </Text>
-
-        <TextInput
-          value={roomInput}
-          onChangeText={(txt) => {
-            setRoomInput(txt);
-            setRoomError(null);
-          }}
-          placeholder="@handle or chat room URL"
-          placeholderTextColor={Colors.textMuted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={[styles.lineInput, WebInputReset]}
-          returnKeyType="done"
-          onSubmitEditing={handleJoinRoom}
-          accessibilityLabel="Studio room handle or URL"
-        />
-
-        {roomError ? <Text style={styles.errorText}>{roomError}</Text> : null}
-
-        <Pressable
-          onPress={handleJoinRoom}
-          style={({ pressed }) => [styles.tonalSubmitBtn, pressed && styles.tonalSubmitPressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Join studio room"
-        >
-          <Text style={styles.tonalSubmitText}>Connect room</Text>
-        </Pressable>
       </View>
-    </ScrollView>
-  );
 
-  const renderSpeedSubPage = () => (
-    <ScrollView style={styles.flex} contentContainerStyle={styles.scrollContent}>
-      <Text style={styles.subPageLead}>
-        Choose default playback speed across vocal stems and instrumentals.
-      </Text>
-
-      {SPEED_OPTIONS.map((opt, idx) => {
-        const selected = playbackRate === opt.rate;
-        return (
-          <React.Fragment key={opt.rate}>
-            <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                setPlaybackSpeed(opt.rate);
-                setSubPage('main');
+      <View style={styles.groupBlock}>
+        <Text style={styles.groupHeading}>Join Another Room</Text>
+        <View style={styles.groupCard}>
+          <View style={styles.formInner}>
+            <TextInput
+              value={roomInput}
+              onChangeText={(txt) => {
+                setRoomInput(txt);
+                setErrorMsg(null);
               }}
-              style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-              accessibilityRole="button"
-              accessibilityLabel={`Playback speed ${opt.rate}x`}
-            >
-              <View style={styles.rowTextWrap}>
-                <Text style={[styles.rowTitle, selected && styles.activeAccentText]}>
-                  {opt.label}
-                </Text>
-                <Text style={styles.rowSub}>{opt.hint}</Text>
-              </View>
-              {selected ? (
-                <Feather name="check" size={20} color={Colors.accentBlue} />
-              ) : null}
-            </Pressable>
-            {idx < SPEED_OPTIONS.length - 1 ? <HairlineDivider insetHorizontal={16} /> : null}
-          </React.Fragment>
-        );
-      })}
+              placeholder="Paste @handle or raoprime.onrender.com/chat?room=..."
+              placeholderTextColor={Colors.textMuted}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[styles.boxInput, WebInputReset]}
+            />
+            {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
+            <TactilePressable onPress={handleJoinRoom} disabled={busy} style={styles.primarySolidBtn}>
+              {busy ? (
+                <ActivityIndicator size="small" color={Colors.textInverse} />
+              ) : (
+                <Text style={styles.primarySolidText}>Join & Sync Room</Text>
+              )}
+            </TactilePressable>
+          </View>
+        </View>
+      </View>
     </ScrollView>
   );
 
   const renderCharterSubPage = () => (
-    <ScrollView style={styles.flex} contentContainerStyle={styles.charterWrap}>
-      <Text style={styles.charterTitle}>100% Creator Ownership</Text>
+    <ScrollView contentContainerStyle={styles.charterWrap}>
+      <Text style={styles.charterTitle}>Zero Label Cut. 100% Ownership.</Text>
       <Text style={styles.charterBody}>
-        Raoprime operates as an independent, zero-commission non-profit studio house for singers, songwriters, and producers.
+        Raoprime Studio House was built to keep independent vocalists, producers, lyricists, and
+        instrumentalists completely free of predatory label splits or hidden distribution lock-ins.
       </Text>
-      <HairlineDivider />
       <Text style={styles.charterBody}>
-        Every demo, voice note, and multi-track stem shared in the Studio stays exclusively yours — 100% master and publishing rights remain with the artist forever.
-      </Text>
-      <HairlineDivider />
-      <Text style={styles.charterBody}>
-        We never claim ownership, royalties, or exclusive distribution over uploaded recordings.
+        Every stem, demo upload, voice note, and master recording stays strictly yours. When you send
+        tracks to our Producer Desk for complimentary feedback or mixing, you retain full master
+        and publishing rights forever.
       </Text>
     </ScrollView>
   );
 
   const renderDiagnosticsSubPage = () => (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={styles.scrollContent}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.subIntroWrap}>
-        <Text style={styles.fieldLabel}>Active studio server</Text>
-        <Text style={styles.rowTitle}>
-          {isServerOnline ? 'Connected' : 'Offline'} · {serverState.resolvedUrl}
-        </Text>
-        <Text style={styles.rowSub}>Room @{chatId}</Text>
+    <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+      <View style={styles.groupBlock}>
+        <Text style={styles.groupHeading}>Live Connection Status</Text>
+        <View style={styles.groupCard}>
+          <View style={styles.groupRow}>
+            <LiveStatusDot active={isLive} color={isLive ? Colors.accentGreen : Colors.accentRed} size={7} />
+            <View style={styles.rowTextCol}>
+              <Text style={styles.rowTitle}>{isLive ? 'Server Operational' : 'Server Unreachable'}</Text>
+              <Text style={styles.rowSub}>
+                WebSocket: {wsStatus} · {diagInfo ? `Desk SLA ${diagInfo.diagnostics.responseSla} · ${diagInfo.latencyMs}ms` : serverState.resolvedUrl}
+              </Text>
+            </View>
+          </View>
+        </View>
       </View>
 
-      <HairlineDivider />
-
-      <Text style={styles.sectionHeader}>Endpoint mode</Text>
-      {SERVER_OPTIONS.map((opt, idx) => {
-        const selected = serverState.mode === opt.mode;
-        return (
-          <React.Fragment key={opt.mode}>
-            <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                switchServerMode(opt.mode, customUrl);
-              }}
-              style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-              accessibilityRole="button"
-              accessibilityLabel={`Switch server to ${opt.label}`}
-            >
-              <View style={styles.rowTextWrap}>
-                <Text style={[styles.rowTitle, selected && styles.activeAccentText]}>
-                  {opt.label}
-                </Text>
-                <Text style={styles.rowSub}>{opt.hint}</Text>
+      <View style={styles.groupBlock}>
+        <Text style={styles.groupHeading}>Select Backend Endpoint</Text>
+        <View style={styles.groupCard}>
+          {SERVER_OPTIONS.map((opt, idx) => {
+            const active = serverState.mode === opt.mode;
+            return (
+              <View key={opt.mode}>
+                {idx > 0 ? <HairlineDivider /> : null}
+                <Pressable
+                  onPress={() => {
+                    if (opt.mode === 'custom') {
+                      switchServerMode('custom', customUrlInput.trim() || serverState.customUrl);
+                    } else {
+                      switchServerMode(opt.mode);
+                    }
+                  }}
+                  style={({ pressed }) => [styles.groupRow, pressed && styles.rowPressed]}
+                >
+                  <View style={styles.rowTextCol}>
+                    <Text style={[styles.rowTitle, active && { color: Colors.accentBlue }]}>
+                      {opt.title}
+                    </Text>
+                    <Text style={styles.rowSub} numberOfLines={1}>
+                      {opt.mode === 'custom' ? customUrlInput || opt.subtitle : opt.subtitle}
+                    </Text>
+                  </View>
+                  {active ? <Feather name="check" size={18} color={Colors.accentBlue} /> : null}
+                </Pressable>
               </View>
-              {selected ? (
-                <Feather name="check" size={20} color={Colors.accentBlue} />
-              ) : null}
-            </Pressable>
-            {idx < SERVER_OPTIONS.length - 1 ? <HairlineDivider insetHorizontal={16} /> : null}
-          </React.Fragment>
-        );
-      })}
+            );
+          })}
+        </View>
+      </View>
 
       {serverState.mode === 'custom' ? (
-        <View style={styles.subFormWrap}>
-          <TextInput
-            value={customUrl}
-            onChangeText={setCustomUrl}
-            placeholder="https://studio.example.com"
-            placeholderTextColor={Colors.textMuted}
-            autoCapitalize="none"
-            autoCorrect={false}
-            style={[styles.lineInput, WebInputReset]}
-            accessibilityLabel="Custom studio server URL"
-          />
-          <Pressable
-            onPress={() => {
-              switchServerMode('custom', customUrl);
-              showToast('Custom endpoint applied');
-            }}
-            style={({ pressed }) => [styles.tonalSubmitBtn, pressed && styles.tonalSubmitPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Apply custom server URL"
-          >
-            <Text style={styles.tonalSubmitText}>Apply endpoint</Text>
-          </Pressable>
+        <View style={styles.groupBlock}>
+          <Text style={styles.groupHeading}>Custom Server URL</Text>
+          <View style={styles.groupCard}>
+            <View style={styles.formInner}>
+              <TextInput
+                value={customUrlInput}
+                onChangeText={setCustomUrlInput}
+                placeholder="http://192.168.1.50:4000"
+                placeholderTextColor={Colors.textMuted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={[styles.boxInput, WebInputReset]}
+              />
+              <TactilePressable
+                onPress={async () => {
+                  const trimmed = customUrlInput.trim();
+                  if (!trimmed.startsWith('http')) {
+                    showToast('Enter http:// or https:// URL');
+                    return;
+                  }
+                  await switchServerMode('custom', trimmed);
+                  triggerSuccessHaptic();
+                  showToast('Updated custom endpoint');
+                }}
+                style={styles.primarySolidBtn}
+              >
+                <Text style={styles.primarySolidText}>Save Custom Endpoint</Text>
+              </TactilePressable>
+            </View>
+          </View>
         </View>
       ) : null}
-
-      <HairlineDivider />
-
-      <Pressable
-        onPress={runServerProbe}
-        disabled={probeState === 'probing'}
-        style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Test studio server connection"
-      >
-        <Feather name="activity" size={20} color={Colors.textPrimary} />
-        <View style={styles.rowTextWrap}>
-          <Text style={styles.rowTitle}>Test server latency</Text>
-          <Text
-            style={[
-              styles.rowSub,
-              probeState === 'ok' && { color: Colors.accentGreen },
-              probeState === 'fail' && { color: Colors.accentRed },
-            ]}
-          >
-            {probeText || 'Ping active health endpoint'}
-          </Text>
-        </View>
-        {probeState === 'probing' ? (
-          <ActivityIndicator size="small" color={Colors.accentBlue} />
-        ) : (
-          <Feather name="chevron-right" size={18} color={Colors.textMuted} />
-        )}
-      </Pressable>
     </ScrollView>
   );
 
@@ -600,29 +600,36 @@ export function WebSyncSheet() {
       transparent={false}
       statusBarTranslucent
       navigationBarTranslucent
-      presentationStyle="fullScreen"
-      onRequestClose={handleBackOrClose}
+      onRequestClose={() => {
+        if (subPage !== 'main') setSubPage('main');
+        else setWebSyncOpen(false);
+      }}
     >
       <ModalSafeContainer style={styles.screenRoot}>
-        {/* Clean Open Native Navigation Bar */}
         <View style={styles.header}>
           <Pressable
-            onPress={handleBackOrClose}
+            onPress={() => {
+              if (subPage !== 'main') setSubPage('main');
+              else setWebSyncOpen(false);
+            }}
             style={styles.backBtn}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel={subPage === 'main' ? 'Close Studio Settings' : 'Back'}
+            accessibilityLabel={subPage !== 'main' ? 'Back to settings' : 'Close settings'}
           >
-            <Feather name="arrow-left" size={22} color={Colors.textPrimary} />
+            <Feather
+              name={subPage !== 'main' ? 'chevron-left' : 'x'}
+              size={22}
+              color={Colors.textPrimary}
+            />
           </Pressable>
           <Text style={styles.headerTitle} numberOfLines={1}>
-            {PAGE_TITLES[subPage]}
+            {pageTitle}
           </Text>
         </View>
 
         {subPage === 'main' ? renderMainSettings() : null}
         {subPage === 'room' ? renderRoomSubPage() : null}
-        {subPage === 'speed' ? renderSpeedSubPage() : null}
         {subPage === 'charter' ? renderCharterSubPage() : null}
         {subPage === 'diagnostics' ? renderDiagnosticsSubPage() : null}
       </ModalSafeContainer>
@@ -633,15 +640,12 @@ export function WebSyncSheet() {
 export const StudioSettingsSheet = WebSyncSheet;
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
   screenRoot: {
     flex: 1,
     backgroundColor: Colors.background,
   },
   header: {
-    height: 54,
+    height: 56,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: Spacing.sm,
@@ -650,14 +654,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   backBtn: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
     alignItems: 'center',
     justifyContent: 'center',
   },
   headerTitle: {
     flex: 1,
-    fontSize: 18,
+    fontSize: 17.5,
     fontFamily: Fonts.displaySemiBold,
     color: Colors.textPrimary,
     letterSpacing: -0.2,
@@ -665,125 +669,219 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 60,
   },
-  sectionHeader: {
-    fontSize: 13,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.textSecondary,
+  groupBlock: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: 18,
-    paddingBottom: 6,
+    marginTop: 18,
+    gap: 8,
   },
-  sectionHeaderNoPad: {
-    fontSize: 13,
-    fontFamily: Fonts.bodyMedium,
-    color: Colors.textSecondary,
+  groupHeading: {
+    fontSize: 12,
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textMuted,
+    textTransform: 'uppercase',
+    letterSpacing: 0.7,
+    paddingLeft: 4,
   },
-  listRow: {
+  groupCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.lg,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    overflow: 'hidden',
+  },
+  groupRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 15,
-    gap: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 12,
   },
   rowPressed: {
     backgroundColor: Colors.surfacePressed,
   },
-  rowTextWrap: {
+  iconWell: {
+    width: 32,
+    height: 32,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowTextCol: {
     flex: 1,
     gap: 2,
   },
   rowTitle: {
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 14.5,
+    lineHeight: 19,
     fontFamily: Fonts.bodyMedium,
     color: Colors.textPrimary,
-  },
-  activeAccentText: {
-    color: Colors.accentBlue,
-    fontFamily: Fonts.bodySemiBold,
   },
   rowSub: {
-    fontSize: 12.5,
-    lineHeight: 17,
+    fontSize: 12,
+    lineHeight: 16,
     fontFamily: Fonts.bodyRegular,
     color: Colors.textSecondary,
   },
-  rightValue: {
-    fontSize: 13,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textSecondary,
-    maxWidth: 135,
+  speedBlock: {
+    padding: 14,
+    gap: 12,
   },
-  footerPress: {
+  speedHeader: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 28,
+    gap: 12,
   },
-  footerText: {
-    fontSize: 12.5,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textMuted,
-  },
-  subIntroWrap: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 18,
+  speedSegmentRow: {
+    flexDirection: 'row',
+    backgroundColor: Colors.background,
+    borderRadius: Radii.md,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    padding: 3,
     gap: 4,
   },
-  fieldLabel: {
-    fontSize: 12,
-    fontFamily: Fonts.bodyMedium,
+  speedSegBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  speedSegBtnActive: {
+    backgroundColor: Colors.accentWhite,
+  },
+  speedSegText: {
+    fontSize: 13,
+    fontFamily: Fonts.bodySemiBold,
     color: Colors.textSecondary,
+  },
+  speedSegTextActive: {
+    color: Colors.textInverse,
+  },
+  storageBox: {
+    padding: 14,
+    gap: 12,
+  },
+  storageStatsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  statMini: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    borderRadius: Radii.md,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    paddingVertical: 9,
+    alignItems: 'center',
+    gap: 2,
+  },
+  statMiniVal: {
+    fontSize: 13.5,
+    fontFamily: Fonts.displayBold,
+    fontVariant: ['tabular-nums'],
+    color: Colors.textPrimary,
+  },
+  statMiniLbl: {
+    fontSize: 10.5,
+    fontFamily: Fonts.bodyMedium,
+    color: Colors.textMuted,
+  },
+  storageActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  pillBtn: {
+    flex: 1,
+    height: 36,
+    borderRadius: Radii.md,
+    backgroundColor: Colors.background,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  pillBtnText: {
+    fontSize: 12.5,
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textPrimary,
+  },
+  heroStatusCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.xl,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    padding: 16,
+    gap: 8,
+  },
+  heroStatusTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  fieldLabel: {
+    fontSize: 11,
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textMuted,
+    letterSpacing: 0.7,
   },
   roomBigHandle: {
-    fontSize: 20,
-    lineHeight: 26,
-    fontFamily: Fonts.displaySemiBold,
+    fontSize: 22,
+    lineHeight: 28,
+    fontFamily: Fonts.displayBold,
     color: Colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: -0.35,
   },
   subLead: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textSecondary,
-  },
-  subPageLead: {
     fontSize: 13,
     lineHeight: 19,
     fontFamily: Fonts.bodyRegular,
     color: Colors.textSecondary,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: 16,
-    paddingBottom: 8,
   },
-  subFormWrap: {
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: 18,
-    gap: 12,
-  },
-  lineInput: {
-    color: Colors.textPrimary,
-    fontSize: 16,
-    lineHeight: 22,
-    fontFamily: Fonts.bodyRegular,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.borderFocus,
-    paddingVertical: 10,
-  },
-  tonalSubmitBtn: {
-    height: 42,
-    borderRadius: Radii.sm,
-    backgroundColor: '#191920',
+  tonalBtn: {
+    marginTop: 6,
+    height: 40,
+    borderRadius: Radii.md,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 4,
+    gap: 7,
   },
-  tonalSubmitPressed: {
-    backgroundColor: '#24242E',
-  },
-  tonalSubmitText: {
-    fontSize: 14,
+  tonalBtnText: {
+    fontSize: 13.5,
     fontFamily: Fonts.bodySemiBold,
     color: Colors.textPrimary,
+  },
+  formInner: {
+    padding: 14,
+    gap: 10,
+  },
+  boxInput: {
+    backgroundColor: Colors.background,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    borderRadius: Radii.md,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    color: Colors.textPrimary,
+    fontSize: 14,
+    fontFamily: Fonts.bodyRegular,
+  },
+  primarySolidBtn: {
+    height: 42,
+    borderRadius: Radii.md,
+    backgroundColor: Colors.accentWhite,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primarySolidText: {
+    fontSize: 14,
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textInverse,
   },
   errorText: {
     fontSize: 12.5,
@@ -792,18 +890,18 @@ const styles = StyleSheet.create({
   },
   charterWrap: {
     paddingHorizontal: Spacing.lg,
-    paddingVertical: 20,
+    paddingVertical: 24,
     gap: 16,
   },
   charterTitle: {
-    fontSize: 20,
-    fontFamily: Fonts.displaySemiBold,
+    fontSize: 21,
+    fontFamily: Fonts.displayBold,
     color: Colors.textPrimary,
-    letterSpacing: -0.3,
+    letterSpacing: -0.35,
   },
   charterBody: {
     fontSize: 14.5,
-    lineHeight: 22,
+    lineHeight: 23,
     fontFamily: Fonts.bodyRegular,
     color: Colors.textSecondary,
   },

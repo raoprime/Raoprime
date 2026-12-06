@@ -34,7 +34,7 @@ import { BrandAssets, STUDIO_HIGHLIGHTS } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import type { ChatMessage, ReplyQuote } from '../types/raoprime';
-import { triggerImpactHaptic, triggerSelectionHaptic } from '../utils/haptics';
+import { triggerImpactHaptic, triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
 import {
   extractStandaloneEmojis,
   formatDurationSeconds,
@@ -470,7 +470,6 @@ export function ChatScreen() {
   };
 
   const openWebRoom = () => {
-    triggerSelectionHaptic();
     const url = `${serverState.resolvedUrl.replace(/\/+$/, '')}/chat?chat=${encodeURIComponent(chatId)}`;
     WebBrowser.openBrowserAsync(url).catch(() => {});
   };
@@ -489,7 +488,6 @@ export function ChatScreen() {
   const handleSend = async (explicitText?: string) => {
     const clean = (explicitText ?? draft).trim();
     if (!clean) return;
-    triggerSelectionHaptic();
     if (!explicitText) {
       setDraft('');
       setInputHeight(26);
@@ -528,7 +526,6 @@ export function ChatScreen() {
 
   const handlePickDocument = async (mimeTypes: string[]) => {
     setAttachModalOpen(false);
-    triggerSelectionHaptic();
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: mimeTypes,
@@ -558,7 +555,6 @@ export function ChatScreen() {
 
   const handlePickPhoto = async () => {
     setAttachModalOpen(false);
-    triggerSelectionHaptic();
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted && Platform.OS !== 'web') {
@@ -647,6 +643,7 @@ export function ChatScreen() {
         (frac) => setUploadPct(frac),
       );
       if (!res.ok) showToast(res.error ?? 'Voice memo upload failed');
+      else triggerSuccessHaptic();
     } catch (err) {
       setIsRecordingVoice(false);
       showToast(err instanceof Error ? err.message : 'Voice note failed');
@@ -657,7 +654,6 @@ export function ChatScreen() {
 
   const openDocumentExternal = async (att: ResolvedChatAttachment) => {
     if (!att.downloadUrl) return;
-    triggerSelectionHaptic();
     await WebBrowser.openBrowserAsync(att.downloadUrl).catch(() => {});
   };
 
@@ -786,7 +782,6 @@ export function ChatScreen() {
                           onPress={() => {
                             const targetIdx = msgIndexById.get(msg.replyTo!.id);
                             if (targetIdx !== undefined) {
-                              triggerSelectionHaptic();
                               jumpToIndex(targetIdx);
                             }
                           }}
@@ -965,10 +960,7 @@ export function ChatScreen() {
           <React.Fragment key={h.id}>
             {idx > 0 ? <Text style={styles.bannerSep}>·</Text> : null}
             <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                setActiveStoryIndex(idx);
-              }}
+              onPress={() => setActiveStoryIndex(idx)}
               hitSlop={6}
             >
               <Text style={styles.bannerLinkText}>{h.label}</Text>
@@ -993,10 +985,7 @@ export function ChatScreen() {
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
           <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              popTabHistory();
-            }}
+            onPress={() => popTabHistory()}
             style={styles.backBtn}
             hitSlop={8}
             accessibilityRole="button"
@@ -1006,10 +995,7 @@ export function ChatScreen() {
           </Pressable>
 
           <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setRoomInfoOpen(true);
-            }}
+            onPress={() => setRoomInfoOpen(true)}
             style={({ pressed }) => [styles.headerProfileTrigger, pressed && { opacity: 0.78 }]}
             accessibilityRole="button"
             accessibilityLabel="Open studio room details and shared files"
@@ -1048,7 +1034,6 @@ export function ChatScreen() {
         <View style={styles.headerActions}>
           <Pressable
             onPress={() => {
-              triggerSelectionHaptic();
               setEmojiDrawerOpen(false);
               setSearchOpen((prev) => {
                 if (prev) setSearchQuery('');
@@ -1068,10 +1053,7 @@ export function ChatScreen() {
           </Pressable>
 
           <Pressable
-            onPress={() => {
-              triggerSelectionHaptic();
-              setRoomInfoOpen(true);
-            }}
+            onPress={() => setRoomInfoOpen(true)}
             style={styles.headerIconBtn}
             hitSlop={6}
             accessibilityRole="button"
@@ -1178,7 +1160,6 @@ export function ChatScreen() {
           {showScrollDown ? (
             <Pressable
               onPress={() => {
-                triggerSelectionHaptic();
                 setShowScrollDown(false);
                 listRef.current?.scrollToEnd({ animated: true });
               }}
@@ -1238,10 +1219,7 @@ export function ChatScreen() {
               {QUICK_PROMPTS.map((p) => (
                 <Pressable
                   key={p.label}
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    sendText(p.text);
-                  }}
+                  onPress={() => sendText(p.text)}
                   style={({ pressed }) => [styles.starterCard, pressed && { opacity: 0.72 }]}
                   accessibilityRole="button"
                 >
@@ -1287,7 +1265,6 @@ export function ChatScreen() {
           <View style={styles.composerRow}>
             <Pressable
               onPress={() => {
-                triggerSelectionHaptic();
                 setEmojiDrawerOpen(false);
                 setAttachModalOpen(true);
               }}
@@ -1323,7 +1300,6 @@ export function ChatScreen() {
 
               <Pressable
                 onPress={() => {
-                  triggerSelectionHaptic();
                   if (emojiDrawerOpen) {
                     setEmojiDrawerOpen(false);
                   } else {
@@ -1412,7 +1388,6 @@ export function ChatScreen() {
                 <Pressable
                   onPress={() => {
                     setAttachModalOpen(false);
-                    triggerSelectionHaptic();
                     setActiveTab('demo');
                   }}
                   style={styles.attachTile}
@@ -1460,10 +1435,7 @@ export function ChatScreen() {
                   );
                 })}
                 <Pressable
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setExpandedReactionCatalog((prev) => !prev);
-                  }}
+                  onPress={() => setExpandedReactionCatalog((prev) => !prev)}
                   style={[
                     styles.reactionChip,
                     expandedReactionCatalog && styles.reactionChipActive,

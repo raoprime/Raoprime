@@ -74,6 +74,8 @@ function RaoprimeShell() {
     setNotificationsOpen,
     isProfileEditorOpen,
     setProfileEditorOpen,
+    isAuthSheetOpen,
+    setAuthSheetOpen,
     isWebSyncOpen,
     setWebSyncOpen,
     isSupportOpen,
@@ -142,6 +144,7 @@ function RaoprimeShell() {
     isSearchOpen,
     isNotificationsOpen,
     isProfileEditorOpen,
+    isAuthSheetOpen,
     isWebSyncOpen,
     isSupportOpen,
     activeStoryIndex,
@@ -152,6 +155,7 @@ function RaoprimeShell() {
     setSearchOpen,
     setNotificationsOpen,
     setProfileEditorOpen,
+    setAuthSheetOpen,
     setWebSyncOpen,
     setSupportOpen,
     setActiveStoryIndex,
@@ -165,6 +169,7 @@ function RaoprimeShell() {
     isSearchOpen,
     isNotificationsOpen,
     isProfileEditorOpen,
+    isAuthSheetOpen,
     isWebSyncOpen,
     isSupportOpen,
     activeStoryIndex,
@@ -175,6 +180,7 @@ function RaoprimeShell() {
     setSearchOpen,
     setNotificationsOpen,
     setProfileEditorOpen,
+    setAuthSheetOpen,
     setWebSyncOpen,
     setSupportOpen,
     setActiveStoryIndex,
@@ -191,6 +197,7 @@ function RaoprimeShell() {
       if (s.isUpdateModalOpen) { s.setUpdateModalOpen(false); return true; }
       if (s.isSearchOpen) { s.setSearchOpen(false); return true; }
       if (s.isNotificationsOpen) { s.setNotificationsOpen(false); return true; }
+      if (s.isAuthSheetOpen) { s.setAuthSheetOpen(false); return true; }
       if (s.isProfileEditorOpen) { s.setProfileEditorOpen(false); return true; }
       if (s.isWebSyncOpen) { s.setWebSyncOpen(false); return true; }
       if (s.activeStoryIndex !== null) { s.setActiveStoryIndex(null); return true; }

@@ -18,7 +18,7 @@ import { useArtistLibrary } from '../hooks/use-artist-library';
 import { type PickedUploadFile, submitStudioDemo } from '../services/api';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import type { DemoSubmissionRecord } from '../types/raoprime';
-import { triggerImpactHaptic, triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
+import { triggerSuccessHaptic } from '../utils/haptics';
 import { formatDemoStatusLabel, formatTimeShort } from '../utils/message-helpers';
 import { HairlineDivider, TactilePressable } from '../components/ui-primitives';
 
@@ -64,7 +64,6 @@ export function DemoScreen() {
   }, [serverState.resolvedUrl, syncServerDemos]);
 
   const handlePickAudio = async () => {
-    triggerSelectionHaptic();
     try {
       const res = await DocumentPicker.getDocumentAsync({
         type: ['audio/*', 'application/zip'],
@@ -101,7 +100,6 @@ export function DemoScreen() {
     }
 
     setIsSubmitting(true);
-    triggerImpactHaptic();
 
     const cleanArtist = artistName.trim();
     const cleanTitle = trackTitle.trim();
@@ -153,10 +151,7 @@ export function DemoScreen() {
       {/* Editorial Top Underline Tab Strip */}
       <View style={styles.tabBar}>
         <Pressable
-          onPress={() => {
-            triggerSelectionHaptic();
-            setMode('submit');
-          }}
+          onPress={() => setMode('submit')}
           style={styles.tabItem}
           accessibilityRole="button"
           accessibilityState={{ selected: mode === 'submit' }}
@@ -169,7 +164,6 @@ export function DemoScreen() {
 
         <Pressable
           onPress={() => {
-            triggerSelectionHaptic();
             setMode('queue');
             syncServerDemos(serverState.resolvedUrl);
           }}
@@ -199,10 +193,7 @@ export function DemoScreen() {
               <Text style={styles.receiptMeta}>Producer Desk replies directly inside Chat</Text>
             </View>
             <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                setActiveTab('chat');
-              }}
+              onPress={() => setActiveTab('chat')}
               hitSlop={8}
             >
               <Text style={styles.receiptChatLink}>Open Chat</Text>
@@ -254,10 +245,7 @@ export function DemoScreen() {
                   {sourceMode === 'file' ? 'Audio Source' : 'Streaming or Drive URL'}
                 </Text>
                 <Pressable
-                  onPress={() => {
-                    triggerSelectionHaptic();
-                    setSourceMode((m) => (m === 'file' ? 'link' : 'file'));
-                  }}
+                  onPress={() => setSourceMode((m) => (m === 'file' ? 'link' : 'file'))}
                   hitSlop={8}
                 >
                   <Text style={styles.sourceSwitchLink}>
@@ -337,10 +325,7 @@ export function DemoScreen() {
                   return (
                     <Pressable
                       key={g}
-                      onPress={() => {
-                        triggerSelectionHaptic();
-                        setGenre(g);
-                      }}
+                      onPress={() => setGenre(g)}
                       style={[styles.genreOption, selected && styles.genreOptionActive]}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
@@ -385,10 +370,7 @@ export function DemoScreen() {
 
             {/* Collapsible Optional Contact & Mix Note */}
             <Pressable
-              onPress={() => {
-                triggerSelectionHaptic();
-                setShowOptional((v) => !v);
-              }}
+              onPress={() => setShowOptional((v) => !v)}
               style={styles.optionalToggle}
             >
               <Feather

@@ -5,7 +5,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BrandAssets, STUDIO_HIGHLIGHTS } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
-import { triggerSelectionHaptic } from '../utils/haptics';
 import { StudioImage } from './studio-image';
 import { ModalSafeContainer } from './ui-primitives';
 
@@ -39,13 +38,11 @@ export function StoryViewerModal() {
   const bgSource = coverMap[story.id] || BrandAssets.studioHero;
 
   const goPrev = () => {
-    triggerSelectionHaptic();
     if (safeIdx > 0) setActiveStoryIndex(safeIdx - 1);
     else setActiveStoryIndex(null);
   };
 
   const goNext = () => {
-    triggerSelectionHaptic();
     if (safeIdx < STUDIO_HIGHLIGHTS.length - 1) setActiveStoryIndex(safeIdx + 1);
     else setActiveStoryIndex(null);
   };
