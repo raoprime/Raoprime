@@ -619,8 +619,8 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Official Android APK Direct Download (redirects to GitHub Releases CDN if APK_DOWNLOAD_URL configured)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v5.4.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.4.0.apk', '/downloads/Raoprime-v5.3.0.apk', '/downloads/Raoprime-v5.2.0.apk', '/downloads/Raoprime-v5.1.0.apk', '/downloads/Raoprime-v5.0.0.apk', '/downloads/Raoprime-v4.2.0.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v5.5.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.5.0.apk', '/downloads/Raoprime-v5.4.0.apk', '/downloads/Raoprime-v5.3.0.apk', '/downloads/Raoprime-v5.2.0.apk', '/downloads/Raoprime-v5.1.0.apk', '/downloads/Raoprime-v5.0.0.apk', '/downloads/Raoprime-v4.2.0.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   const externalApkUrl = (process.env.APK_DOWNLOAD_URL || '').trim();
   if (externalApkUrl && /^https:\/\//i.test(externalApkUrl)) {
     return res.redirect(302, externalApkUrl);
@@ -629,7 +629,7 @@ app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v5.4.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v5.5.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -653,11 +653,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '5.4.0',
-    latestVersionCode: 23,
+    latestVersion: '5.5.0',
+    latestVersionCode: 24,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v5.4.0: Obsidian-crimson studio redesign with borderless flagship feed cards, 60fps animated loading skeletons, Instagram-style studio highlight rings, atmospheric You tab with stacked folder library, resilient album cover art, cloud library sync, and sleep timer.'
+    releaseNotes: 'Raoprime Studio v5.5.0: Streamlined 4-tab navigation (Home, Music, Chat, Profile) and Admin-triggered interactive Demo Submission cards directly inside Producer Chat.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -1076,16 +1076,20 @@ wss.on('connection', (ws) => {
 
       if (event === 'chat:message') {
         const text = String(data.text || '').trim().slice(0, 4000);
-        if (!text) return;
+        const sanitizedAction = sanitizeChatAction(data.action, effectiveSender);
+        if (!text && !sanitizedAction) return;
         const msgId = data.id || ('msg_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6));
         const newMsg = {
           id: msgId,
           sender: effectiveSender,
-          type: 'text',
-          text,
+          type: sanitizedAction ? 'action' : 'text',
+          text: text || (sanitizedAction ? sanitizedAction.title : ''),
           status: 'sent',
           timestamp: new Date().toISOString()
         };
+        if (sanitizedAction) {
+          newMsg.action = sanitizedAction;
+        }
         if (data.replyTo && data.replyTo.id) {
           newMsg.replyTo = data.replyTo;
         }
@@ -2404,6 +2408,21 @@ app.post('/api/chat/typing', (req, res) => {
   res.json({ success: true });
 });
 
+function sanitizeChatAction(rawAction, sender) {
+  if (!rawAction || typeof rawAction !== 'object') return null;
+  if (sender !== 'Raoprime' && sender !== 'RP') return null;
+  if (rawAction.kind !== 'demo_submit_invite') return null;
+  return {
+    kind: 'demo_submit_invite',
+    title: String(rawAction.title || 'Demo Submission Unlocked').trim().slice(0, 120),
+    subtitle: String(
+      rawAction.subtitle ||
+      'Raoprime Studio invited you to upload your unreleased track, vocal memo, or Drive link.'
+    ).trim().slice(0, 260),
+    ctaLabel: String(rawAction.ctaLabel || 'Open Submit Studio').trim().slice(0, 48),
+  };
+}
+
 // Post Text Message
 app.post('/api/chat/send', async (req, res) => {
   try {
@@ -2411,9 +2430,10 @@ app.post('/api/chat/send', async (req, res) => {
     if (!rl.allowed) {
       return res.status(429).json({ success: false, error: `Slow down — retry in ${rl.retryAfterSec}s` });
     }
-    const { chatId: rawChatId = 'default', sender = 'Client', text = '', replyTo, id: clientId } = req.body;
+    const { chatId: rawChatId = 'default', sender = 'Client', text = '', replyTo, id: clientId, action } = req.body;
     const chatId = normalizeChatId(rawChatId);
-    if (!text.trim()) {
+    const sanitizedAction = sanitizeChatAction(action, sender);
+    if (!String(text || '').trim() && !sanitizedAction) {
       return res.status(400).json({ success: false, error: 'Empty message' });
     }
 
@@ -2447,11 +2467,14 @@ app.post('/api/chat/send', async (req, res) => {
     const newMsg = {
       id: clientId || ('msg_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6)),
       sender, // 'Client' or 'Raoprime'
-      type: 'text',
-      text: text.trim(),
+      type: sanitizedAction ? 'action' : 'text',
+      text: String(text || '').trim() || (sanitizedAction ? sanitizedAction.title : ''),
       status: isOtherOnline ? 'delivered' : 'sent',
       timestamp: new Date().toISOString()
     };
+    if (sanitizedAction) {
+      newMsg.action = sanitizedAction;
+    }
 
     if (replyTo && replyTo.id) {
       newMsg.replyTo = {

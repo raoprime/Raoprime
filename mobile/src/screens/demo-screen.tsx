@@ -30,7 +30,7 @@ type SourceMode = 'file' | 'link';
  * Underline tab switch -> Single-layer dashed upload surface -> Clean hairline
  * form fields -> Wrap-safe tonal genre selectors -> Crisp primary action.
  */
-export function DemoScreen() {
+export function DemoScreen({ onClose }: { onClose?: () => void } = {}) {
   const { chatId, profile, serverState, setActiveTab, showToast } = useApp();
   const { submittedDemos, recordDemo, syncServerDemos } = useArtistLibrary(chatId);
 
@@ -148,6 +148,23 @@ export function DemoScreen() {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      {/* Modal Close Bar when launched from Chat Admin Invite / Profile */}
+      {onClose ? (
+        <View style={styles.modalHeaderBar}>
+          <Pressable
+            onPress={onClose}
+            style={styles.modalBackBtn}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Close Submit Studio"
+          >
+            <Feather name="arrow-left" size={20} color={Colors.textPrimary} />
+          </Pressable>
+          <Text style={styles.modalHeaderTitle}>Submit Studio</Text>
+          <View style={styles.modalBackBtn} />
+        </View>
+      ) : null}
+
       {/* Editorial Top Underline Tab Strip */}
       <View style={styles.tabBar}>
         <Pressable
@@ -193,10 +210,13 @@ export function DemoScreen() {
               <Text style={styles.receiptMeta}>Producer Desk replies directly inside Chat</Text>
             </View>
             <Pressable
-              onPress={() => setActiveTab('chat')}
+              onPress={() => {
+                if (onClose) onClose();
+                else setActiveTab('chat');
+              }}
               hitSlop={8}
             >
-              <Text style={styles.receiptChatLink}>Open Chat</Text>
+              <Text style={styles.receiptChatLink}>{onClose ? 'Back to Chat' : 'Open Chat'}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -434,6 +454,24 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  modalHeaderBar: {
+    height: 48,
+    paddingHorizontal: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalBackBtn: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalHeaderTitle: {
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 16,
+    color: Colors.textPrimary,
   },
   tabBar: {
     flexDirection: 'row',

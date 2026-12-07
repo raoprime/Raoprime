@@ -79,6 +79,8 @@ function RaoprimeShell() {
     setAuthSheetOpen,
     isWebSyncOpen,
     setWebSyncOpen,
+    isDemoSubmitOpen,
+    setDemoSubmitOpen,
     isSupportOpen,
     setSupportOpen,
     activeWatchVideo,
@@ -149,6 +151,7 @@ function RaoprimeShell() {
     isProfileEditorOpen,
     isAuthSheetOpen,
     isWebSyncOpen,
+    isDemoSubmitOpen,
     isSupportOpen,
     activeStoryIndex,
     activeShortIndex,
@@ -161,6 +164,7 @@ function RaoprimeShell() {
     setProfileEditorOpen,
     setAuthSheetOpen,
     setWebSyncOpen,
+    setDemoSubmitOpen,
     setSupportOpen,
     setActiveStoryIndex,
     setActiveShortIndex,
@@ -176,6 +180,7 @@ function RaoprimeShell() {
     isProfileEditorOpen,
     isAuthSheetOpen,
     isWebSyncOpen,
+    isDemoSubmitOpen,
     isSupportOpen,
     activeStoryIndex,
     activeShortIndex,
@@ -188,6 +193,7 @@ function RaoprimeShell() {
     setProfileEditorOpen,
     setAuthSheetOpen,
     setWebSyncOpen,
+    setDemoSubmitOpen,
     setSupportOpen,
     setActiveStoryIndex,
     setActiveShortIndex,
@@ -201,6 +207,7 @@ function RaoprimeShell() {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       const s = backStateRef.current;
       if (s.isSupportOpen) { s.setSupportOpen(false); return true; }
+      if (s.isDemoSubmitOpen) { s.setDemoSubmitOpen(false); return true; }
       if (s.isUpdateModalOpen) { s.setUpdateModalOpen(false); return true; }
       if (s.isSearchOpen) { s.setSearchOpen(false); return true; }
       if (s.isNotificationsOpen) { s.setNotificationsOpen(false); return true; }
@@ -259,12 +266,6 @@ function RaoprimeShell() {
             <ChatScreen />
           </View>
           <View
-            style={activeTab === 'demo' ? styles.tabPane : styles.tabHidden}
-            pointerEvents={activeTab === 'demo' ? 'auto' : 'none'}
-          >
-            <DemoScreen />
-          </View>
-          <View
             style={activeTab === 'you' ? styles.tabPane : styles.tabHidden}
             pointerEvents={activeTab === 'you' ? 'auto' : 'none'}
           >
@@ -300,6 +301,20 @@ function RaoprimeShell() {
         <AuthSheetModal />
         <WebSyncSheet />
         <SupportHubModal />
+
+        {/* Contextual Demo Submit Studio (launched from Chat Admin Invite or Profile) */}
+        <Modal
+          visible={isDemoSubmitOpen}
+          animationType="slide"
+          transparent={false}
+          statusBarTranslucent
+          navigationBarTranslucent
+          onRequestClose={() => setDemoSubmitOpen(false)}
+        >
+          <ModalSafeContainer style={{ flex: 1, backgroundColor: Colors.background }}>
+            <DemoScreen onClose={() => setDemoSubmitOpen(false)} />
+          </ModalSafeContainer>
+        </Modal>
 
         {/* Dedicated In-App Update & Version Dialog */}
         <Modal

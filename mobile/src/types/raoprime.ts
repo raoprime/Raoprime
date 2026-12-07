@@ -121,11 +121,19 @@ export interface ChatAttachmentMeta {
   downloadUrl?: string;
 }
 
+export interface ChatActionMeta {
+  kind: 'demo_submit_invite';
+  title?: string;
+  subtitle?: string;
+  ctaLabel?: string;
+}
+
 export interface ChatMessage {
   id: string;
   sender: string;
-  type: 'text' | 'file' | 'voice' | 'system';
+  type: 'text' | 'file' | 'voice' | 'system' | 'action';
   text?: string;
+  action?: ChatActionMeta;
   file?: ChatAttachmentMeta;
   fileName?: string;
   fileSize?: number;
@@ -197,7 +205,7 @@ export interface ServerEndpointState {
   resolvedUrl: string;
 }
 
-export type AppTabKey = 'home' | 'music' | 'chat' | 'demo' | 'you';
+export type AppTabKey = 'home' | 'music' | 'chat' | 'you';
 
 export interface StoryHighlight {
   id: string;

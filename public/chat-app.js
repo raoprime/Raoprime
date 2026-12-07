@@ -1000,7 +1000,24 @@ function renderSingleMessageHtml(msg, index, messages) {
 
     let bubbleContent = '';
 
-    if (msg.type === 'text') {
+    if (msg.action && msg.action.kind === 'demo_submit_invite') {
+      bubbleContent = `
+        <div class="p-3.5 sm:p-4 space-y-2.5 min-w-[230px] max-w-[300px]">
+          ${quotedReplyHtml}
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E11D48]/20 text-[#F3D6DC] text-[10px] font-bold uppercase tracking-wider">
+            <span>Raoprime Studio</span>
+          </div>
+          <div class="text-[14.5px] font-semibold text-white">${escapeHtml(msg.action.title || 'Demo Submission Unlocked')}</div>
+          <div class="text-xs text-slate-300 leading-relaxed">${escapeHtml(msg.action.subtitle || '')}</div>
+          <a href="/#demodrop" class="block w-full py-2 px-3 rounded-full bg-[#F3D6DC] hover:bg-white text-[#140A0D] text-center text-xs font-bold transition-colors">
+            ${escapeHtml(msg.action.ctaLabel || 'Open Submit Studio')} &rarr;
+          </a>
+          <div class="flex items-center justify-end gap-1 mt-1 -mb-0.5">
+            ${timeStatusHtml}
+          </div>
+        </div>
+      `;
+    } else if (msg.type === 'text') {
       bubbleContent = `
         <div class="px-3.5 pt-2 pb-1.5 min-w-[105px] w-fit">
           ${quotedReplyHtml}

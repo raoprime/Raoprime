@@ -17,15 +17,13 @@ interface TabItemConfig {
 const TABS: TabItemConfig[] = [
   { key: 'home', label: 'Home', icon: 'home' },
   { key: 'music', label: 'Music', icon: 'disc' },
-  { key: 'demo', label: 'Submit', icon: 'plus-circle' },
   { key: 'chat', label: 'Chat', icon: 'message-circle' },
-  { key: 'you', label: 'You', icon: 'user', isAvatar: true },
+  { key: 'you', label: 'Profile', icon: 'user', isAvatar: true },
 ];
 
 /**
- * Architectural level 5-tab obsidian dock with a single sliding 2px hairline
- * active indicator, uniform stroke glyphs (no toy '+' block), and explicit Android
- * gesture-bar clearance.
+ * Architectural level 4-tab obsidian dock with a single sliding hairline
+ * active indicator, uniform stroke glyphs, and explicit Android gesture-bar clearance.
  */
 export function BottomTabBar() {
   const { activeTab, setActiveTab, messages, profile, isUpdateAvailable } = useApp();

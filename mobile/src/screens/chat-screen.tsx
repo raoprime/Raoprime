@@ -263,6 +263,7 @@ export function ChatScreen() {
     setActiveTab,
     setActiveStoryIndex,
     setWebSyncOpen,
+    setDemoSubmitOpen,
     refreshChat,
     sendText,
     retryOutboxMessage,
@@ -850,8 +851,35 @@ export function ChatScreen() {
                         </View>
                       ) : null}
 
-                      {/* Jumbo 3D Sticker Row OR Crisp Body Copy */}
-                      {jumboEmojis ? (
+                      {/* Interactive Admin Demo Submission Card OR Jumbo 3D Sticker Row OR Crisp Body Copy */}
+                      {msg.action?.kind === 'demo_submit_invite' ? (
+                        <View style={styles.demoInviteCard}>
+                          <View style={styles.demoInviteBadge}>
+                            <Feather name="upload-cloud" size={12} color="#F3D6DC" />
+                            <Text style={styles.demoInviteBadgeText}>RAOPRIME A&amp;R INVITE</Text>
+                          </View>
+                          <Text style={styles.demoInviteTitle}>
+                            {msg.action.title || 'Demo Submission Unlocked'}
+                          </Text>
+                          {msg.action.subtitle ? (
+                            <Text style={styles.demoInviteSub}>{msg.action.subtitle}</Text>
+                          ) : null}
+                          <Pressable
+                            onPress={() => {
+                              triggerImpactHaptic();
+                              setDemoSubmitOpen(true);
+                            }}
+                            style={({ pressed }) => [styles.demoInviteBtn, pressed && { opacity: 0.85 }]}
+                            accessibilityRole="button"
+                            accessibilityLabel="Open Submit Studio"
+                          >
+                            <Text style={styles.demoInviteBtnText}>
+                              {msg.action.ctaLabel || 'Open Submit Studio'}
+                            </Text>
+                            <Feather name="arrow-right" size={14} color="#140A0D" />
+                          </Pressable>
+                        </View>
+                      ) : jumboEmojis ? (
                         <View style={styles.jumboRow}>
                           {jumboEmojis.map((glyph, idx) => (
                             <Emoji3D key={`${msg.id}_j_${idx}`} glyph={glyph} size={48} />
@@ -1398,7 +1426,7 @@ export function ChatScreen() {
                 <Pressable
                   onPress={() => {
                     setAttachModalOpen(false);
-                    setActiveTab('demo');
+                    setDemoSubmitOpen(true);
                   }}
                   style={styles.attachTile}
                 >
@@ -2370,5 +2398,54 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyMedium,
     fontSize: 10,
     color: Colors.accentRed,
+  },
+  demoInviteCard: {
+    minWidth: 224,
+    maxWidth: 272,
+    gap: 8,
+    paddingTop: 2,
+  },
+  demoInviteBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: 'rgba(225, 29, 72, 0.2)',
+  },
+  demoInviteBadgeText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 10,
+    letterSpacing: 0.5,
+    color: '#F3D6DC',
+  },
+  demoInviteTitle: {
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 15,
+    color: Colors.textPrimary,
+  },
+  demoInviteSub: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: Colors.textSecondary,
+  },
+  demoInviteBtn: {
+    marginTop: 2,
+    height: 38,
+    borderRadius: 999,
+    backgroundColor: '#F3D6DC',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+  },
+  demoInviteBtnText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 13,
+    color: '#140A0D',
   },
 });

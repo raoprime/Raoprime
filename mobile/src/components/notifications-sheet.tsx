@@ -24,6 +24,7 @@ export function NotificationsSheet() {
     setUpdateModalOpen,
     checkAppUpdate,
     setActiveTab,
+    setDemoSubmitOpen,
     setActiveWatchVideo,
     setActiveShortIndex,
   } = useApp();
@@ -94,7 +95,7 @@ export function NotificationsSheet() {
                 scaleTo={0.985}
                 onPress={() => {
                   setNotificationsOpen(false);
-                  setActiveTab('demo');
+                  setDemoSubmitOpen(true);
                 }}
                 style={styles.notifRow}
               >
@@ -112,7 +113,7 @@ export function NotificationsSheet() {
                   scaleTo={0.985}
                   onPress={() => {
                     setNotificationsOpen(false);
-                    setActiveTab('demo');
+                    setDemoSubmitOpen(true);
                   }}
                   style={styles.notifRow}
                 >

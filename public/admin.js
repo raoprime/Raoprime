@@ -1135,7 +1135,24 @@ function renderAdminSingleMessageHtml(msg, index, messages) {
 
     let bubbleContent = '';
 
-    if (msg.type === 'text') {
+    if (msg.action && msg.action.kind === 'demo_submit_invite') {
+      bubbleContent = `
+        <div class="p-3.5 sm:p-4 space-y-2.5 min-w-[230px] max-w-[300px]">
+          ${quotedReplyHtml}
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E11D48]/15 text-[#F3D6DC] text-[10px] font-bold uppercase tracking-wider">
+            <span>Demo Submit Box Sent</span>
+          </div>
+          <div class="text-[14.5px] font-semibold text-white">${escapeHtml(msg.action.title || 'Demo Submission Unlocked')}</div>
+          <div class="text-xs text-slate-300 leading-relaxed">${escapeHtml(msg.action.subtitle || '')}</div>
+          <div class="px-3 py-2 rounded-full bg-white/10 text-center text-xs font-semibold text-white">
+            ${escapeHtml(msg.action.ctaLabel || 'Open Submit Studio')}
+          </div>
+          <div class="flex items-center justify-end gap-1 mt-1 -mb-0.5">
+            ${timeStatusHtml}
+          </div>
+        </div>
+      `;
+    } else if (msg.type === 'text') {
       bubbleContent = `
         <div class="px-3.5 pt-2 pb-1.5 min-w-[105px] w-fit">
           ${quotedReplyHtml}
@@ -1542,6 +1559,74 @@ async function sendAdminTextMessage() {
 // ──────────────────────────────────────────────────────────────
 // WhatsApp-grade Admin Actions (Copy, Edit, Reply, Reactions)
 // ──────────────────────────────────────────────────────────────
+
+async function sendAdminDemoInvite() {
+  if (!activeChatId) {
+    showToast('Select an artist conversation first');
+    return;
+  }
+  const clientMsgId = 'msg_' + Date.now() + '_' + Math.random().toString(36).substring(2, 6);
+  const actionPayload = {
+    kind: 'demo_submit_invite',
+    title: 'Demo Submission Unlocked',
+    subtitle: 'Raoprime Studio invited you to upload your unreleased track, vocal memo, or Drive link.',
+    ctaLabel: 'Open Submit Studio'
+  };
+  const optimisticMsg = {
+    id: clientMsgId,
+    sender: 'Raoprime',
+    type: 'action',
+    text: actionPayload.subtitle,
+    action: actionPayload,
+    status: 'sending',
+    timestamp: new Date().toISOString()
+  };
+  if (!Array.isArray(window.currentAdminCachedMessages)) window.currentAdminCachedMessages = [];
+  window.currentAdminCachedMessages.push(optimisticMsg);
+  renderAdminMessages(window.currentAdminCachedMessages);
+  scrollAdminToBottom();
+
+  const sentViaWs = sendAdminWsEvent('chat:message', {
+    id: clientMsgId,
+    chatId: activeChatId,
+    sender: 'Raoprime',
+    role: 'Raoprime',
+    text: actionPayload.subtitle,
+    action: actionPayload
+  });
+
+  if (!sentViaWs) {
+    try {
+      const res = await fetch('/api/chat/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-token': adminToken
+        },
+        body: JSON.stringify({
+          id: clientMsgId,
+          chatId: activeChatId,
+          sender: 'Raoprime',
+          text: actionPayload.subtitle,
+          action: actionPayload
+        })
+      });
+      const data = await res.json();
+      if (data.success && data.message) {
+        const idx = window.currentAdminCachedMessages.findIndex(m => m.id === clientMsgId);
+        if (idx >= 0) {
+          window.currentAdminCachedMessages[idx] = data.message;
+          renderAdminMessages(window.currentAdminCachedMessages);
+        }
+      }
+      triggerActiveMsgsPoll();
+      triggerAdminChatsPoll();
+    } catch (err) {
+      console.warn('Demo invite send notice:', err);
+    }
+  }
+  showToast('Submit box sent to artist chat');
+}
 
 async function copyAdminTextToClipboard(text) {
   if (!text) return false;

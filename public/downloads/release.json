@@ -1,8 +1,8 @@
 {
   "appName": "Raoprime Studio",
-  "latestVersion": "5.4.0",
-  "latestVersionCode": 23,
+  "latestVersion": "5.5.0",
+  "latestVersionCode": 24,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v5.4.0: Obsidian-crimson studio redesign with borderless flagship feed cards, 60fps animated loading skeletons, Instagram-style studio highlight rings, atmospheric You tab with stacked folder library, resilient album cover art, cloud library sync, and sleep timer."
+  "releaseNotes": "Raoprime Studio v5.5.0: Streamlined 4-tab navigation (Home, Music, Chat, Profile) and Admin-triggered interactive Demo Submission cards directly inside Producer Chat."
 }

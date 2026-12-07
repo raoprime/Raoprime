@@ -141,6 +141,8 @@ interface AppContextValue {
   setProfileEditorOpen: (open: boolean) => void;
   isWebSyncOpen: boolean;
   setWebSyncOpen: (open: boolean) => void;
+  isDemoSubmitOpen: boolean;
+  setDemoSubmitOpen: (open: boolean) => void;
   isSupportOpen: boolean;
   setSupportOpen: (open: boolean) => void;
   supportInitialTopic: string | null;
@@ -240,6 +242,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [isNotificationsOpen, setNotificationsOpen] = useState(false);
   const [isProfileEditorOpen, setProfileEditorOpen] = useState(false);
   const [isWebSyncOpen, setWebSyncOpen] = useState(false);
+  const [isDemoSubmitOpen, setDemoSubmitOpen] = useState(false);
   const [isAuthSheetOpen, setAuthSheetOpen] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
@@ -406,7 +409,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     const bootstrap = async () => {
-      let initialUrlParams: { chat?: string; tab?: AppTabKey; baseUrl?: string } = {};
+      let initialUrlParams: { chat?: string; tab?: AppTabKey | 'demo'; baseUrl?: string } = {};
 
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
         const parsed = parseDeepLinkTarget(window.location.href);
@@ -495,7 +498,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setYoutubeLoading(false);
       }
       if (cachedMsgs.length > 0) setMessagesLoading(false);
-      if (initialUrlParams.tab) setActiveTabState(initialUrlParams.tab);
+      if (initialUrlParams.tab === 'demo') {
+        setActiveTabState('chat');
+        setDemoSubmitOpen(true);
+      } else if (initialUrlParams.tab) {
+        setActiveTabState(initialUrlParams.tab);
+      }
       setHydrated(true);
     };
 
@@ -516,7 +524,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setMessagesLoading(true);
         });
       }
-      if (parsed.tab) setActiveTab(parsed.tab);
+      if (parsed.tab === 'demo') {
+        setActiveTab('chat');
+        setDemoSubmitOpen(true);
+      } else if (parsed.tab) {
+        setActiveTab(parsed.tab);
+      }
       if (parsed.trackId) setPendingDeepTrackId(parsed.trackId);
       if (parsed.videoId || parsed.shortId) {
         setPendingDeepMedia({ videoId: parsed.videoId, shortId: parsed.shortId });
@@ -1668,6 +1681,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setProfileEditorOpen,
       isWebSyncOpen,
       setWebSyncOpen,
+      isDemoSubmitOpen,
+      setDemoSubmitOpen,
       isSupportOpen,
       setSupportOpen,
       supportInitialTopic,
@@ -1761,6 +1776,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setProfileEditorOpen,
       isWebSyncOpen,
       setWebSyncOpen,
+      isDemoSubmitOpen,
       isSupportOpen,
       supportInitialTopic,
       openSupportCenter,

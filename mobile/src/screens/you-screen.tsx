@@ -72,6 +72,7 @@ export function YouScreen() {
     setActiveShortIndex,
     setProfileEditorOpen,
     setWebSyncOpen,
+    setDemoSubmitOpen,
     setUpdateModalOpen,
     setSearchOpen,
     setNotificationsOpen,
@@ -552,7 +553,7 @@ export function YouScreen() {
         {/* 4. Open Borderless Studio Operations Rows (No Card Box) */}
         <View style={styles.footerGroup}>
           <Pressable
-            onPress={() => setActiveTab('demo')}
+            onPress={() => setDemoSubmitOpen(true)}
             style={({ pressed }) => [styles.footerRow, pressed && styles.footerRowPressed]}
             accessibilityRole="button"
             accessibilityLabel="Pitch a demo to Raoprime"
@@ -887,7 +888,7 @@ export function YouScreen() {
             <Pressable
               onPress={() => {
                 setDemosModalOpen(false);
-                setActiveTab('demo');
+                setDemoSubmitOpen(true);
               }}
               style={styles.playAllBtn}
             >
@@ -907,7 +908,7 @@ export function YouScreen() {
                 <Pressable
                   onPress={() => {
                     setDemosModalOpen(false);
-                    setActiveTab('demo');
+                    setDemoSubmitOpen(true);
                   }}
                   style={styles.emptyPrimaryBtn}
                 >

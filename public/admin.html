@@ -474,6 +474,15 @@
             <input type="file" id="adminFilePicker" multiple accept="*/*" class="hidden" onchange="onAdminFilesChosen(event)">
           </label>
 
+          <!-- Send Demo Submit Card to Artist -->
+          <button type="button" onclick="sendAdminDemoInvite()" id="adminDemoInviteBtn" class="w-11 h-11 rounded-full bg-[#2B1218] hover:bg-[#3F1622] text-[#F3D6DC] flex items-center justify-center cursor-pointer border border-[#E11D48]/40 transition-all shrink-0 shadow-sm active:scale-95 mb-0.5" title="Unlock & Send Demo Submit Box in Chat" aria-label="Send Demo Submit Box">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </button>
+
           <!-- Message Input (Auto-Expanding Multiline) -->
           <div class="flex-1 relative flex items-center bg-[#18191D] border border-white/[0.08] rounded-[24px] focus-within:border-[#3EA6FF]/50 focus-within:bg-[#1C1D22] transition-all px-4 py-2">
             <textarea id="adminMessageInput" rows="1" placeholder="Reply as Raoprime to client... (Shift+Enter for new line)" autocomplete="off" class="w-full bg-transparent text-[15px] sm:text-base text-white placeholder-zinc-500 focus:outline-none resize-none max-h-28 leading-relaxed custom-scrollbar overflow-y-auto block"></textarea>
