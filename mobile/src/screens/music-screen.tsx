@@ -262,32 +262,44 @@ export function MusicScreen() {
                 playMusicTrack(spotlightSong, visibleSongs, true);
               }
             }}
-            style={styles.spotlightCard}
+            style={{ marginHorizontal: Spacing.lg }}
             accessibilityRole="button"
             accessibilityLabel={`Play ${spotlightSong.title}`}
           >
-            <StudioImage source={{ uri: spotlightSong.thumbnail }} style={styles.spotlightArt} contentFit="cover" />
-            <View style={styles.spotlightMeta}>
-              <Text style={styles.spotlightEyebrow}>FEATURED TRACK</Text>
-              <Text style={styles.spotlightTitle} numberOfLines={1}>
-                {spotlightSong.title}
-              </Text>
-              <Text style={styles.spotlightSub} numberOfLines={1}>
-                {spotlightSong.artist}
-                {formatHighlightedPlays(spotlightSong.plays, spotlightSong.showPlays)
-                  ? ` · ${formatHighlightedPlays(spotlightSong.plays, spotlightSong.showPlays)}`
-                  : spotlightSong.duration
-                    ? ` · ${spotlightSong.duration}`
-                    : ''}
-              </Text>
-            </View>
-            <View style={styles.spotlightPlayCircle}>
-              {isSpotlightPlaying ? (
-                <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={13} />
-              ) : (
-                <Feather name="play" size={16} color={Colors.accentWhite} />
-              )}
-            </View>
+            <LinearGradient
+              colors={['#2B1218', '#151218', '#121216']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.spotlightCard}
+            >
+              <StudioImage
+                source={{ uri: spotlightSong.thumbnail }}
+                fallbackSource={{ uri: `https://i.ytimg.com/vi/${spotlightSong.id}/hqdefault.jpg` }}
+                style={styles.spotlightArt}
+                contentFit="cover"
+              />
+              <View style={styles.spotlightMeta}>
+                <Text style={styles.spotlightEyebrow}>FEATURED TRACK</Text>
+                <Text style={styles.spotlightTitle} numberOfLines={1}>
+                  {spotlightSong.title}
+                </Text>
+                <Text style={styles.spotlightSub} numberOfLines={1}>
+                  {spotlightSong.artist}
+                  {formatHighlightedPlays(spotlightSong.plays, spotlightSong.showPlays)
+                    ? ` · ${formatHighlightedPlays(spotlightSong.plays, spotlightSong.showPlays)}`
+                    : spotlightSong.duration
+                      ? ` · ${spotlightSong.duration}`
+                      : ''}
+                </Text>
+              </View>
+              <View style={styles.spotlightPlayCircle}>
+                {isSpotlightPlaying ? (
+                  <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={13} />
+                ) : (
+                  <Feather name="play" size={16} color={Colors.accentWhite} />
+                )}
+              </View>
+            </LinearGradient>
           </TactilePressable>
         ) : null}
 
@@ -330,17 +342,8 @@ export function MusicScreen() {
             const playsLabel = formatHighlightedPlays(song.plays, song.showPlays);
             const isCurrent = playerMode === 'music' && currentMusicSong?.id === song.id;
             const isLiked = likedIdSet.has(song.id);
-            const isFirst = idx === 0;
-            const isLast = idx === visibleSongs.length - 1;
             return (
-              <View
-                style={[
-                  styles.virtualRowShell,
-                  isFirst && styles.virtualRowFirst,
-                  isLast && styles.virtualRowLast,
-                ]}
-              >
-                {idx > 0 ? <HairlineDivider insetHorizontal={70} /> : null}
+              <View style={styles.virtualRowShell}>
                 <Pressable
                   onPress={() => {
                     if (isCurrent) {
@@ -354,7 +357,12 @@ export function MusicScreen() {
                   accessibilityLabel={`Play ${song.title}`}
                 >
                   <View style={styles.songArtWrap}>
-                    <StudioImage source={{ uri: song.thumbnail }} style={styles.songArt} contentFit="cover" />
+                    <StudioImage
+                      source={{ uri: song.thumbnail }}
+                      fallbackSource={{ uri: `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg` }}
+                      style={styles.songArt}
+                      contentFit="cover"
+                    />
                     {isCurrent && isPlaying ? (
                       <View style={styles.artOverlay}>
                         <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={11} />
@@ -455,7 +463,16 @@ export function MusicScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Open album ${alb.title}`}
                 >
-                  <StudioImage source={{ uri: alb.thumbnail }} style={styles.albumArt} contentFit="cover" />
+                  <StudioImage
+                    source={{ uri: alb.thumbnail }}
+                    fallbackSource={
+                      alb.tracks?.[0]?.id
+                        ? { uri: `https://i.ytimg.com/vi/${alb.tracks[0].id}/hqdefault.jpg` }
+                        : BrandAssets.logo
+                    }
+                    style={styles.albumArt}
+                    contentFit="cover"
+                  />
                   <View style={styles.albumInfo}>
                     <Text style={styles.albumTitle} numberOfLines={1}>
                       {alb.title}
@@ -735,10 +752,8 @@ const styles = StyleSheet.create({
   ytmExternalBtn: {
     height: 32,
     paddingHorizontal: 11,
-    borderRadius: 8,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -756,15 +771,12 @@ const styles = StyleSheet.create({
     height: 32,
     paddingHorizontal: 14,
     borderRadius: 8,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   chipActive: {
     backgroundColor: Colors.accentWhite,
-    borderColor: Colors.accentWhite,
   },
   chipText: {
     fontFamily: Fonts.bodyMedium,
@@ -779,12 +791,8 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   spotlightCard: {
-    marginHorizontal: Spacing.lg,
-    padding: 12,
+    padding: 14,
     borderRadius: Radii.lg,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -854,15 +862,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 9,
   },
   rowPressed: {
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
   },
   songArtWrap: {
-    width: 48,
-    height: 48,
+    width: 52,
+    height: 52,
     borderRadius: 8,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
@@ -912,11 +920,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 12,
+    padding: 10,
     borderRadius: Radii.lg,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
   },
   albumArt: {
     width: 68,
@@ -1114,11 +1120,9 @@ const styles = StyleSheet.create({
   searchFilterWrap: {
     marginHorizontal: Spacing.lg,
     height: 40,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    paddingHorizontal: 12,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
@@ -1130,22 +1134,6 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
   },
   virtualRowShell: {
-    marginHorizontal: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderLeftWidth: HairlineWidth,
-    borderRightWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-  },
-  virtualRowFirst: {
-    borderTopWidth: HairlineWidth,
-    borderTopLeftRadius: Radii.lg,
-    borderTopRightRadius: Radii.lg,
-    overflow: 'hidden',
-  },
-  virtualRowLast: {
-    borderBottomWidth: HairlineWidth,
-    borderBottomLeftRadius: Radii.lg,
-    borderBottomRightRadius: Radii.lg,
-    overflow: 'hidden',
+    backgroundColor: 'transparent',
   },
 });

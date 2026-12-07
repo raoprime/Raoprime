@@ -275,7 +275,12 @@ export function SearchModal() {
                       style={styles.rowItem}
                     >
                       <View style={styles.squareThumbWrap}>
-                        <StudioImage source={{ uri: song.thumbnail }} style={styles.squareThumb} contentFit="cover" />
+                        <StudioImage
+                          source={{ uri: song.thumbnail }}
+                          fallbackSource={{ uri: `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg` }}
+                          style={styles.squareThumb}
+                          contentFit="cover"
+                        />
                       </View>
                       <View style={styles.rowMeta}>
                         <Text style={styles.rowTitle} numberOfLines={1}>
@@ -308,7 +313,16 @@ export function SearchModal() {
                     style={styles.rowItem}
                   >
                     <View style={styles.squareThumbWrap}>
-                      <StudioImage source={{ uri: alb.thumbnail }} style={styles.squareThumb} contentFit="cover" />
+                      <StudioImage
+                        source={{ uri: alb.thumbnail }}
+                        fallbackSource={
+                          alb.tracks?.[0]?.id
+                            ? { uri: `https://i.ytimg.com/vi/${alb.tracks[0].id}/hqdefault.jpg` }
+                            : BrandAssets.logo
+                        }
+                        style={styles.squareThumb}
+                        contentFit="cover"
+                      />
                     </View>
                     <View style={styles.rowMeta}>
                       <Text style={styles.rowTitle} numberOfLines={1}>
@@ -415,6 +429,7 @@ export function SearchModal() {
                     <View style={styles.videoThumbWrap}>
                       <StudioImage
                         source={{ uri: vid.thumbnail }}
+                        fallbackSource={{ uri: `https://i.ytimg.com/vi/${vid.id}/mqdefault.jpg` }}
                         style={styles.videoThumb}
                         contentFit="cover"
                       />
@@ -457,8 +472,6 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: Spacing.md,
     paddingVertical: 10,
-    borderBottomWidth: HairlineWidth,
-    borderBottomColor: Colors.hairline,
   },
   backBtn: {
     width: 36,
@@ -468,15 +481,13 @@ const styles = StyleSheet.create({
   },
   inputBox: {
     flex: 1,
-    height: 38,
+    height: 40,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    borderRadius: Radii.md,
-    paddingHorizontal: 12,
+    backgroundColor: Colors.surfaceElevated,
+    borderRadius: Radii.pill,
+    paddingHorizontal: 14,
   },
   input: {
     flex: 1,
@@ -493,16 +504,13 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: Radii.sm,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: Radii.pill,
+    backgroundColor: Colors.surfaceElevated,
   },
   chipActive: {
     backgroundColor: Colors.accentWhite,
-    borderColor: Colors.accentWhite,
   },
   chipText: {
     fontFamily: Fonts.bodyMedium,

@@ -147,7 +147,7 @@ export const CURATED_YT_MUSIC_FALLBACK: YouTubeMusicSong[] = [
     showPlays: true,
     playsLabel: '4.8M plays',
     releaseType: 'Single • 2026',
-    thumbnail: 'https://yt3.googleusercontent.com/xx4xjNlAkaZdF9Njg_ulUO6ia0rt3MjZxDqZHB3h0R7rP4rRZkW9wAIc_GFWbtoDiFNZ6DtdZRdDtBP3=w544-h544-l90-rj',
+    thumbnail: 'https://i.ytimg.com/vi/3XoWYQwEy7w/hqdefault.jpg',
     ytMusicUrl: 'https://music.youtube.com/watch?v=3XoWYQwEy7w',
   },
   {
@@ -161,7 +161,7 @@ export const CURATED_YT_MUSIC_FALLBACK: YouTubeMusicSong[] = [
     rank: 1,
     isMostPlayed: true,
     releaseType: 'Single • 2026',
-    thumbnail: 'https://yt3.googleusercontent.com/7eJOfZ5b-MiNbRdE9A9jnzXTZzsy6Vx7hegHRPrnGw9U-1QO1lxscJMSxHQvxpH7KkgIJe-1igaI8892Eg=w544-h544-l90-rj',
+    thumbnail: 'https://i.ytimg.com/vi/L6rE9fgHzkU/hqdefault.jpg',
     ytMusicUrl: 'https://music.youtube.com/watch?v=L6rE9fgHzkU',
   },
   {
@@ -173,7 +173,7 @@ export const CURATED_YT_MUSIC_FALLBACK: YouTubeMusicSong[] = [
     showPlays: true,
     playsLabel: '29M plays',
     releaseType: 'Single • 2026',
-    thumbnail: 'https://yt3.googleusercontent.com/Cb1andya09E1FPdYOsjESwMQp1B6KQUDi-kyzetKtHDD0RaO9Pw5_vkGpefFU-BabG9hmpaLGsv1JKYa=w544-h544-l90-rj',
+    thumbnail: 'https://i.ytimg.com/vi/yRW1TIpEk5w/hqdefault.jpg',
     ytMusicUrl: 'https://music.youtube.com/watch?v=yRW1TIpEk5w',
   },
   {
@@ -185,7 +185,7 @@ export const CURATED_YT_MUSIC_FALLBACK: YouTubeMusicSong[] = [
     showPlays: true,
     playsLabel: '6.2M plays',
     releaseType: 'Single • 2026',
-    thumbnail: 'https://yt3.googleusercontent.com/Sb9Z6bFFE2NpjSXZl2veOL2dcv_-az3iPNmIqouo9gfHW3S8B1ICMzc_Vbkkti_443a1gubwK6svSR5U=w544-h544-l90-rj',
+    thumbnail: 'https://i.ytimg.com/vi/rSsUdbtsoLw/hqdefault.jpg',
     ytMusicUrl: 'https://music.youtube.com/watch?v=rSsUdbtsoLw',
   },
   {
@@ -197,7 +197,7 @@ export const CURATED_YT_MUSIC_FALLBACK: YouTubeMusicSong[] = [
     showPlays: true,
     playsLabel: '11M plays',
     releaseType: 'Single • 2026',
-    thumbnail: 'https://yt3.googleusercontent.com/jZLKIurC8nKR7AYHMkLpi8iBjiTb8Yr1X_awS2CZ3orgmwHHIbf_yWQ1U_5UeHrowWNrn-JCCAEiqLQ=w544-h544-l90-rj',
+    thumbnail: 'https://i.ytimg.com/vi/xG0du8EyrGY/hqdefault.jpg',
     ytMusicUrl: 'https://music.youtube.com/watch?v=xG0du8EyrGY',
   },
   {
@@ -209,7 +209,7 @@ export const CURATED_YT_MUSIC_FALLBACK: YouTubeMusicSong[] = [
     showPlays: true,
     playsLabel: '7.8M plays',
     releaseType: 'Single • 2026',
-    thumbnail: 'https://yt3.googleusercontent.com/x1zlLXQpZFYTwKMVMnnccQNG_iiAv8fMq94CLKRpDCtOaRXQiFX8IEw9ZLdD59RdmeN9jbbM-ovt9_EK=w544-h544-l90-rj',
+    thumbnail: 'https://i.ytimg.com/vi/AGO9SIYQ2Eg/hqdefault.jpg',
     ytMusicUrl: 'https://music.youtube.com/watch?v=AGO9SIYQ2Eg',
   },
   {
@@ -221,7 +221,7 @@ export const CURATED_YT_MUSIC_FALLBACK: YouTubeMusicSong[] = [
     showPlays: true,
     playsLabel: '2.5M plays',
     releaseType: 'Single • 2026',
-    thumbnail: 'https://yt3.googleusercontent.com/qanJOyANBd7JOkse3qyWpOBbAoW1olA5DeK_MsfjXGajwqwztieseavmCObnbgDgyq5Uke7e99b-tw5R=w544-h544-l90-rj',
+    thumbnail: 'https://i.ytimg.com/vi/ANM5XHC1Fdw/hqdefault.jpg',
     ytMusicUrl: 'https://music.youtube.com/watch?v=ANM5XHC1Fdw',
   },
   {
@@ -233,7 +233,7 @@ export const CURATED_YT_MUSIC_FALLBACK: YouTubeMusicSong[] = [
     showPlays: true,
     playsLabel: '641K plays',
     releaseType: 'Single • 2026',
-    thumbnail: 'https://yt3.googleusercontent.com/wJnaoHrMsgGILBRyMYe544WS19Eynq5bkLlzTvfsxPMVnIxVzGcjNbMzqN0wBEdlT_aeM8kDjYKRg4gx=w544-h544-l90-rj',
+    thumbnail: 'https://i.ytimg.com/vi/bOcupIcckbs/hqdefault.jpg',
     ytMusicUrl: 'https://music.youtube.com/watch?v=bOcupIcckbs',
   },
 ];
@@ -282,5 +282,5 @@ export function getStemAudioUrl(baseUrl: string, slug: string, stem: StemMeta['k
   return `${cleanBase}/assets/audio/${slug}_${stem}.wav`;
 }
 
-export const APP_VERSION = '5.3.0';
-export const APP_VERSION_CODE = 22;
+export const APP_VERSION = '5.4.0';
+export const APP_VERSION_CODE = 23;

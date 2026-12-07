@@ -104,7 +104,16 @@ export function AlbumDetailModal({
 
         <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
           <View style={styles.heroWrap}>
-            <StudioImage source={{ uri: album.thumbnail }} style={styles.heroArt} contentFit="cover" />
+            <StudioImage
+              source={{ uri: album.thumbnail }}
+              fallbackSource={
+                album.tracks?.[0]?.id
+                  ? { uri: `https://i.ytimg.com/vi/${album.tracks[0].id}/hqdefault.jpg` }
+                  : undefined
+              }
+              style={styles.heroArt}
+              contentFit="cover"
+            />
             <Text style={styles.albumTitle}>{album.title}</Text>
             <Text style={styles.albumSub}>
               {album.artist} · {tracksList.length} {tracksList.length === 1 ? 'track' : 'tracks'}
@@ -251,8 +260,6 @@ const styles = StyleSheet.create({
     height: 196,
     borderRadius: 16,
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
     marginBottom: 8,
   },
   albumTitle: {
@@ -293,8 +300,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     borderRadius: Radii.pill,
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,

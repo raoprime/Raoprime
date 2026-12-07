@@ -38,7 +38,7 @@ export function BottomTabBar() {
 
   useEffect(() => {
     if (tabSlotWidth <= 0) return;
-    const targetX = activeIdx * tabSlotWidth + (tabSlotWidth - 22) / 2;
+    const targetX = activeIdx * tabSlotWidth + (tabSlotWidth - 18) / 2;
     Animated.spring(indicatorX, {
       toValue: targetX,
       damping: 22,
@@ -118,16 +118,16 @@ export function BottomTabBar() {
 const styles = StyleSheet.create({
   container: {
     position: 'relative',
-    backgroundColor: Colors.tabBarGlass,
+    backgroundColor: Colors.background,
     borderTopWidth: HairlineWidth,
-    borderTopColor: Colors.hairline,
-    paddingTop: 9,
+    borderTopColor: 'rgba(255,255,255,0.06)',
+    paddingTop: 7,
   },
   activeLine: {
     position: 'absolute',
     top: 0,
     left: 0,
-    width: 22,
+    width: 18,
     height: 2,
     borderRadius: 1,
     backgroundColor: Colors.accentWhite,

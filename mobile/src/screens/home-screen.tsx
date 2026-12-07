@@ -10,8 +10,14 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
-import { BrandAssets, CURATED_SHORTS_FALLBACK, CURATED_YT_MUSIC_FALLBACK } from '../constants/catalog';
+import {
+  BrandAssets,
+  CURATED_SHORTS_FALLBACK,
+  CURATED_YT_MUSIC_FALLBACK,
+  STUDIO_HIGHLIGHTS,
+} from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
@@ -28,6 +34,7 @@ import { SongActionSheet } from '../components/song-action-sheet';
 import { StudioImage } from '../components/studio-image';
 import {
   AnimatedWaveform,
+  FeedShimmerSkeleton,
   HairlineDivider,
   ModalSafeContainer,
   TactilePressable,
@@ -51,6 +58,7 @@ export function HomeScreen() {
     setActiveTab,
     setActiveWatchVideo,
     setActiveShortIndex,
+    setActiveStoryIndex,
     showToast,
   } = useApp();
   const {
@@ -169,6 +177,49 @@ export function HomeScreen() {
           />
         }
       >
+        {/* STUDIO STORY HIGHLIGHTS RINGS (Instagram-inspired clean circular rings) */}
+        {filter === 'All' ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.storiesRow}
+          >
+            {STUDIO_HIGHLIGHTS.map((story, idx) => {
+              const coverMap: Record<string, (typeof BrandAssets)['logo']> = {
+                'raoprime-charter': BrandAssets.logo,
+                'stems-vault': BrandAssets.covers['underground-frequency'],
+                'voice-notes': BrandAssets.covers['midnight-ragas'],
+                'studio-a': BrandAssets.studioHero,
+              };
+              const img = coverMap[story.id] || BrandAssets.logo;
+              return (
+                <TactilePressable
+                  key={story.id}
+                  scaleTo={0.94}
+                  onPress={() => setActiveStoryIndex(idx)}
+                  style={styles.storyRingTile}
+                  accessibilityRole="button"
+                  accessibilityLabel={`View studio highlight ${story.label}`}
+                >
+                  <LinearGradient
+                    colors={['#E11D48', '#F59E0B', '#FB7185']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={styles.storyRingGrad}
+                  >
+                    <View style={styles.storyRingGap}>
+                      <StudioImage source={img} style={styles.storyRingImg} contentFit="cover" />
+                    </View>
+                  </LinearGradient>
+                  <Text style={styles.storyRingLabel} numberOfLines={1}>
+                    {story.label}
+                  </Text>
+                </TactilePressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
         {/* OFFICIAL YOUTUBE MUSIC CATALOG ON TOP (@raoprime YouTube Music — Audio-Only Player) */}
         {showMusicCatalog ? (
           <View style={styles.sectionBlock}>
@@ -223,7 +274,16 @@ export function HomeScreen() {
                     accessibilityLabel={`Open album ${alb.title}`}
                   >
                     <View style={styles.mixArtWrap}>
-                      <StudioImage source={{ uri: alb.thumbnail }} style={styles.mixArt} contentFit="cover" />
+                      <StudioImage
+                        source={{ uri: alb.thumbnail }}
+                        fallbackSource={
+                          alb.tracks?.[0]?.id
+                            ? { uri: `https://i.ytimg.com/vi/${alb.tracks[0].id}/hqdefault.jpg` }
+                            : BrandAssets.logo
+                        }
+                        style={styles.mixArt}
+                        contentFit="cover"
+                      />
                       <View style={styles.ytmPlayBadge}>
                         <Feather name="disc" size={9} color={Colors.accentWhite} />
                         <Text style={styles.ytmPlayBadgeText}>{alb.trackCount} tracks</Text>
@@ -247,7 +307,7 @@ export function HomeScreen() {
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.mixesRow}
               >
-                {displayedSongs.map((song) => {
+                {displayedSongs.slice(0, 14).map((song) => {
                   const playsText = formatHighlightedPlays(song.plays, song.showPlays);
                   const isCurrentMusic = playerMode === 'music' && currentMusicSong?.id === song.id;
                   return (
@@ -266,7 +326,12 @@ export function HomeScreen() {
                       accessibilityLabel={`Listen to ${song.title}`}
                     >
                       <View style={styles.mixArtWrap}>
-                        <StudioImage source={{ uri: song.thumbnail }} style={styles.mixArt} contentFit="cover" />
+                        <StudioImage
+                          source={{ uri: song.thumbnail }}
+                          fallbackSource={{ uri: `https://i.ytimg.com/vi/${song.id}/hqdefault.jpg` }}
+                          style={styles.mixArt}
+                          contentFit="cover"
+                        />
                         {isCurrentMusic && isPlaying ? (
                           <View style={styles.liveArtPill}>
                             <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={11} />
@@ -346,7 +411,7 @@ export function HomeScreen() {
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.mixesRow}
             >
-              {displayedShorts.map((shortItem) => {
+              {(filter === 'Shorts' ? displayedShorts : displayedShorts.slice(0, 14)).map((shortItem) => {
                 const reelIdx = Math.max(0, shorts.findIndex((s) => s.id === shortItem.id));
                 const shortViews = formatHighlightedViews(shortItem.views, shortItem.showViews);
                 return (
@@ -360,6 +425,7 @@ export function HomeScreen() {
                     <View style={styles.shortPosterFrame}>
                       <StudioImage
                         source={{ uri: shortItem.thumbnail }}
+                        fallbackSource={{ uri: `https://i.ytimg.com/vi/${shortItem.id}/hqdefault.jpg` }}
                         style={styles.shortThumb}
                         contentFit="cover"
                       />
@@ -426,15 +492,7 @@ export function HomeScreen() {
             </View>
 
             {youtubeLoading && filteredVideos.length === 0 ? (
-              <View style={styles.skeletonList}>
-                {[1, 2].map((k) => (
-                  <View key={k} style={styles.skeletonCard}>
-                    <View style={styles.skeletonThumb} />
-                    <View style={styles.skeletonLineWide} />
-                    <View style={styles.skeletonLineShort} />
-                  </View>
-                ))}
-              </View>
+              <FeedShimmerSkeleton count={2} />
             ) : filteredVideos.length === 0 ? (
               <View style={styles.emptyBox}>
                 <Text style={styles.emptyText}>No sessions under {filter} right now</Text>
@@ -456,6 +514,7 @@ export function HomeScreen() {
                       <View style={styles.videoThumbWrap}>
                         <StudioImage
                           source={{ uri: vid.thumbnail }}
+                          fallbackSource={{ uri: `https://i.ytimg.com/vi/${vid.id}/mqdefault.jpg` }}
                           style={styles.videoThumb}
                           contentFit="cover"
                         />
@@ -498,10 +557,6 @@ export function HomeScreen() {
                         </Pressable>
                       </View>
                     </TactilePressable>
-
-                    {idx < filteredVideos.length - 1 ? (
-                      <HairlineDivider insetHorizontal={Spacing.lg} style={{ marginTop: Spacing.lg }} />
-                    ) : null}
                   </View>
                 ))}
               </View>
@@ -677,9 +732,45 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   filterBarWrap: {
-    borderBottomWidth: HairlineWidth,
-    borderBottomColor: Colors.hairline,
     backgroundColor: Colors.background,
+  },
+  storiesRow: {
+    paddingHorizontal: Spacing.lg,
+    gap: 14,
+    paddingTop: 4,
+    paddingBottom: 4,
+  },
+  storyRingTile: {
+    width: 66,
+    alignItems: 'center',
+    gap: 5,
+  },
+  storyRingGrad: {
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    padding: 2.2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyRingGap: {
+    width: 57,
+    height: 57,
+    borderRadius: 28.5,
+    padding: 2,
+    backgroundColor: Colors.background,
+    overflow: 'hidden',
+  },
+  storyRingImg: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 27,
+  },
+  storyRingLabel: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 11,
+    color: Colors.textSecondary,
+    textAlign: 'center',
   },
   filterRow: {
     paddingHorizontal: Spacing.lg,
@@ -749,15 +840,12 @@ const styles = StyleSheet.create({
     height: 30,
     paddingHorizontal: 13,
     borderRadius: 8,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
     alignItems: 'center',
     justifyContent: 'center',
   },
   tierPillActive: {
     backgroundColor: Colors.accentWhite,
-    borderColor: Colors.accentWhite,
   },
   tierPillText: {
     fontFamily: Fonts.bodyMedium,
@@ -805,8 +893,6 @@ const styles = StyleSheet.create({
     borderRadius: Radii.md,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
     position: 'relative',
   },
   mixArt: {
@@ -829,14 +915,12 @@ const styles = StyleSheet.create({
   },
   ytmPlayBadge: {
     position: 'absolute',
-    bottom: 8,
-    left: 8,
+    bottom: 6,
+    left: 6,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    backgroundColor: 'rgba(15, 15, 18, 0.86)',
-    borderWidth: HairlineWidth,
-    borderColor: 'rgba(255, 0, 51, 0.45)',
+    backgroundColor: 'rgba(10, 10, 14, 0.80)',
     paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
@@ -867,8 +951,6 @@ const styles = StyleSheet.create({
     borderRadius: Radii.md,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
     position: 'relative',
   },
   shortThumb: {

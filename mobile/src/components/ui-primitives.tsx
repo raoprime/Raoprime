@@ -280,6 +280,46 @@ export function ModalSafeContainer({
   );
 }
 
+/**
+ * 60fps native-driver shimmer block & YouTube-grade 16:9 loading skeleton.
+ */
+export function ShimmerBlock({ style }: { style?: StyleProp<ViewStyle> }) {
+  const pulse = useRef(new Animated.Value(0.45)).current;
+
+  useEffect(() => {
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 0.9, duration: 750, useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: 0.45, duration: 750, useNativeDriver: true }),
+      ]),
+    );
+    anim.start();
+    return () => anim.stop();
+  }, [pulse]);
+
+  return <Animated.View style={[styles.shimmerBase, style, { opacity: pulse }]} />;
+}
+
+export function FeedShimmerSkeleton({ count = 2 }: { count?: number }) {
+  return (
+    <View style={styles.skelFeed}>
+      {Array.from({ length: count }).map((_, idx) => (
+        <View key={idx} style={styles.skelItem}>
+          <ShimmerBlock style={styles.skelThumb} />
+          <View style={styles.skelMetaRow}>
+            <ShimmerBlock style={styles.skelAvatar} />
+            <View style={styles.skelLines}>
+              <ShimmerBlock style={[styles.skelLine, { width: '90%' }]} />
+              <ShimmerBlock style={[styles.skelLine, { width: '68%' }]} />
+              <ShimmerBlock style={[styles.skelLine, { width: '42%', height: 10 }]} />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   hairline: {
     height: HairlineWidth,
@@ -296,5 +336,39 @@ const styles = StyleSheet.create({
   modalSafe: {
     flex: 1,
     backgroundColor: Colors.background,
+  },
+  shimmerBase: {
+    backgroundColor: '#242429',
+  },
+  skelFeed: {
+    gap: 20,
+    paddingBottom: 16,
+  },
+  skelItem: {
+    gap: 12,
+  },
+  skelThumb: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+  },
+  skelMetaRow: {
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  skelAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+  },
+  skelLines: {
+    flex: 1,
+    gap: 7,
+    paddingTop: 2,
+  },
+  skelLine: {
+    height: 12,
+    borderRadius: 6,
   },
 });

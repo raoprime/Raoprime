@@ -20,21 +20,17 @@ export function TopAppBar() {
     chatId,
     isServerOnline,
     isUpdateAvailable,
-    supportTickets,
     setSearchOpen,
     setNotificationsOpen,
     setActiveStoryIndex,
-    setWebSyncOpen,
-    openSupportCenter,
   } = useApp();
   const { submittedDemos } = useArtistLibrary(chatId);
 
-  if (activeTab === 'chat') {
+  if (activeTab === 'chat' || activeTab === 'you') {
     return null;
   }
 
   const hasInboxAlert = isUpdateAvailable || submittedDemos.length > 0;
-  const openTicketsCount = supportTickets.filter((t) => t.status !== 'resolved').length;
 
   return (
     <View style={styles.wrap}>
@@ -62,9 +58,8 @@ export function TopAppBar() {
             <LiveStatusDot
               active={isServerOnline}
               color={isServerOnline ? Colors.accentGreen : Colors.textMuted}
-              size={5}
+              size={6}
             />
-            <Text style={styles.charterLabel}>Studio</Text>
           </TactilePressable>
         </View>
 
@@ -79,50 +74,23 @@ export function TopAppBar() {
             <Feather name="search" size={20} color={Colors.textPrimary} />
           </TactilePressable>
 
-          {activeTab === 'you' ? (
-            <>
-              <TactilePressable
-                onPress={() => openSupportCenter()}
-                style={styles.bareGlyphBtn}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel="Open Studio Support"
-              >
-                <Feather name="headphones" size={19} color={Colors.textPrimary} />
-                {openTicketsCount > 0 ? (
-                  <View style={[styles.bellDot, { backgroundColor: Colors.accentGreen }]} />
-                ) : null}
-              </TactilePressable>
-
-              <TactilePressable
-                onPress={() => setWebSyncOpen(true)}
-                style={styles.bareGlyphBtn}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel="Open Studio Settings"
-              >
-                <Feather name="settings" size={19} color={Colors.textPrimary} />
-              </TactilePressable>
-            </>
-          ) : (
-            <TactilePressable
-              onPress={() => setNotificationsOpen(true)}
-              style={styles.bareGlyphBtn}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Studio activity and app updates"
-            >
-              <Feather name="bell" size={20} color={Colors.textPrimary} />
-              {hasInboxAlert ? (
-                <View
-                  style={[
-                    styles.bellDot,
-                    { backgroundColor: isUpdateAvailable ? Colors.accentBlue : Colors.ytRed },
-                  ]}
-                />
-              ) : null}
-            </TactilePressable>
-          )}
+          <TactilePressable
+            onPress={() => setNotificationsOpen(true)}
+            style={styles.bareGlyphBtn}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Studio activity and app updates"
+          >
+            <Feather name="bell" size={20} color={Colors.textPrimary} />
+            {hasInboxAlert ? (
+              <View
+                style={[
+                  styles.bellDot,
+                  { backgroundColor: isUpdateAvailable ? Colors.accentBlue : Colors.ytRed },
+                ]}
+              />
+            ) : null}
+          </TactilePressable>
         </View>
       </View>
     </View>
@@ -132,11 +100,9 @@ export function TopAppBar() {
 const styles = StyleSheet.create({
   wrap: {
     backgroundColor: Colors.background,
-    borderBottomWidth: HairlineWidth,
-    borderBottomColor: Colors.hairline,
   },
   row: {
-    height: 52,
+    height: 48,
     paddingHorizontal: Spacing.lg,
     flexDirection: 'row',
     alignItems: 'center',
@@ -145,17 +111,17 @@ const styles = StyleSheet.create({
   leftCluster: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 6,
   },
   brandPress: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 9,
+    gap: 8,
   },
   logoWrap: {
     width: 26,
     height: 26,
-    borderRadius: 6,
+    borderRadius: 7,
     overflow: 'hidden',
   },
   logo: {
@@ -163,19 +129,16 @@ const styles = StyleSheet.create({
     height: 26,
   },
   brandText: {
-    fontFamily: Fonts.displaySemiBold,
+    fontFamily: Fonts.displayBold,
     fontSize: 19,
-    letterSpacing: -0.45,
+    letterSpacing: -0.5,
     color: Colors.textPrimary,
   },
   charterTrigger: {
-    flexDirection: 'row',
+    paddingHorizontal: 4,
+    paddingVertical: 6,
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderLeftWidth: HairlineWidth,
-    borderLeftColor: Colors.hairlineStrong,
+    justifyContent: 'center',
   },
   charterLabel: {
     fontFamily: Fonts.bodyMedium,
