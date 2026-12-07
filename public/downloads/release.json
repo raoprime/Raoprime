@@ -1,8 +1,8 @@
 {
   "appName": "Raoprime Studio",
-  "latestVersion": "5.7.0",
-  "latestVersionCode": 27,
+  "latestVersion": "5.8.0",
+  "latestVersionCode": 28,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v5.7.0: De-cluttered all screens with open borderless Edit Profile, unclipped Full Player controls, compact Watch comments teaser, and streamlined Home & Music headers."
+  "releaseNotes": "Raoprime Studio v5.8.0: High-level flagship redesign of Edit Profile, Studio Support, and Studio Settings with atmospheric gradients, borderless open rows, and intuitive navigation."
 }

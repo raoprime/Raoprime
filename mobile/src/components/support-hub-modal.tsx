@@ -12,17 +12,18 @@ import {
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { APP_VERSION } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { fetchSupportDiagnostics } from '../services/api';
-import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
+import { Colors, Fonts, Radii, Spacing, WebInputReset } from '../theme';
 import type {
   SupportCategory,
   SupportDiagnosticsPayload,
   SupportPriority,
   SupportTicketRecord,
 } from '../types/raoprime';
-import { triggerSuccessHaptic } from '../utils/haptics';
+import { triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
 import { formatTimeShort } from '../utils/message-helpers';
 import { HairlineDivider, LiveStatusDot, ModalSafeContainer, TactilePressable } from './ui-primitives';
 
@@ -38,51 +39,51 @@ const CATEGORIES: Array<{
     key: 'Demo Upload',
     icon: 'upload-cloud',
     title: 'Demo Upload',
-    desc: 'WAV/MP3 limits, formats & queue',
+    desc: 'WAV/MP3 upload & A&R queue',
   },
   {
     key: 'Audio & Stems',
     icon: 'sliders',
     title: 'Audio & Stems',
-    desc: 'Playback, scrubbers & stem isolation',
+    desc: 'Playback, speed & mixer stems',
   },
   {
     key: 'Room Sync & Chat',
     icon: 'refresh-cw',
     title: 'Web & Room Sync',
-    desc: 'Match desktop ID with phone',
+    desc: 'Mirror desktop @handle cleanly',
   },
   {
     key: 'Account & Verification',
     icon: 'shield',
-    title: 'Account & Verified',
-    desc: 'Profile updates & verified badge',
+    title: 'Account & Badge',
+    desc: 'Password, handle & verification',
   },
 ];
 
 const QUICK_GUIDES = [
   {
-    q: 'Which audio formats & sizes can I upload?',
-    a: 'Studio accepts direct lossless .wav, .flac, .mp3, .m4a, .aac, .ogg, and .zip stem archives up to 50 MB directly in the Submit tab, or unlimited private cloud links.',
+    q: 'Which audio formats & sizes can I pitch?',
+    a: 'Studio accepts lossless .wav, .flac, .mp3, .m4a, .aac, .ogg, and .zip stem archives up to 50 MB directly, or unlimited cloud links.',
   },
   {
-    q: 'How do I sync my laptop room with the Android app?',
-    a: 'Copy your @handle from raoprime.onrender.com/chat Profile, open You -> Studio Settings on Android, paste the ID and tap Join. Messages, stems, and tickets stay mirrored.',
+    q: 'How do I sync my laptop room with the phone app?',
+    a: 'Open Settings -> Room Handle & Sync to copy or paste your @handle. Messages, playlists, and tickets stay mirrored in real time.',
   },
   {
-    q: 'Does Raoprime take any royalties or rights on uploaded music?',
-    a: 'Never. Raoprime is an open non-profit music house — artists retain 100% master and publishing rights with zero label commission.',
+    q: 'Does Raoprime take royalties or song rights?',
+    a: 'Never. Artists retain 100% master and publishing ownership with zero label cut.',
   },
   {
-    q: 'What happens when I submit a Priority Support Ticket?',
-    a: 'Your ticket is logged with live room diagnostics, assigned an #RP-reference code synced to Firestore, and can auto-notify the live Producer Desk chat immediately.',
+    q: 'How fast does Studio Support respond?',
+    a: 'Tickets attach live diagnostics automatically and route straight to our Producer Desk with under 2-hour average turnaround.',
   },
 ];
 
 /**
- * High-Level Studio Support & Concierge Hub (`v3.1.0`):
- * Full-screen obsidian sheet with real latency diagnostics, guided issue launchers,
- * structured concierge ticket builder with chat escalation, and live ticket status tracker.
+ * Flagship Help & Concierge Hub (`v5.8.0`):
+ * Atmospheric crimson-obsidian header, 2x2 tonal topic launcher, clean accordion FAQ,
+ * borderless ticket composer, and unified status tracker.
  */
 export function SupportHubModal() {
   const {
@@ -92,7 +93,6 @@ export function SupportHubModal() {
     chatId,
     profile,
     serverState,
-    wsStatus,
     supportTickets,
     refreshSupportTickets,
     createSupportTicket,
@@ -109,7 +109,6 @@ export function SupportHubModal() {
   const [diagError, setDiagError] = useState(false);
   const [expandedFaqIdx, setExpandedFaqIdx] = useState<number | null>(0);
 
-  // New Ticket Form state
   const [category, setCategory] = useState<SupportCategory>('Audio & Stems');
   const [priority, setPriority] = useState<SupportPriority>('standard');
   const [subject, setSubject] = useState('');
@@ -163,6 +162,7 @@ export function SupportHubModal() {
   ]);
 
   const handleLaunchTopic = (topicKey: SupportCategory) => {
+    triggerSelectionHaptic();
     setCategory(topicKey);
     setSubmittedTicket(null);
     setTab('new');
@@ -221,71 +221,73 @@ export function SupportHubModal() {
       onRequestClose={() => setSupportOpen(false)}
     >
       <ModalSafeContainer style={styles.root}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <View style={styles.headerGlyph}>
-              <Feather name="headphones" size={16} color={Colors.textPrimary} />
-            </View>
-            <View style={{ gap: 1 }}>
+        <LinearGradient
+          colors={['#2B1218', '#140C0F', Colors.background]}
+          locations={[0, 0.55, 1]}
+          style={styles.heroWash}
+        >
+          <View style={styles.headerRow}>
+            <View style={{ gap: 4 }}>
               <Text style={styles.headerTitle}>Studio Support</Text>
               <View style={styles.liveSubRow}>
                 <LiveStatusDot
                   active={!diagError}
                   color={diagError ? Colors.accentAmber : Colors.accentGreen}
-                  size={5.5}
+                  size={6}
                 />
                 <Text style={styles.liveSubText}>
                   {diagnostics
-                    ? `Operational · ${diagnostics.responseSla}`
+                    ? `Live Desk · ${diagnostics.responseSla}`
                     : diagError
-                    ? 'Offline Diagnostics'
-                    : 'Checking Studio Status...'}
+                      ? 'Offline mode'
+                      : 'Connecting to Studio Desk...'}
                 </Text>
               </View>
             </View>
+
+            <Pressable
+              onPress={() => setSupportOpen(false)}
+              style={styles.closeBtn}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Close Studio Support"
+            >
+              <Feather name="x" size={20} color={Colors.textPrimary} />
+            </Pressable>
           </View>
 
-          <Pressable
-            onPress={() => setSupportOpen(false)}
-            style={styles.closeBtn}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Close Studio Support"
-          >
-            <Feather name="x" size={20} color={Colors.textPrimary} />
-          </Pressable>
-        </View>
-
-        {/* Clean Underline Segmented Control */}
-        <View style={styles.tabStrip}>
-          {(
-            [
-              { key: 'assist', label: 'Overview' },
-              { key: 'new', label: 'New Ticket' },
-              { key: 'tickets', label: openTicketCount > 0 ? `Tickets (${openTicketCount})` : `Tickets (${supportTickets.length})` },
-            ] as Array<{ key: SupportTabKey; label: string }>
-          ).map((item) => {
-            const active = tab === item.key;
-            return (
-              <Pressable
-                key={item.key}
-                onPress={() => {
-                  setTab(item.key);
-                  if (item.key === 'tickets') refreshSupportTickets();
-                }}
-                style={styles.tabBtn}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-              >
-                <Text style={[styles.tabLabel, active && styles.tabLabelActive]}>
-                  {item.label}
-                </Text>
-                {active ? <View style={styles.tabRule} /> : null}
-              </Pressable>
-            );
-          })}
-        </View>
+          {/* Clean Tonal Pill Switcher */}
+          <View style={styles.pillTabRow}>
+            {(
+              [
+                { key: 'assist', label: 'Help Center' },
+                { key: 'new', label: 'New Request' },
+                {
+                  key: 'tickets',
+                  label: openTicketCount > 0 ? `Tickets (${openTicketCount})` : 'Tickets',
+                },
+              ] as Array<{ key: SupportTabKey; label: string }>
+            ).map((item) => {
+              const active = tab === item.key;
+              return (
+                <Pressable
+                  key={item.key}
+                  onPress={() => {
+                    setTab(item.key);
+                    if (item.key === 'tickets') refreshSupportTickets();
+                  }}
+                  style={[styles.pillTab, active && styles.pillTabActive]}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.pillTabText, active && styles.pillTabTextActive]}>
+                    {item.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </LinearGradient>
 
         {tab === 'assist' ? (
           <ScrollView
@@ -293,53 +295,7 @@ export function SupportHubModal() {
             contentContainerStyle={styles.scrollBody}
             showsVerticalScrollIndicator={false}
           >
-            {/* Live Telemetry Matrix */}
-            <View style={styles.diagCard}>
-              <View style={styles.diagHeader}>
-                <View style={styles.diagTitleCluster}>
-                  <Feather name="activity" size={14} color={Colors.accentGreen} />
-                  <Text style={styles.diagHeading}>Live System Diagnostics</Text>
-                </View>
-                <Pressable onPress={runDiagnostics} disabled={checkingDiag} hitSlop={8}>
-                  <Text style={styles.retestText}>
-                    {checkingDiag ? 'Testing...' : latencyMs ? `${latencyMs} ms · Re-test` : 'Re-test'}
-                  </Text>
-                </Pressable>
-              </View>
-
-              <HairlineDivider />
-
-              <View style={styles.diagGrid}>
-                <View style={styles.diagCell}>
-                  <Text style={styles.diagKey}>API Server</Text>
-                  <Text style={styles.diagVal}>
-                    {diagError ? 'Unreachable' : latencyMs ? `Online · ${latencyMs}ms` : 'Online'}
-                  </Text>
-                </View>
-                <View style={styles.diagCell}>
-                  <Text style={styles.diagKey}>Live Socket</Text>
-                  <Text style={styles.diagVal}>
-                    {wsStatus === 'connected' ? 'Real-Time Active' : wsStatus}
-                  </Text>
-                </View>
-                <View style={styles.diagCell}>
-                  <Text style={styles.diagKey}>YouTube Feed</Text>
-                  <Text style={styles.diagVal}>
-                    {diagnostics
-                      ? `${diagnostics.youtubeCounts.videos}V · ${diagnostics.youtubeCounts.shorts}S Ready`
-                      : 'Cached'}
-                  </Text>
-                </View>
-                <View style={styles.diagCell}>
-                  <Text style={styles.diagKey}>Room &amp; Build</Text>
-                  <Text style={styles.diagVal} numberOfLines={1}>
-                    @{chatId} · v{APP_VERSION}
-                  </Text>
-                </View>
-              </View>
-            </View>
-
-            {/* Guided Topic Grid */}
+            {/* 2x2 Borderless Tonal Topic Launcher */}
             <View style={styles.sectionBlock}>
               <Text style={styles.sectionHeading}>How can we help?</Text>
               <View style={styles.topicGrid}>
@@ -352,31 +308,22 @@ export function SupportHubModal() {
                     accessibilityRole="button"
                     accessibilityLabel={`Support topic ${topic.title}`}
                   >
-                    <Feather name={topic.icon} size={17} color={Colors.textPrimary} />
+                    <View style={styles.topicIconWell}>
+                      <Feather name={topic.icon} size={16} color="#F3D6DC" />
+                    </View>
                     <Text style={styles.topicTitle}>{topic.title}</Text>
-                    <Text style={styles.topicDesc}>{topic.desc}</Text>
+                    <Text style={styles.topicDesc} numberOfLines={2}>
+                      {topic.desc}
+                    </Text>
                   </TactilePressable>
                 ))}
               </View>
             </View>
 
-            {/* Shortcut Row for Studio Settings */}
-            <Pressable
-              onPress={() => {
-                setSupportOpen(false);
-                setWebSyncOpen(true);
-              }}
-              style={styles.utilityShortcut}
-            >
-              <Feather name="settings" size={16} color={Colors.accentBlue} />
-              <Text style={styles.utilityShortcutText}>Open Studio Settings (Room Sync, Audio &amp; Server)</Text>
-              <Feather name="chevron-right" size={16} color={Colors.textMuted} />
-            </Pressable>
-
-            {/* Quick Answers Accordion */}
+            {/* Open Borderless FAQ List */}
             <View style={styles.sectionBlock}>
-              <Text style={styles.sectionHeading}>Quick Solutions</Text>
-              <View style={styles.faqCard}>
+              <Text style={styles.sectionHeading}>Common Questions</Text>
+              <View>
                 {QUICK_GUIDES.map((faq, idx) => {
                   const open = expandedFaqIdx === idx;
                   return (
@@ -389,8 +336,8 @@ export function SupportHubModal() {
                         <Text style={styles.faqQuestion}>{faq.q}</Text>
                         <Feather
                           name={open ? 'chevron-up' : 'chevron-down'}
-                          size={15}
-                          color={Colors.textMuted}
+                          size={16}
+                          color={Colors.textSecondary}
                         />
                       </Pressable>
                       {open ? <Text style={styles.faqAnswer}>{faq.a}</Text> : null}
@@ -398,6 +345,37 @@ export function SupportHubModal() {
                   );
                 })}
               </View>
+            </View>
+
+            {/* Clean Action & Live Ping Footer */}
+            <View style={styles.footerUtilityBlock}>
+              <Pressable
+                onPress={() => {
+                  setSupportOpen(false);
+                  setWebSyncOpen(true);
+                }}
+                style={({ pressed }) => [styles.footerActionRow, pressed && { opacity: 0.72 }]}
+              >
+                <Feather name="settings" size={16} color={Colors.textSecondary} />
+                <Text style={styles.footerActionText}>Open Studio Settings</Text>
+                <Feather name="chevron-right" size={16} color={Colors.textMuted} />
+              </Pressable>
+
+              <Pressable
+                onPress={runDiagnostics}
+                disabled={checkingDiag}
+                style={({ pressed }) => [styles.footerActionRow, pressed && { opacity: 0.72 }]}
+              >
+                <Feather name="activity" size={16} color={Colors.accentGreen} />
+                <Text style={styles.footerActionText}>
+                  {checkingDiag
+                    ? 'Testing server latency...'
+                    : diagError
+                      ? 'Server offline · Tap to retry'
+                      : `Studio API Online${latencyMs ? ` · ${latencyMs} ms` : ''}`}
+                </Text>
+                <Text style={styles.retestLink}>Re-test</Text>
+              </Pressable>
             </View>
           </ScrollView>
         ) : null}
@@ -415,11 +393,11 @@ export function SupportHubModal() {
                   <Feather name="check" size={22} color={Colors.accentGreen} />
                 </View>
                 <Text style={styles.confirmCode}>Ticket #{submittedTicket.ticketCode}</Text>
-                <Text style={styles.confirmTitle}>Request Logged with Studio Concierge</Text>
+                <Text style={styles.confirmTitle}>Request Received</Text>
                 <Text style={styles.confirmDesc}>
                   {submittedTicket.escalateToChat
-                    ? 'Attached live room diagnostics and forwarded a summary to your Producer Desk chat.'
-                    : 'Saved to your ticket tracker. Our team replies within 2 hours.'}
+                    ? 'Attached room diagnostics and notified the Producer Desk chat.'
+                    : 'Saved to your ticket tracker. Average response under 2 hours.'}
                 </Text>
 
                 <View style={styles.confirmActions}>
@@ -440,14 +418,14 @@ export function SupportHubModal() {
                     }}
                     style={styles.confirmSecondaryBtn}
                   >
-                    <Text style={styles.confirmSecondaryText}>Open Producer Desk</Text>
+                    <Text style={styles.confirmSecondaryText}>Open Chat</Text>
                   </TactilePressable>
                 </View>
               </View>
             ) : (
               <>
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>Topic Category</Text>
+                  <Text style={styles.fieldLabel}>Topic</Text>
                   <ScrollView
                     horizontal
                     showsHorizontalScrollIndicator={false}
@@ -479,11 +457,11 @@ export function SupportHubModal() {
                 </View>
 
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>Priority Level</Text>
+                  <Text style={styles.fieldLabel}>Urgency</Text>
                   <View style={styles.priorityRow}>
                     {(
                       [
-                        { key: 'standard', title: 'Standard', sub: '< 2 hr SLA' },
+                        { key: 'standard', title: 'Standard', sub: '< 2 hr reply' },
                         { key: 'urgent', title: 'Urgent Release', sub: 'Fast escalation' },
                       ] as Array<{ key: SupportPriority; title: string; sub: string }>
                     ).map((item) => {
@@ -494,10 +472,12 @@ export function SupportHubModal() {
                           onPress={() => setPriority(item.key)}
                           style={[styles.priorityCard, active && styles.priorityCardActive]}
                         >
-                          <Text style={[styles.priorityTitle, active && { color: Colors.textPrimary }]}>
+                          <Text style={[styles.priorityTitle, active && { color: '#140A0D' }]}>
                             {item.title}
                           </Text>
-                          <Text style={styles.prioritySub}>{item.sub}</Text>
+                          <Text style={[styles.prioritySub, active && { color: '#4A2029' }]}>
+                            {item.sub}
+                          </Text>
                         </Pressable>
                       );
                     })}
@@ -509,10 +489,10 @@ export function SupportHubModal() {
                   <TextInput
                     value={subject}
                     onChangeText={setSubject}
-                    placeholder="e.g. WAV upload stuck or mix feedback needed"
+                    placeholder="e.g. WAV upload paused or mix question"
                     placeholderTextColor={Colors.textMuted}
                     maxLength={140}
-                    style={styles.lineInput}
+                    style={[styles.lineInput, WebInputReset]}
                   />
                 </View>
 
@@ -521,38 +501,38 @@ export function SupportHubModal() {
                   <TextInput
                     value={description}
                     onChangeText={setDescription}
-                    placeholder="Tell us what happened, track name, or what you expect..."
+                    placeholder="Describe what happened or what you need..."
                     placeholderTextColor={Colors.textMuted}
                     multiline
                     maxLength={2000}
-                    style={[styles.lineInput, styles.multilineInput]}
+                    style={[styles.lineInput, styles.multilineInput, WebInputReset]}
                   />
                 </View>
 
                 <View style={styles.fieldGroup}>
-                  <Text style={styles.fieldLabel}>Contact (Optional Email or WhatsApp)</Text>
+                  <Text style={styles.fieldLabel}>Contact (Optional)</Text>
                   <TextInput
                     value={contact}
                     onChangeText={setContact}
-                    placeholder="artist@email.com or +91 ..."
+                    placeholder="Email or WhatsApp number"
                     placeholderTextColor={Colors.textMuted}
                     maxLength={120}
-                    style={styles.lineInput}
+                    style={[styles.lineInput, WebInputReset]}
                   />
                 </View>
 
                 <View style={styles.toggleRow}>
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={styles.toggleTitle}>Forward to Live Producer Chat</Text>
+                    <Text style={styles.toggleTitle}>Escalate to Producer Chat</Text>
                     <Text style={styles.toggleSub}>
-                      Attaches @{chatId} · v{APP_VERSION} · {Platform.OS} diagnostics
+                      Attaches @{chatId} · v{APP_VERSION} · {Platform.OS}
                     </Text>
                   </View>
                   <Switch
                     value={escalateToChat}
                     onValueChange={(v) => setEscalateToChat(v)}
-                    trackColor={{ false: Colors.surfaceHighest, true: Colors.accentGreenSoft }}
-                    thumbColor={escalateToChat ? Colors.accentGreen : Colors.textMuted}
+                    trackColor={{ false: Colors.surfaceHighest, true: 'rgba(225, 29, 72, 0.4)' }}
+                    thumbColor={escalateToChat ? '#F3D6DC' : Colors.textMuted}
                   />
                 </View>
 
@@ -564,11 +544,11 @@ export function SupportHubModal() {
                   accessibilityLabel="Submit Support Ticket"
                 >
                   {submitting ? (
-                    <ActivityIndicator size="small" color={Colors.textInverse} />
+                    <ActivityIndicator size="small" color="#140A0D" />
                   ) : (
                     <>
-                      <Feather name="send" size={15} color={Colors.textInverse} />
-                      <Text style={styles.submitTicketText}>Submit Priority Request</Text>
+                      <Feather name="send" size={15} color="#140A0D" />
+                      <Text style={styles.submitTicketText}>Send Support Request</Text>
                     </>
                   )}
                 </TactilePressable>
@@ -585,13 +565,15 @@ export function SupportHubModal() {
           >
             {supportTickets.length === 0 ? (
               <View style={styles.emptyTickets}>
-                <Feather name="inbox" size={26} color={Colors.textMuted} />
-                <Text style={styles.emptyTitle}>No support requests yet</Text>
+                <View style={styles.emptyIconWell}>
+                  <Feather name="inbox" size={24} color="#F3D6DC" />
+                </View>
+                <Text style={styles.emptyTitle}>No open requests</Text>
                 <Text style={styles.emptySub}>
-                  Any tickets or diagnostics you submit appear here with real-time producer updates.
+                  Tickets you submit appear here with real-time Producer Desk updates.
                 </Text>
                 <TactilePressable onPress={() => setTab('new')} style={styles.emptyBtn}>
-                  <Text style={styles.emptyBtnText}>Create a Ticket</Text>
+                  <Text style={styles.emptyBtnText}>New Request</Text>
                 </TactilePressable>
               </View>
             ) : (
@@ -618,61 +600,34 @@ export function SupportHubModal() {
                           {ticket.subject}
                         </Text>
                       </View>
-
                       <View
                         style={[
-                          styles.statusBadge,
-                          resolved ? styles.statusResolved : styles.statusOpen,
+                          styles.statusPill,
+                          resolved ? styles.statusPillResolved : styles.statusPillOpen,
                         ]}
                       >
                         <Text
                           style={[
-                            styles.statusBadgeText,
-                            { color: resolved ? Colors.textSecondary : Colors.accentGreen },
+                            styles.statusPillText,
+                            { color: resolved ? Colors.accentGreen : '#F3D6DC' },
                           ]}
                         >
-                          {resolved ? 'Resolved' : ticket.status === 'in_progress' ? 'Reviewing' : 'Open'}
+                          {resolved ? 'Resolved' : 'Open'}
                         </Text>
                       </View>
                     </Pressable>
 
                     {expanded ? (
-                      <View style={styles.ticketExpanded}>
-                        <HairlineDivider />
+                      <View style={styles.ticketBody}>
                         <Text style={styles.ticketDesc}>{ticket.description}</Text>
-                        <Text style={styles.ticketTimestamp}>
-                          Logged at {formatTimeShort(ticket.createdAt)} · Room @{ticket.chatId}
-                        </Text>
-
-                        <View style={styles.ticketActions}>
+                        <View style={styles.ticketActionsRow}>
+                          <Text style={styles.ticketDate}>{formatTimeShort(ticket.createdAt)}</Text>
                           <Pressable
                             onPress={() => handleToggleResolve(ticket)}
-                            style={styles.ticketMiniBtn}
-                            accessibilityRole="button"
-                            accessibilityLabel={resolved ? `Reopen ${ticket.ticketCode}` : `Resolve ${ticket.ticketCode}`}
+                            style={styles.resolveToggleBtn}
                           >
-                            <Feather
-                              name={resolved ? 'rotate-ccw' : 'check-circle'}
-                              size={13}
-                              color={Colors.textPrimary}
-                            />
-                            <Text style={styles.ticketMiniText}>
+                            <Text style={styles.resolveToggleText}>
                               {resolved ? 'Reopen' : 'Mark Resolved'}
-                            </Text>
-                          </Pressable>
-
-                          <Pressable
-                            onPress={() => {
-                              setSupportOpen(false);
-                              setActiveTab('chat');
-                            }}
-                            style={styles.ticketMiniBtn}
-                            accessibilityRole="button"
-                            accessibilityLabel={`Open chat for ${ticket.ticketCode}`}
-                          >
-                            <Feather name="message-circle" size={13} color={Colors.accentBlue} />
-                            <Text style={[styles.ticketMiniText, { color: Colors.accentBlue }]}>
-                              Open Chat
                             </Text>
                           </Pressable>
                         </View>
@@ -684,37 +639,6 @@ export function SupportHubModal() {
             )}
           </ScrollView>
         ) : null}
-
-        {/* Sticky Bottom Concierge Bar on Overview Tab */}
-        {tab === 'assist' ? (
-          <View style={styles.bottomDock}>
-            <TactilePressable
-              onPress={() => {
-                setSubmittedTicket(null);
-                setTab('new');
-              }}
-              style={styles.bottomPrimaryCta}
-              accessibilityRole="button"
-              accessibilityLabel="Raise a Support Ticket"
-            >
-              <Feather name="plus-circle" size={15} color={Colors.textInverse} />
-              <Text style={styles.bottomPrimaryText}>New Support Ticket</Text>
-            </TactilePressable>
-
-            <TactilePressable
-              onPress={() => {
-                setSupportOpen(false);
-                setActiveTab('chat');
-              }}
-              style={styles.bottomSecondaryCta}
-              accessibilityRole="button"
-              accessibilityLabel="Message Producer Desk"
-            >
-              <Feather name="message-circle" size={15} color={Colors.textPrimary} />
-              <Text style={styles.bottomSecondaryText}>Desk Chat</Text>
-            </TactilePressable>
-          </View>
-        ) : null}
       </ModalSafeContainer>
     </Modal>
   );
@@ -722,40 +646,28 @@ export function SupportHubModal() {
 
 const styles = StyleSheet.create({
   root: {
+    flex: 1,
     backgroundColor: Colors.background,
   },
   flex: {
     flex: 1,
   },
-  header: {
-    height: 58,
+  heroWash: {
     paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: Spacing.md,
+    gap: Spacing.md,
+  },
+  headerRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
-    borderBottomWidth: HairlineWidth,
-    borderBottomColor: Colors.hairline,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 11,
-  },
-  headerGlyph: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   headerTitle: {
-    fontFamily: Fonts.displaySemiBold,
-    fontSize: 16.5,
+    fontFamily: Fonts.displayBold,
+    fontSize: 23,
     color: Colors.textPrimary,
-    letterSpacing: -0.2,
+    letterSpacing: -0.4,
   },
   liveSubRow: {
     flexDirection: 'row',
@@ -764,104 +676,52 @@ const styles = StyleSheet.create({
   },
   liveSubText: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 11.5,
+    fontSize: 12.5,
     color: Colors.textSecondary,
   },
   closeBtn: {
     width: 36,
     height: 36,
-    alignItems: 'flex-end',
+    borderRadius: 18,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    alignItems: 'center',
     justifyContent: 'center',
-    ...WebInputReset,
   },
-  tabStrip: {
+  pillTabRow: {
     flexDirection: 'row',
-    paddingHorizontal: Spacing.lg,
-    borderBottomWidth: HairlineWidth,
-    borderBottomColor: Colors.hairline,
-    gap: 24,
+    gap: 8,
   },
-  tabBtn: {
-    paddingVertical: 12,
-    position: 'relative',
+  pillTab: {
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
-  tabLabel: {
+  pillTabActive: {
+    backgroundColor: '#F3D6DC',
+  },
+  pillTabText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 13.5,
-    color: Colors.textMuted,
+    fontSize: 13,
+    color: Colors.textSecondary,
   },
-  tabLabelActive: {
+  pillTabTextActive: {
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.textPrimary,
-  },
-  tabRule: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: Colors.accentWhite,
+    color: '#140A0D',
   },
   scrollBody: {
     padding: Spacing.lg,
-    gap: Spacing.lg,
-    paddingBottom: Spacing.xxxl,
-  },
-  diagCard: {
-    borderRadius: Radii.lg,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    backgroundColor: Colors.surface,
-    padding: Spacing.lg,
-    gap: 12,
-  },
-  diagHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  diagTitleCluster: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-  },
-  diagHeading: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 13.5,
-    color: Colors.textPrimary,
-  },
-  retestText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
-    color: Colors.accentBlue,
-  },
-  diagGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  diagCell: {
-    width: '47%',
-    gap: 2,
-  },
-  diagKey: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
-  diagVal: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 12.5,
-    color: Colors.textPrimary,
+    gap: Spacing.xl,
+    paddingBottom: 56,
   },
   sectionBlock: {
-    gap: 10,
+    gap: 12,
   },
   sectionHeading: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 15,
+    fontSize: 17,
     color: Colors.textPrimary,
+    letterSpacing: -0.2,
   },
   topicGrid: {
     flexDirection: 'row',
@@ -869,52 +729,33 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   topicCardOuter: {
-    width: '48.2%',
+    width: '48%',
   },
   topicCard: {
-    width: '100%',
-    borderRadius: Radii.md,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    backgroundColor: Colors.surface,
-    padding: 13,
-    gap: 5,
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderRadius: 18,
+    padding: 15,
+    gap: 8,
+    minHeight: 112,
+  },
+  topicIconWell: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: 'rgba(225, 29, 72, 0.2)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   topicTitle: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 14.5,
     color: Colors.textPrimary,
-    marginTop: 2,
   },
   topicDesc: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 11.5,
-    lineHeight: 15.5,
+    fontSize: 12,
+    lineHeight: 16,
     color: Colors.textSecondary,
-  },
-  utilityShortcut: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderRadius: Radii.md,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    backgroundColor: Colors.surface,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-  },
-  utilityShortcutText: {
-    flex: 1,
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 13,
-    color: Colors.textPrimary,
-  },
-  faqCard: {
-    borderRadius: Radii.lg,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    backgroundColor: Colors.surface,
-    paddingHorizontal: Spacing.lg,
   },
   faqRow: {
     flexDirection: 'row',
@@ -925,91 +766,66 @@ const styles = StyleSheet.create({
   },
   faqQuestion: {
     flex: 1,
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 13,
-    lineHeight: 18,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 14,
     color: Colors.textPrimary,
   },
   faqAnswer: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12.5,
-    lineHeight: 18,
+    fontSize: 13,
+    lineHeight: 19,
     color: Colors.textSecondary,
     paddingBottom: 14,
   },
-  bottomDock: {
-    flexDirection: 'row',
-    gap: 10,
-    paddingHorizontal: Spacing.lg,
-    paddingTop: 12,
-    paddingBottom: 8,
-    borderTopWidth: HairlineWidth,
-    borderTopColor: Colors.hairline,
-    backgroundColor: Colors.background,
+  footerUtilityBlock: {
+    gap: 2,
+    paddingTop: 4,
   },
-  bottomPrimaryCta: {
-    flex: 1.45,
-    height: 44,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.accentWhite,
+  footerActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
+    gap: 12,
+    paddingVertical: 12,
   },
-  bottomPrimaryText: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 13.5,
-    color: Colors.textInverse,
-  },
-  bottomSecondaryCta: {
+  footerActionText: {
     flex: 1,
-    height: 44,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 7,
-  },
-  bottomSecondaryText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 13,
+    fontSize: 14,
     color: Colors.textPrimary,
   },
+  retestLink: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 13,
+    color: '#F3D6DC',
+  },
   fieldGroup: {
-    gap: 7,
+    gap: 8,
   },
   fieldLabel: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
+    fontSize: 12.5,
     color: Colors.textSecondary,
   },
   chipStrip: {
     gap: 8,
   },
   catChip: {
-    paddingHorizontal: 13,
-    paddingVertical: 7.5,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   catChipActive: {
-    backgroundColor: Colors.accentWhite,
-    borderColor: Colors.accentWhite,
+    backgroundColor: '#F3D6DC',
   },
   catChipText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 12.5,
+    fontSize: 13,
     color: Colors.textSecondary,
   },
   catChipTextActive: {
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.textInverse,
+    color: '#140A0D',
   },
   priorityRow: {
     flexDirection: 'row',
@@ -1017,85 +833,75 @@ const styles = StyleSheet.create({
   },
   priorityCard: {
     flex: 1,
-    borderRadius: Radii.md,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    backgroundColor: Colors.surface,
-    padding: 12,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    padding: 14,
     gap: 2,
   },
   priorityCardActive: {
-    borderColor: Colors.accentWhite,
-    backgroundColor: Colors.surfaceElevated,
+    backgroundColor: '#F3D6DC',
   },
   priorityTitle: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
-    color: Colors.textSecondary,
+    fontSize: 14,
+    color: Colors.textPrimary,
   },
   prioritySub: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 11,
-    color: Colors.textMuted,
+    fontSize: 12,
+    color: Colors.textSecondary,
   },
   lineInput: {
-    minHeight: 42,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.hairlineStrong,
-    paddingHorizontal: 0,
-    paddingVertical: 8,
-    color: Colors.textPrimary,
+    backgroundColor: 'rgba(255,255,255,0.055)',
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     fontFamily: Fonts.bodyRegular,
-    fontSize: 14,
-    ...WebInputReset,
+    fontSize: 14.5,
+    color: Colors.textPrimary,
   },
   multilineInput: {
-    minHeight: 86,
+    minHeight: 104,
     textAlignVertical: 'top',
   },
   toggleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    borderRadius: Radii.md,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    backgroundColor: Colors.surface,
-    padding: 13,
+    paddingVertical: 4,
   },
   toggleTitle: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 13,
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 14,
     color: Colors.textPrimary,
   },
   toggleSub: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 11.5,
-    color: Colors.textSecondary,
+    fontSize: 12,
+    color: Colors.textMuted,
   },
   submitTicketBtn: {
-    height: 46,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.accentWhite,
+    height: 48,
+    borderRadius: Radii.pill,
+    backgroundColor: '#F3D6DC',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
-    marginTop: 4,
+    marginTop: 6,
   },
   submitTicketText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
-    color: Colors.textInverse,
+    fontSize: 15,
+    color: '#140A0D',
   },
   confirmCard: {
-    borderRadius: Radii.xl,
-    borderWidth: 1,
-    borderColor: Colors.hairlineStrong,
-    backgroundColor: Colors.surface,
-    padding: Spacing.xl,
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderRadius: 20,
+    padding: 24,
     alignItems: 'center',
     gap: 10,
+    marginTop: 12,
   },
   confirmIconWrap: {
     width: 48,
@@ -1109,91 +915,89 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodySemiBold,
     fontSize: 12,
     color: Colors.accentGreen,
-    letterSpacing: 0.6,
   },
   confirmTitle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 17,
+    fontSize: 18,
     color: Colors.textPrimary,
-    textAlign: 'center',
   },
   confirmDesc: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 13.5,
     color: Colors.textSecondary,
     textAlign: 'center',
+    lineHeight: 19,
   },
   confirmActions: {
     flexDirection: 'row',
     gap: 10,
-    width: '100%',
     marginTop: 8,
   },
   confirmPrimaryBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.accentWhite,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: Radii.pill,
+    backgroundColor: '#F3D6DC',
   },
   confirmPrimaryText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
-    color: Colors.textInverse,
+    fontSize: 13.5,
+    color: '#140A0D',
   },
   confirmSecondaryBtn: {
-    flex: 1,
-    height: 42,
-    borderRadius: Radii.md,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(255,255,255,0.08)',
   },
   confirmSecondaryText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 13,
+    fontSize: 13.5,
     color: Colors.textPrimary,
   },
   emptyTickets: {
-    paddingVertical: 48,
     alignItems: 'center',
+    paddingVertical: 48,
+    paddingHorizontal: 20,
     gap: 10,
+  },
+  emptyIconWell: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: 'rgba(225, 29, 72, 0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
   },
   emptyTitle: {
     fontFamily: Fonts.displaySemiBold,
-    fontSize: 16,
+    fontSize: 17,
     color: Colors.textPrimary,
   },
   emptySub: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 13,
-    lineHeight: 19,
+    fontSize: 13.5,
     color: Colors.textSecondary,
     textAlign: 'center',
-    maxWidth: 280,
+    lineHeight: 19,
   },
   emptyBtn: {
-    marginTop: 6,
-    paddingHorizontal: 18,
-    paddingVertical: 10,
+    marginTop: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 11,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.accentWhite,
+    backgroundColor: '#F3D6DC',
   },
   emptyBtnText: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 13,
-    color: Colors.textInverse,
+    fontSize: 14,
+    color: '#140A0D',
   },
   ticketCard: {
-    borderRadius: Radii.lg,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    backgroundColor: Colors.surface,
-    padding: Spacing.lg,
+    backgroundColor: 'rgba(255,255,255,0.045)',
+    borderRadius: 16,
+    padding: 15,
     gap: 10,
   },
   ticketTop: {
@@ -1204,16 +1008,16 @@ const styles = StyleSheet.create({
   ticketMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 6,
   },
   ticketCode: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 11.5,
-    color: Colors.textPrimary,
+    fontSize: 12,
+    color: '#F3D6DC',
   },
   ticketCat: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 11.5,
+    fontSize: 12,
     color: Colors.textSecondary,
   },
   urgentTag: {
@@ -1223,58 +1027,54 @@ const styles = StyleSheet.create({
   },
   ticketSubject: {
     fontFamily: Fonts.bodySemiBold,
-    fontSize: 14,
+    fontSize: 14.5,
     color: Colors.textPrimary,
   },
-  statusBadge: {
+  statusPill: {
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: Radii.pill,
-    borderWidth: HairlineWidth,
   },
-  statusOpen: {
+  statusPillOpen: {
+    backgroundColor: 'rgba(225, 29, 72, 0.2)',
+  },
+  statusPillResolved: {
     backgroundColor: Colors.accentGreenSoft,
-    borderColor: 'rgba(52, 211, 153, 0.28)',
   },
-  statusResolved: {
-    backgroundColor: Colors.surfaceElevated,
-    borderColor: Colors.hairline,
+  statusPillText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 11.5,
   },
-  statusBadgeText: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 11,
-  },
-  ticketExpanded: {
+  ticketBody: {
     gap: 10,
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(255,255,255,0.08)',
   },
   ticketDesc: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 13,
+    fontSize: 13.5,
     lineHeight: 19,
     color: Colors.textSecondary,
   },
-  ticketTimestamp: {
-    fontFamily: Fonts.bodyRegular,
-    fontSize: 11,
-    color: Colors.textMuted,
-  },
-  ticketActions: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-  ticketMiniBtn: {
+  ticketActionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: Radii.sm,
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    justifyContent: 'space-between',
   },
-  ticketMiniText: {
-    fontFamily: Fonts.bodyMedium,
+  ticketDate: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 11.5,
+    color: Colors.textMuted,
+  },
+  resolveToggleBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  resolveToggleText: {
+    fontFamily: Fonts.bodySemiBold,
     fontSize: 12,
     color: Colors.textPrimary,
   },

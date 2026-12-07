@@ -16,14 +16,14 @@ import * as ImagePicker from 'expo-image-picker';
 import { ARTIST_ROLES } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
-import { triggerSuccessHaptic } from '../utils/haptics';
+import { triggerSelectionHaptic, triggerSuccessHaptic } from '../utils/haptics';
 import { AvatarBadge } from './avatar-badge';
-import { HairlineDivider, ModalSafeContainer, TactilePressable } from './ui-primitives';
+import { HairlineDivider, ModalSafeContainer } from './ui-primitives';
 
 /**
- * Flagship Unified 1-Screen Artist Profile Editor (`v5.0.0`):
- * Zero multi-page double-confirm friction — Avatar stage + inline fields +
- * Craft selector pills + dirty-aware single Save action.
+ * Flagship Borderless Artist Profile Editor (`v5.8.0`):
+ * Instagram / Spotify-grade open obsidian layout — centered avatar stage,
+ * borderless underline rows, horizontal tonal craft selector, and single header Save.
  */
 export function ProfileEditorModal() {
   const {
@@ -128,19 +128,19 @@ export function ProfileEditorModal() {
       onRequestClose={() => setProfileEditorOpen(false)}
     >
       <ModalSafeContainer style={styles.screenRoot}>
-        {/* Clean 3-Slot Editorial Header */}
+        {/* Minimalist 3-Slot Editorial Header */}
         <View style={styles.header}>
           <Pressable
             onPress={() => setProfileEditorOpen(false)}
             style={styles.cancelBtn}
-            hitSlop={8}
+            hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Cancel editing profile"
           >
             <Text style={styles.cancelText}>Cancel</Text>
           </Pressable>
 
-          <Text style={styles.headerTitle}>Edit Profile</Text>
+          <Text style={styles.headerTitle}>Edit profile</Text>
 
           <Pressable
             onPress={handleSaveProfile}
@@ -154,7 +154,7 @@ export function ProfileEditorModal() {
             accessibilityLabel="Save profile changes"
           >
             {isSaving ? (
-              <ActivityIndicator size="small" color={Colors.textInverse} />
+              <ActivityIndicator size="small" color="#140A0D" />
             ) : (
               <Text
                 style={[
@@ -180,15 +180,15 @@ export function ProfileEditorModal() {
             {/* Avatar Hero Stage */}
             <View style={styles.avatarStage}>
               <Pressable onPress={pickAvatar} style={styles.avatarCircleTap}>
-                <AvatarBadge profile={previewProfile} size={88} />
+                <AvatarBadge profile={previewProfile} size={92} />
                 <View style={styles.avatarEditBadge}>
-                  <Feather name="camera" size={13} color={Colors.accentWhite} />
+                  <Feather name="camera" size={14} color="#140A0D" />
                 </View>
               </Pressable>
 
               <View style={styles.photoActionRow}>
                 <Pressable onPress={pickAvatar} style={styles.photoBtn} hitSlop={6}>
-                  <Text style={styles.photoBtnText}>Change photo</Text>
+                  <Text style={styles.photoBtnText}>Edit picture</Text>
                 </Pressable>
                 {photoUrl ? (
                   <Pressable
@@ -202,135 +202,111 @@ export function ProfileEditorModal() {
               </View>
             </View>
 
-            {/* Card 1: Public Artist Identity */}
-            <View style={styles.groupBlock}>
-              <Text style={styles.groupHeading}>Artist Identity</Text>
-              <View style={styles.groupCard}>
-                <View style={styles.inputRow}>
-                  <Text style={styles.fieldLabel}>Display Name</Text>
-                  <TextInput
-                    value={name}
-                    onChangeText={setName}
-                    placeholder="Stage name or artist name"
-                    placeholderTextColor={Colors.textMuted}
-                    maxLength={40}
-                    style={[styles.lineInput, WebInputReset]}
-                  />
+            {/* Open Borderless Artist Fields */}
+            <View style={styles.sectionWrap}>
+              <Text style={styles.sectionEyebrow}>PUBLIC PROFILE</Text>
+
+              <View style={styles.inlineRow}>
+                <Text style={styles.inlineLabel}>Name</Text>
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  placeholder="Stage or artist name"
+                  placeholderTextColor={Colors.textMuted}
+                  maxLength={40}
+                  style={[styles.inlineInput, WebInputReset]}
+                />
+              </View>
+              <HairlineDivider />
+
+              <View style={styles.inlineRowTop}>
+                <View style={styles.bioHeaderCol}>
+                  <Text style={styles.inlineLabel}>Bio</Text>
+                  <Text style={styles.charCount}>{bio.length}/140</Text>
                 </View>
+                <TextInput
+                  value={bio}
+                  onChangeText={setBio}
+                  placeholder="Sound, influences, or vibe..."
+                  placeholderTextColor={Colors.textMuted}
+                  multiline
+                  maxLength={140}
+                  style={[styles.bioInput, WebInputReset]}
+                />
+              </View>
+              <HairlineDivider />
 
-                <HairlineDivider />
-
-                <View style={styles.craftFieldWrap}>
-                  <Text style={styles.fieldLabel}>Primary Craft</Text>
-                  <View style={styles.craftGrid}>
-                    {ARTIST_ROLES.map((item) => {
-                      const active = role === item;
-                      return (
-                        <Pressable
-                          key={item}
-                          onPress={() => setRole(item)}
-                          style={[styles.craftChip, active && styles.craftChipActive]}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: active }}
+              <View style={styles.craftBlock}>
+                <Text style={styles.inlineLabel}>Primary craft</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.craftScroll}
+                >
+                  {ARTIST_ROLES.map((item) => {
+                    const active = role === item;
+                    return (
+                      <Pressable
+                        key={item}
+                        onPress={() => {
+                          triggerSelectionHaptic();
+                          setRole(item);
+                        }}
+                        style={[styles.craftPill, active && styles.craftPillActive]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                      >
+                        <Text
+                          style={[
+                            styles.craftPillText,
+                            active && styles.craftPillTextActive,
+                          ]}
                         >
-                          <Text
-                            style={[
-                              styles.craftChipText,
-                              active && styles.craftChipTextActive,
-                            ]}
-                          >
-                            {item}
-                          </Text>
-                          {active ? (
-                            <Feather name="check" size={12} color={Colors.textInverse} />
-                          ) : null}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                <HairlineDivider />
-
-                <View style={styles.inputRow}>
-                  <View style={styles.labelRowBetween}>
-                    <Text style={styles.fieldLabel}>Studio Bio</Text>
-                    <Text style={styles.charCount}>{bio.length}/140</Text>
-                  </View>
-                  <TextInput
-                    value={bio}
-                    onChangeText={setBio}
-                    placeholder="Sound, influences, or collaboration goals"
-                    placeholderTextColor={Colors.textMuted}
-                    multiline
-                    maxLength={140}
-                    style={[styles.bioInput, WebInputReset]}
-                  />
-                </View>
+                          {item}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
               </View>
             </View>
 
-            {/* Private Studio Contact */}
-            <View style={styles.groupBlock}>
-              <Text style={styles.groupHeading}>Private Contact</Text>
-              <View style={styles.groupCard}>
-                <View style={styles.inputRow}>
-                  <Text style={styles.fieldLabel}>WhatsApp / Phone</Text>
-                  <TextInput
-                    value={phoneNumber}
-                    onChangeText={setPhoneNumber}
-                    placeholder="+91 98765 43210"
-                    placeholderTextColor={Colors.textMuted}
-                    keyboardType="phone-pad"
-                    maxLength={24}
-                    style={[styles.lineInput, WebInputReset]}
-                  />
-                </View>
+            {/* Open Borderless Private Contact */}
+            <View style={styles.sectionWrap}>
+              <Text style={styles.sectionEyebrow}>PRIVATE STUDIO CONTACT</Text>
 
-                <HairlineDivider />
-
-                <View style={styles.inputRow}>
-                  <Text style={styles.fieldLabel}>Email Address</Text>
-                  <TextInput
-                    value={email}
-                    onChangeText={setEmail}
-                    placeholder="you@studio.com"
-                    placeholderTextColor={Colors.textMuted}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    maxLength={80}
-                    style={[styles.lineInput, WebInputReset]}
-                  />
-                </View>
+              <View style={styles.inlineRow}>
+                <Text style={styles.inlineLabel}>Phone</Text>
+                <TextInput
+                  value={phoneNumber}
+                  onChangeText={setPhoneNumber}
+                  placeholder="+91 98765 43210"
+                  placeholderTextColor={Colors.textMuted}
+                  keyboardType="phone-pad"
+                  maxLength={24}
+                  style={[styles.inlineInput, WebInputReset]}
+                />
               </View>
+              <HairlineDivider />
+
+              <View style={styles.inlineRow}>
+                <Text style={styles.inlineLabel}>Email</Text>
+                <TextInput
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="you@studio.com"
+                  placeholderTextColor={Colors.textMuted}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  maxLength={80}
+                  style={[styles.inlineInput, WebInputReset]}
+                />
+              </View>
+              <HairlineDivider />
+
               <Text style={styles.helperCaption}>
-                Shared privately with Raoprime Studio Desk only when pitching demos or support tickets.
+                Shared privately with Raoprime Studio Desk only when pitching demos or opening support tickets.
               </Text>
-            </View>
-
-            {/* Full-Width Primary Save CTA at Bottom */}
-            <View style={styles.bottomCtaWrap}>
-              <TactilePressable
-                onPress={handleSaveProfile}
-                disabled={!isDirty || isSaving}
-                style={[
-                  styles.bottomSaveBtn,
-                  (!isDirty || isSaving) && styles.bottomSaveBtnDisabled,
-                ]}
-              >
-                {isSaving ? (
-                  <ActivityIndicator size="small" color={Colors.textInverse} />
-                ) : (
-                  <Text
-                    style={[
-                      styles.bottomSaveText,
-                      (!isDirty || isSaving) && styles.bottomSaveTextDisabled,
-                    ]}
-                  >
-                    {isDirty ? 'Save Profile Changes' : 'No Changes to Save'}
-                  </Text>
-                )}
-              </TactilePressable>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -340,28 +316,26 @@ export function ProfileEditorModal() {
 }
 
 const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
   screenRoot: {
     flex: 1,
     backgroundColor: Colors.background,
   },
+  flex: {
+    flex: 1,
+  },
   header: {
-    height: 56,
+    height: 54,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.lg,
-    borderBottomWidth: HairlineWidth,
-    borderBottomColor: Colors.hairline,
   },
   cancelBtn: {
     paddingVertical: 6,
-    paddingRight: 10,
+    paddingRight: 8,
   },
   cancelText: {
-    fontSize: 14.5,
+    fontSize: 15,
     fontFamily: Fonts.bodyMedium,
     color: Colors.textSecondary,
   },
@@ -372,34 +346,31 @@ const styles = StyleSheet.create({
     letterSpacing: -0.2,
   },
   savePillBtn: {
-    minWidth: 64,
-    height: 32,
+    backgroundColor: '#F3D6DC',
+    paddingHorizontal: 16,
+    paddingVertical: 7,
     borderRadius: Radii.pill,
-    backgroundColor: Colors.accentWhite,
+    minWidth: 66,
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
   },
   savePillDisabled: {
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    backgroundColor: 'rgba(255,255,255,0.07)',
   },
   savePillText: {
-    fontSize: 13,
+    fontSize: 13.5,
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.textInverse,
+    color: '#140A0D',
   },
   savePillTextDisabled: {
     color: Colors.textMuted,
   },
   scrollContent: {
-    paddingBottom: 60,
+    paddingBottom: 56,
   },
   avatarStage: {
     alignItems: 'center',
-    paddingTop: 24,
-    paddingBottom: 18,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xl,
     gap: 12,
   },
   avatarCircleTap: {
@@ -409,11 +380,11 @@ const styles = StyleSheet.create({
     position: 'absolute',
     right: 0,
     bottom: 0,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: Colors.surfaceHighest,
-    borderWidth: 2,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#F3D6DC',
+    borderWidth: 2.5,
     borderColor: Colors.background,
     alignItems: 'center',
     justifyContent: 'center',
@@ -421,60 +392,61 @@ const styles = StyleSheet.create({
   photoActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   photoBtn: {
-    backgroundColor: Colors.surface,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
-    borderRadius: Radii.pill,
     paddingHorizontal: 14,
     paddingVertical: 6,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   photoBtnText: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.accentBlue,
+    color: '#F3D6DC',
   },
   photoRemoveBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 8,
     paddingVertical: 6,
   },
   photoRemoveText: {
-    fontSize: 12.5,
+    fontSize: 13,
     fontFamily: Fonts.bodyMedium,
     color: Colors.textMuted,
   },
-  groupBlock: {
+  sectionWrap: {
     paddingHorizontal: Spacing.lg,
-    marginTop: 14,
-    gap: 8,
+    marginTop: 12,
   },
-  groupHeading: {
-    fontSize: 12,
+  sectionEyebrow: {
+    fontSize: 11,
     fontFamily: Fonts.bodySemiBold,
     color: Colors.textMuted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.7,
-    paddingLeft: 4,
+    letterSpacing: 0.9,
+    marginBottom: 8,
   },
-  groupCard: {
-    overflow: 'hidden',
-  },
-  inputRow: {
-    paddingHorizontal: 2,
-    paddingVertical: 12,
-    gap: 6,
-  },
-  labelRowBetween: {
+  inlineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    paddingVertical: 14,
+    gap: 14,
   },
-  fieldLabel: {
-    fontSize: 12,
+  inlineRowTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: 14,
+    gap: 14,
+  },
+  inlineLabel: {
+    width: 82,
+    fontSize: 14,
     fontFamily: Fonts.bodyMedium,
     color: Colors.textSecondary,
+  },
+  bioHeaderCol: {
+    width: 82,
+    gap: 4,
+    paddingTop: 2,
   },
   charCount: {
     fontSize: 11,
@@ -482,117 +454,54 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     fontVariant: ['tabular-nums'],
   },
-  lineInput: {
+  inlineInput: {
+    flex: 1,
     fontSize: 15,
-    lineHeight: 21,
     fontFamily: Fonts.bodyRegular,
     color: Colors.textPrimary,
     paddingVertical: 2,
   },
   bioInput: {
-    fontSize: 14.5,
-    lineHeight: 20,
+    flex: 1,
+    fontSize: 15,
+    lineHeight: 21,
     fontFamily: Fonts.bodyRegular,
     color: Colors.textPrimary,
-    minHeight: 62,
+    minHeight: 54,
     textAlignVertical: 'top',
-    paddingVertical: 2,
+    paddingVertical: 0,
   },
-  craftFieldWrap: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+  craftBlock: {
+    paddingVertical: 14,
     gap: 10,
   },
-  craftGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  craftScroll: {
     gap: 8,
+    paddingRight: Spacing.md,
   },
-  craftChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    backgroundColor: Colors.background,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
+  craftPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: Radii.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
-  craftChipActive: {
-    backgroundColor: Colors.accentWhite,
-    borderColor: Colors.accentWhite,
+  craftPillActive: {
+    backgroundColor: '#F3D6DC',
   },
-  craftChipText: {
-    fontSize: 12.5,
+  craftPillText: {
+    fontSize: 13,
     fontFamily: Fonts.bodyMedium,
     color: Colors.textSecondary,
   },
-  craftChipTextActive: {
+  craftPillTextActive: {
+    color: '#140A0D',
     fontFamily: Fonts.bodySemiBold,
-    color: Colors.textInverse,
   },
   helperCaption: {
-    fontSize: 11.5,
-    lineHeight: 16,
-    fontFamily: Fonts.bodyRegular,
-    color: Colors.textMuted,
-    paddingHorizontal: 4,
-  },
-  accountCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-  },
-  rowPressed: {
-    backgroundColor: Colors.surfacePressed,
-  },
-  accountBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: Colors.accentBlueMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  accountTitle: {
-    fontSize: 14,
-    fontFamily: Fonts.bodySemiBold,
-    color: Colors.textPrimary,
-  },
-  accountSub: {
     fontSize: 12,
+    lineHeight: 17,
     fontFamily: Fonts.bodyRegular,
-    color: Colors.textSecondary,
-  },
-  bottomCtaWrap: {
-    paddingHorizontal: Spacing.lg,
-    marginTop: 22,
-  },
-  bottomSaveBtn: {
-    height: 46,
-    borderRadius: Radii.pill,
-    backgroundColor: Colors.accentWhite,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bottomSaveBtnDisabled: {
-    backgroundColor: Colors.surfaceElevated,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
-  },
-  bottomSaveText: {
-    fontSize: 14.5,
-    fontFamily: Fonts.bodySemiBold,
-    color: Colors.textInverse,
-  },
-  bottomSaveTextDisabled: {
     color: Colors.textMuted,
+    marginTop: 12,
   },
 });
