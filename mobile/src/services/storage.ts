@@ -5,6 +5,7 @@ import type {
   MediaHistoryItem,
   ServerEndpointState,
   ServerMode,
+  UserPlaylist,
   UserProfile,
   YouTubeFeedResponse,
   YouTubeMusicSong,
@@ -17,12 +18,15 @@ const KEYS = {
   customServerUrl: 'raoprime_mobile_custom_server',
   youtubeCache: 'raoprime_mobile_youtube_cache',
   messagesPrefix: 'raoprime_mobile_msgs_',
+  outboxPrefix: 'raoprime_mobile_outbox_',
   demosPrefix: 'raoprime_mobile_demos_',
   savedTracks: 'raoprime_mobile_saved_tracks',
   likedMusicSongs: 'raoprime_mobile_liked_songs',
   likedVideos: 'raoprime_mobile_liked_videos',
   subscribedChannel: 'raoprime_mobile_subscribed_channel',
   mediaHistory: 'raoprime_mobile_media_history',
+  playlists: 'raoprime_mobile_playlists_v1',
+  recentSearches: 'raoprime_mobile_recent_searches_v1',
   preferences: 'raoprime_mobile_prefs',
 } as const;
 
@@ -446,5 +450,102 @@ export const AppStorage = {
       await AsyncStorage.setItem(KEYS.subscribedChannel, val ? '1' : '0');
     } catch {}
     return val;
+  },
+
+  async setLikedSongs(songs: YouTubeMusicSong[]): Promise<YouTubeMusicSong[]> {
+    const clean = songs.slice(0, 120);
+    try {
+      await AsyncStorage.setItem(KEYS.likedMusicSongs, JSON.stringify(clean));
+    } catch {}
+    return clean;
+  },
+
+  async setSavedTrackIds(ids: string[]): Promise<string[]> {
+    const clean = Array.from(new Set(ids)).slice(0, 50);
+    try {
+      await AsyncStorage.setItem(KEYS.savedTracks, JSON.stringify(clean));
+    } catch {}
+    return clean;
+  },
+
+  async setLikedVideos(ids: string[]): Promise<string[]> {
+    const clean = Array.from(new Set(ids)).slice(0, 150);
+    try {
+      await AsyncStorage.setItem(KEYS.likedVideos, JSON.stringify(clean));
+    } catch {}
+    return clean;
+  },
+
+  async setMediaHistory(items: MediaHistoryItem[]): Promise<MediaHistoryItem[]> {
+    const clean = items.slice(0, 40);
+    try {
+      await AsyncStorage.setItem(KEYS.mediaHistory, JSON.stringify(clean));
+    } catch {}
+    return clean;
+  },
+
+  async loadChatOutbox(chatId: string): Promise<ChatMessage[]> {
+    try {
+      const raw = await AsyncStorage.getItem(KEYS.outboxPrefix + chatId);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? (parsed as ChatMessage[]) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async saveChatOutbox(chatId: string, queue: ChatMessage[]): Promise<void> {
+    try {
+      if (queue.length === 0) {
+        await AsyncStorage.removeItem(KEYS.outboxPrefix + chatId);
+      } else {
+        await AsyncStorage.setItem(KEYS.outboxPrefix + chatId, JSON.stringify(queue.slice(-30)));
+      }
+    } catch {}
+  },
+
+  async loadPlaylists(): Promise<UserPlaylist[]> {
+    try {
+      const raw = await AsyncStorage.getItem(KEYS.playlists);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? (parsed as UserPlaylist[]) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async savePlaylists(playlists: UserPlaylist[]): Promise<UserPlaylist[]> {
+    const clean = playlists.slice(0, 25);
+    try {
+      await AsyncStorage.setItem(KEYS.playlists, JSON.stringify(clean));
+    } catch {}
+    return clean;
+  },
+
+  async loadRecentSearches(): Promise<string[]> {
+    try {
+      const raw = await AsyncStorage.getItem(KEYS.recentSearches);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string').slice(0, 10) : [];
+    } catch {
+      return [];
+    }
+  },
+
+  async addRecentSearch(query: string): Promise<string[]> {
+    const clean = query.trim().slice(0, 60);
+    if (!clean) return this.loadRecentSearches();
+    const cur = await this.loadRecentSearches();
+    const next = [clean, ...cur.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 10);
+    try {
+      await AsyncStorage.setItem(KEYS.recentSearches, JSON.stringify(next));
+    } catch {}
+    return next;
+  },
+
+  async clearRecentSearches(): Promise<void> {
+    try {
+      await AsyncStorage.removeItem(KEYS.recentSearches);
+    } catch {}
   },
 };

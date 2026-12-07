@@ -293,3 +293,33 @@ export interface LocalCacheSummary {
   demosCount: number;
   estimatedKb: number;
 }
+
+export interface UserPlaylist {
+  id: string;
+  name: string;
+  songs: YouTubeMusicSong[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface UserCloudLibrary {
+  likedSongs: YouTubeMusicSong[];
+  likedVideoIds: string[];
+  savedTrackIds: string[];
+  subscribedChannel: boolean;
+  playbackHistory: MediaHistoryItem[];
+  playlists: UserPlaylist[];
+  updatedAt?: string;
+}
+
+export interface MediaComment {
+  id: string;
+  mediaId: string;
+  authorName: string;
+  username?: string | null;
+  chatId?: string;
+  verified?: boolean;
+  photoUrl?: string | null;
+  text: string;
+  createdAt: string;
+}

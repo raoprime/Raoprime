@@ -22,10 +22,39 @@ let snapshot: LibrarySnapshot = {
 };
 
 const listeners = new Set<(next: LibrarySnapshot) => void>();
+const mutationListeners = new Set<() => void>();
 
-function emit(next: LibrarySnapshot): void {
+function emit(next: LibrarySnapshot, notifyCloud = false): void {
   snapshot = next;
   listeners.forEach((listener) => listener(next));
+  if (notifyCloud) {
+    mutationListeners.forEach((cb) => cb());
+  }
+}
+
+export function subscribeLibraryMutations(cb: () => void): () => void {
+  mutationListeners.add(cb);
+  return () => mutationListeners.delete(cb);
+}
+
+export function getArtistLibrarySnapshot(): { savedTrackIds: string[]; likedSongs: YouTubeMusicSong[] } {
+  return {
+    savedTrackIds: snapshot.savedTrackIds,
+    likedSongs: snapshot.likedSongs,
+  };
+}
+
+export async function replaceArtistLibraryFromCloud(patch: {
+  likedSongs?: YouTubeMusicSong[];
+  savedTrackIds?: string[];
+}): Promise<void> {
+  const nextLiked = patch.likedSongs !== undefined
+    ? await AppStorage.setLikedSongs(patch.likedSongs)
+    : snapshot.likedSongs;
+  const nextSaved = patch.savedTrackIds !== undefined
+    ? await AppStorage.setSavedTrackIds(patch.savedTrackIds)
+    : snapshot.savedTrackIds;
+  emit({ ...snapshot, likedSongs: nextLiked, savedTrackIds: nextSaved, ready: true }, false);
 }
 
 async function hydrateForRoom(chatId: string): Promise<void> {
@@ -116,13 +145,13 @@ export function useArtistLibrary(chatId: string) {
 
   const toggleSavedTrack = useCallback(async (trackId: string) => {
     const savedTrackIds = await AppStorage.toggleSavedTrackId(trackId);
-    emit({ ...snapshot, savedTrackIds, ready: true });
+    emit({ ...snapshot, savedTrackIds, ready: true }, true);
     return savedTrackIds.includes(trackId);
   }, []);
 
   const toggleLikedSong = useCallback(async (song: YouTubeMusicSong) => {
     const likedSongs = await AppStorage.toggleLikedSong(song);
-    emit({ ...snapshot, likedSongs, ready: true });
+    emit({ ...snapshot, likedSongs, ready: true }, true);
     return likedSongs.some((s) => s.id === song.id);
   }, []);
 

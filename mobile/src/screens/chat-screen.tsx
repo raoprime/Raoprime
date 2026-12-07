@@ -265,6 +265,7 @@ export function ChatScreen() {
     setWebSyncOpen,
     refreshChat,
     sendText,
+    retryOutboxMessage,
     sendAttachment,
     toggleReaction,
     editMessage,
@@ -888,7 +889,16 @@ export function ChatScreen() {
                           msg.status === 'sending' ? (
                             <ActivityIndicator size={10} color={Colors.accentWhite} />
                           ) : msg.status === 'failed' ? (
-                            <Feather name="alert-circle" size={12} color={Colors.accentRed} />
+                            <Pressable
+                              onPress={() => retryOutboxMessage(msg.id)}
+                              hitSlop={8}
+                              style={styles.retryInlinePill}
+                              accessibilityRole="button"
+                              accessibilityLabel="Retry sending queued message"
+                            >
+                              <Feather name="alert-circle" size={11} color={Colors.accentRed} />
+                              <Text style={styles.retryInlineText}>Tap to retry</Text>
+                            </Pressable>
                           ) : msg.status === 'seen' ? (
                             <Ionicons name="checkmark-done" size={14} color="#7DD3FC" />
                           ) : (
@@ -2346,5 +2356,19 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyMedium,
     fontSize: 15,
     color: Colors.textPrimary,
+  },
+  retryInlinePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(242, 184, 181, 0.14)',
+  },
+  retryInlineText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 10,
+    color: Colors.accentRed,
   },
 });

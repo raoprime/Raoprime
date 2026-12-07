@@ -4,9 +4,11 @@ import type {
   ChatMessage,
   ChatMessagesResponse,
   DemoSubmissionRecord,
+  MediaComment,
   ReplyQuote,
   SupportDiagnosticsPayload,
   SupportTicketRecord,
+  UserCloudLibrary,
   UserProfile,
   YouTubeFeedResponse,
 } from '../types/raoprime';
@@ -530,6 +532,7 @@ export interface AuthSessionResponse {
     verified?: boolean;
     status?: string;
   };
+  library?: UserCloudLibrary;
   error?: string;
 }
 
@@ -627,6 +630,96 @@ export async function changeUserPassword(
         Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ currentPassword, newPassword }),
+    },
+    15000,
+  );
+}
+
+export async function fetchAuthLibrary(
+  baseUrl: string,
+  token: string,
+): Promise<{ success: boolean; library: UserCloudLibrary }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/auth/library`,
+    {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+    },
+    15000,
+  );
+}
+
+export async function saveAuthLibrary(
+  baseUrl: string,
+  token: string,
+  library: Partial<UserCloudLibrary>,
+): Promise<{ success: boolean; library: UserCloudLibrary }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/auth/library`,
+    {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(library),
+    },
+    18000,
+  );
+}
+
+export async function fetchMediaComments(
+  baseUrl: string,
+  mediaId: string,
+  signal?: AbortSignal,
+): Promise<{ success: boolean; mediaId: string; count: number; comments: MediaComment[] }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/media/${encodeURIComponent(mediaId)}/comments`,
+    { method: 'GET' },
+    15000,
+    signal,
+  );
+}
+
+export async function postMediaComment(
+  baseUrl: string,
+  mediaId: string,
+  payload: { text: string; authorName?: string; chatId?: string },
+  token?: string | null,
+): Promise<{ success: boolean; comment: MediaComment; comments: MediaComment[] }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/media/${encodeURIComponent(mediaId)}/comments`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload),
+    },
+    15000,
+  );
+}
+
+export async function deleteMediaComment(
+  baseUrl: string,
+  mediaId: string,
+  commentId: string,
+  chatId?: string,
+  token?: string | null,
+): Promise<{ success: boolean; comments: MediaComment[] }> {
+  const clean = baseUrl.replace(/\/+$/, '');
+  return requestJson(
+    `${clean}/api/media/${encodeURIComponent(mediaId)}/comments/${encodeURIComponent(commentId)}?chatId=${encodeURIComponent(chatId || '')}`,
+    {
+      method: 'DELETE',
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     },
     15000,
   );

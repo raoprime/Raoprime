@@ -15,7 +15,7 @@ import { BrandAssets, CURATED_SHORTS_FALLBACK, CURATED_YT_MUSIC_FALLBACK } from 
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
-import type { YouTubeVideoItem } from '../types/raoprime';
+import type { YouTubeMusicAlbum, YouTubeMusicSong, YouTubeVideoItem } from '../types/raoprime';
 import {
   formatDurationSeconds,
   formatHighlightedPlays,
@@ -23,6 +23,8 @@ import {
   getMusicCatalogFromFeed,
   splitYoutubeFeed,
 } from '../utils/message-helpers';
+import { AlbumDetailModal } from '../components/album-detail-modal';
+import { SongActionSheet } from '../components/song-action-sheet';
 import { StudioImage } from '../components/studio-image';
 import {
   AnimatedWaveform,
@@ -68,6 +70,8 @@ export function HomeScreen() {
   const [videoTier, setVideoTier] = useState<'all' | 'mostViewed' | 'latest'>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [menuVideo, setMenuVideo] = useState<YouTubeVideoItem | null>(null);
+  const [selectedAlbum, setSelectedAlbum] = useState<YouTubeMusicAlbum | null>(null);
+  const [menuSong, setMenuSong] = useState<YouTubeMusicSong | null>(null);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -213,22 +217,10 @@ export function HomeScreen() {
                 {musicAlbums.map((alb) => (
                   <TactilePressable
                     key={alb.browseId}
-                    onPress={() => {
-                      const tracksList = alb.tracks && alb.tracks.length > 0 ? alb.tracks : musicSongs;
-                      const first = alb.tracks?.[0];
-                      if (first) {
-                        playMusicTrack(
-                          { ...first, thumbnail: first.thumbnail || alb.thumbnail, album: alb.title },
-                          tracksList,
-                          true,
-                        );
-                      } else {
-                        WebBrowser.openBrowserAsync(alb.ytMusicUrl).catch(() => {});
-                      }
-                    }}
+                    onPress={() => setSelectedAlbum(alb)}
                     style={styles.mixTile}
                     accessibilityRole="button"
-                    accessibilityLabel={`Play album ${alb.title}`}
+                    accessibilityLabel={`Open album ${alb.title}`}
                   >
                     <View style={styles.mixArtWrap}>
                       <StudioImage source={{ uri: alb.thumbnail }} style={styles.mixArt} contentFit="cover" />
@@ -268,9 +260,7 @@ export function HomeScreen() {
                           playMusicTrack(song, displayedSongs, true);
                         }
                       }}
-                      onLongPress={() => {
-                        WebBrowser.openBrowserAsync(song.ytMusicUrl).catch(() => {});
-                      }}
+                      onLongPress={() => setMenuSong(song)}
                       style={styles.mixTile}
                       accessibilityRole="button"
                       accessibilityLabel={`Listen to ${song.title}`}
@@ -639,9 +629,9 @@ export function HomeScreen() {
 
                   <Pressable
                     onPress={async () => {
-                      await Clipboard.setStringAsync(`https://www.youtube.com/watch?v=${menuVideo.id}`);
+                      await Clipboard.setStringAsync(`raoprime://video/${menuVideo.id}`);
                       setMenuVideo(null);
-                      showToast('Copied link');
+                      showToast('Copied Raoprime video link');
                     }}
                     style={styles.menuRow}
                   >
@@ -670,6 +660,13 @@ export function HomeScreen() {
           </Pressable>
         </ModalSafeContainer>
       </Modal>
+
+      <AlbumDetailModal
+        album={selectedAlbum}
+        fallbackSongs={musicSongs}
+        onClose={() => setSelectedAlbum(null)}
+      />
+      <SongActionSheet song={menuSong} onClose={() => setMenuSong(null)} />
     </View>
   );
 }

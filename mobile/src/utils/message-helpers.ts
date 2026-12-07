@@ -261,6 +261,96 @@ export function formatDemoStatusLabel(status?: string): string {
   return 'In A&R Review';
 }
 
+export interface ParsedDeepLinkTarget {
+  tab?: 'home' | 'music' | 'chat' | 'demo' | 'you';
+  chatId?: string;
+  trackId?: string;
+  videoId?: string;
+  shortId?: string;
+  baseUrl?: string;
+}
+
+export function parseDeepLinkTarget(rawUrl: string): ParsedDeepLinkTarget {
+  const trimmed = String(rawUrl || '').trim();
+  const out: ParsedDeepLinkTarget = {};
+  if (!trimmed) return out;
+
+  const chatRoom = parseRoomCodeInput(trimmed);
+  if (chatRoom && (trimmed.includes('chat=') || trimmed.includes('room=') || trimmed.includes('chatId='))) {
+    out.chatId = chatRoom;
+  }
+
+  try {
+    const normalized = trimmed.includes('://') ? trimmed : `https://raoprime.onrender.com/${trimmed.replace(/^\/+/, '')}`;
+    const u = new URL(normalized);
+    const sp = u.searchParams;
+    const tabParam = sp.get('tab');
+    if (tabParam === 'home' || tabParam === 'music' || tabParam === 'chat' || tabParam === 'demo' || tabParam === 'you') {
+      out.tab = tabParam;
+    }
+    const apiParam = sp.get('api');
+    if (apiParam) out.baseUrl = apiParam;
+
+    const qpTrack = sp.get('track') || sp.get('song');
+    const qpVideo = sp.get('video') || sp.get('watch') || sp.get('v');
+    const qpShort = sp.get('short');
+    if (qpTrack) out.trackId = qpTrack.trim();
+    if (qpVideo) out.videoId = qpVideo.trim();
+    if (qpShort) out.shortId = qpShort.trim();
+
+    const hostAndPath = `${u.hostname || ''}${u.pathname || ''}`.toLowerCase();
+    const segments = `${u.hostname || ''}${u.pathname || ''}`.split('/').filter(Boolean);
+    if (!out.trackId && segments[0]?.toLowerCase() === 'track' && segments[1]) {
+      out.trackId = segments[1].trim();
+      out.tab = out.tab || 'music';
+    } else if (!out.videoId && (segments[0]?.toLowerCase() === 'video' || segments[0]?.toLowerCase() === 'watch') && segments[1]) {
+      out.videoId = segments[1].trim();
+    } else if (!out.shortId && (segments[0]?.toLowerCase() === 'short' || segments[0]?.toLowerCase() === 'shorts') && segments[1]) {
+      out.shortId = segments[1].trim();
+    } else if (!out.tab) {
+      if (hostAndPath.includes('chat')) out.tab = 'chat';
+      else if (hostAndPath.includes('music') || hostAndPath.includes('soundstage')) out.tab = 'music';
+      else if (hostAndPath.includes('demo') || hostAndPath.includes('submit')) out.tab = 'demo';
+      else if (hostAndPath.includes('you') || hostAndPath.includes('profile')) out.tab = 'you';
+    }
+  } catch {
+    const low = trimmed.toLowerCase();
+    if (low.includes('chat')) out.tab = 'chat';
+    else if (low.includes('music') || low.includes('soundstage')) out.tab = 'music';
+    else if (low.includes('demo') || low.includes('submit')) out.tab = 'demo';
+    else if (low.includes('you') || low.includes('profile')) out.tab = 'you';
+  }
+  return out;
+}
+
+export function mergePlaylistCollections<
+  T extends { id: string; name: string; songs: Array<{ id: string }>; createdAt?: string; updatedAt?: string },
+>(localList: T[], remoteList: T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const item of [...remoteList, ...localList]) {
+    if (!item?.id) continue;
+    const prev = byId.get(item.id);
+    if (!prev) {
+      byId.set(item.id, item);
+    } else {
+      const prevTime = new Date(prev.updatedAt || prev.createdAt || 0).getTime();
+      const curTime = new Date(item.updatedAt || item.createdAt || 0).getTime();
+      const newer = curTime >= prevTime ? item : prev;
+      const older = curTime >= prevTime ? prev : item;
+      const seenSongIds = new Set<string>();
+      const mergedSongs: T['songs'] = [];
+      for (const s of [...newer.songs, ...older.songs]) {
+        if (s?.id && !seenSongIds.has(s.id)) {
+          seenSongIds.add(s.id);
+          mergedSongs.push(s);
+        }
+      }
+      byId.set(item.id, { ...newer, songs: mergedSongs.slice(0, 100) });
+    }
+  }
+  return Array.from(byId.values()).slice(0, 25);
+}
+
 export interface ResolvedChatAttachment {
   isAttachment: boolean;
   name: string;

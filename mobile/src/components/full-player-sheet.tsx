@@ -12,14 +12,18 @@ import {
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import { BrandAssets, STEMS_META } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
+import type { YouTubeMusicSong } from '../types/raoprime';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatDurationSeconds, formatHighlightedPlays } from '../utils/message-helpers';
+import { CommentsPanel } from './comments-drawer';
+import { SongActionSheet } from './song-action-sheet';
 import { StudioImage } from './studio-image';
 import {
   AnimatedWaveform,
@@ -44,6 +48,7 @@ export function FullPlayerSheet() {
   const { chatId, showToast } = useApp();
   const {
     playerMode,
+    audioEngine,
     currentTrack,
     currentMusicSong,
     musicQueue,
@@ -60,6 +65,9 @@ export function FullPlayerSheet() {
     isFullPlayerOpen,
     setFullPlayerOpen,
     playMusicTrack,
+    removeFromQueue,
+    sleepRemainingSec,
+    setSleepTimerMinutes,
     togglePlayPause,
     playNextTrack,
     playPrevTrack,
@@ -79,6 +87,8 @@ export function FullPlayerSheet() {
   const [scrubberWidth, setScrubberWidth] = useState(1);
   const [stemTrackWidth, setStemTrackWidth] = useState(1);
   const [dragPct, setDragPct] = useState<number | null>(null);
+  const [musicSubTab, setMusicSubTab] = useState<'queue' | 'comments' | 'credits'>('queue');
+  const [actionSong, setActionSong] = useState<YouTubeMusicSong | null>(null);
 
   const scrubRef = useRef(1);
   scrubRef.current = scrubberWidth;
@@ -375,59 +385,172 @@ export function FullPlayerSheet() {
 
               <HairlineDivider />
 
-              {/* Music Up Next Queue vs Studio 4-Stem Console */}
-              {isMusic ? (
+              {/* Music Utility Pills + Sub-Tabs (Queue | Comments | Liner Notes) */}
+              {isMusic && currentMusicSong ? (
                 <View style={styles.queueBlock}>
-                  <View style={styles.queueHeadRow}>
-                    <Text style={styles.queueTitle}>Up Next</Text>
-                    {currentMusicSong?.ytMusicUrl ? (
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.playerUtilityRow}
+                  >
+                    <Pressable
+                      onPress={() => {
+                        triggerSelectionHaptic();
+                        const steps: Array<number | null> = [null, 15, 30, 45, 60];
+                        const curMins = sleepRemainingSec ? Math.ceil(sleepRemainingSec / 60) : 0;
+                        const nextIdx = curMins === 0 ? 1 : curMins <= 15 ? 2 : curMins <= 30 ? 3 : curMins <= 45 ? 4 : 0;
+                        setSleepTimerMinutes(steps[nextIdx]);
+                      }}
+                      style={[
+                        styles.utilPill,
+                        sleepRemainingSec !== null && styles.utilPillActive,
+                      ]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Toggle sleep timer"
+                    >
+                      <Feather
+                        name="moon"
+                        size={13}
+                        color={sleepRemainingSec !== null ? Colors.background : Colors.textPrimary}
+                      />
+                      <Text
+                        style={[
+                          styles.utilPillText,
+                          sleepRemainingSec !== null && styles.utilPillTextActive,
+                        ]}
+                      >
+                        {sleepRemainingSec !== null
+                          ? `Sleep ${formatDurationSeconds(sleepRemainingSec)}`
+                          : 'Sleep Timer'}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={() => setActionSong(currentMusicSong)}
+                      style={styles.utilPill}
+                      accessibilityRole="button"
+                      accessibilityLabel="Save song to playlist"
+                    >
+                      <Feather name="folder-plus" size={13} color={Colors.textPrimary} />
+                      <Text style={styles.utilPillText}>Playlist</Text>
+                    </Pressable>
+
+                    <Pressable
+                      onPress={async () => {
+                        triggerSelectionHaptic();
+                        await Clipboard.setStringAsync(`raoprime://track/${currentMusicSong.id}`);
+                        showToast('Copied Raoprime track link');
+                      }}
+                      style={styles.utilPill}
+                      accessibilityRole="button"
+                      accessibilityLabel="Copy track link"
+                    >
+                      <Feather name="share-2" size={13} color={Colors.textPrimary} />
+                      <Text style={styles.utilPillText}>Share</Text>
+                    </Pressable>
+
+                    {currentMusicSong.ytMusicUrl ? (
                       <Pressable
                         onPress={() =>
                           WebBrowser.openBrowserAsync(currentMusicSong.ytMusicUrl).catch(() => {})
                         }
-                        hitSlop={8}
-                        style={styles.ytmExternalBtn}
+                        style={styles.utilPill}
+                        accessibilityRole="button"
+                        accessibilityLabel="Open in YouTube Music"
                       >
-                        <Text style={styles.ytmExternalText}>Open in YouTube Music</Text>
-                        <Feather name="external-link" size={12} color={Colors.textSecondary} />
+                        <Feather name="external-link" size={13} color={Colors.textPrimary} />
+                        <Text style={styles.utilPillText}>YouTube Music</Text>
                       </Pressable>
                     ) : null}
+                  </ScrollView>
+
+                  <View style={styles.subTabRow}>
+                    {(['queue', 'comments', 'credits'] as const).map((tabKey) => {
+                      const active = musicSubTab === tabKey;
+                      const label =
+                        tabKey === 'queue'
+                          ? `Up Next (${musicQueue.length})`
+                          : tabKey === 'comments'
+                            ? 'Comments'
+                            : 'Credits';
+                      return (
+                        <Pressable
+                          key={tabKey}
+                          onPress={() => setMusicSubTab(tabKey)}
+                          style={[styles.subTabBtn, active && styles.subTabBtnActive]}
+                        >
+                          <Text style={[styles.subTabText, active && styles.subTabTextActive]}>
+                            {label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
 
-                  {musicQueue.slice(0, 12).map((song) => {
-                    const active = song.id === currentMusicSong?.id;
-                    const playsLabel = formatHighlightedPlays(song.plays, song.showPlays);
-                    return (
-                      <Pressable
-                        key={song.id}
-                        onPress={() => playMusicTrack(song, musicQueue, false)}
-                        style={({ pressed }) => [
-                          styles.queueItemRow,
-                          active && styles.queueItemActive,
-                          pressed && { opacity: 0.78 },
-                        ]}
-                      >
-                        <StudioImage source={{ uri: song.thumbnail }} style={styles.queueThumb} />
-                        <View style={{ flex: 1, gap: 2 }}>
-                          <Text
-                            style={[styles.queueItemTitle, active && { color: Colors.accentGreen }]}
-                            numberOfLines={1}
+                  {musicSubTab === 'queue' ? (
+                    <View style={{ gap: 4 }}>
+                      {musicQueue.slice(0, 20).map((song) => {
+                        const active = song.id === currentMusicSong.id;
+                        const playsLabel = formatHighlightedPlays(song.plays, song.showPlays);
+                        return (
+                          <Pressable
+                            key={song.id}
+                            onPress={() => playMusicTrack(song, musicQueue, false)}
+                            style={({ pressed }) => [
+                              styles.queueItemRow,
+                              active && styles.queueItemActive,
+                              pressed && { opacity: 0.78 },
+                            ]}
                           >
-                            {song.title}
-                          </Text>
-                          <Text style={styles.queueItemSub} numberOfLines={1}>
-                            {song.artist}
-                            {playsLabel ? ` · ${playsLabel}` : song.duration ? ` · ${song.duration}` : ''}
-                          </Text>
-                        </View>
-                        {active ? (
-                          <AnimatedWaveform playing={isPlaying} color={Colors.accentGreen} maxHeight={11} />
-                        ) : (
-                          <Feather name="play" size={14} color={Colors.textMuted} />
-                        )}
-                      </Pressable>
-                    );
-                  })}
+                            <StudioImage source={{ uri: song.thumbnail }} style={styles.queueThumb} />
+                            <View style={{ flex: 1, gap: 2 }}>
+                              <Text
+                                style={[styles.queueItemTitle, active && { color: Colors.accentGreen }]}
+                                numberOfLines={1}
+                              >
+                                {song.title}
+                              </Text>
+                              <Text style={styles.queueItemSub} numberOfLines={1}>
+                                {song.artist}
+                                {playsLabel ? ` · ${playsLabel}` : song.duration ? ` · ${song.duration}` : ''}
+                              </Text>
+                            </View>
+                            {active ? (
+                              <AnimatedWaveform playing={isPlaying} color={Colors.accentGreen} maxHeight={11} />
+                            ) : (
+                              <Pressable
+                                onPress={(e) => {
+                                  e.stopPropagation();
+                                  removeFromQueue(song.id);
+                                }}
+                                hitSlop={8}
+                                style={{ padding: 6 }}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Remove ${song.title} from queue`}
+                              >
+                                <Feather name="x" size={14} color={Colors.textMuted} />
+                              </Pressable>
+                            )}
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  ) : musicSubTab === 'comments' ? (
+                    <CommentsPanel mediaId={currentMusicSong.id} />
+                  ) : (
+                    <View style={styles.creditsCard}>
+                      <Text style={styles.creditsLine}>Artist: {currentMusicSong.artist}</Text>
+                      <Text style={styles.creditsLine}>
+                        Release: {currentMusicSong.album || 'Single · @raoprime'}
+                      </Text>
+                      <Text style={styles.creditsLine}>
+                        Audio Engine: {audioEngine === 'native' ? 'Direct Native AAC' : 'Interactive Studio Bridge'}
+                      </Text>
+                      <Text style={styles.creditsLine}>
+                        Rights: 100% Independent Artist Ownership · Zero Ads
+                      </Text>
+                    </View>
+                  )}
                 </View>
               ) : (
                 <>
@@ -545,6 +668,7 @@ export function FullPlayerSheet() {
             </ScrollView>
           </LinearGradient>
         </Animated.View>
+        <SongActionSheet song={actionSong} onClose={() => setActionSong(null)} />
       </ModalSafeContainer>
     </Modal>
   );
@@ -867,5 +991,75 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodyMedium,
     fontSize: 13.5,
     color: Colors.textSecondary,
+  },
+  playerUtilityRow: {
+    gap: 8,
+    paddingVertical: 4,
+  },
+  utilPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 32,
+    paddingHorizontal: 12,
+    borderRadius: Radii.pill,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+  },
+  utilPillActive: {
+    backgroundColor: Colors.accentWhite,
+    borderColor: Colors.accentWhite,
+  },
+  utilPillText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.textPrimary,
+  },
+  utilPillTextActive: {
+    color: Colors.background,
+    fontFamily: Fonts.bodySemiBold,
+  },
+  subTabRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  subTabBtn: {
+    flex: 1,
+    height: 34,
+    borderRadius: Radii.md,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+  },
+  subTabBtnActive: {
+    backgroundColor: 'rgba(255,255,255,0.14)',
+    borderColor: Colors.hairlineStrong,
+  },
+  subTabText: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.textSecondary,
+  },
+  subTabTextActive: {
+    fontFamily: Fonts.bodySemiBold,
+    color: Colors.textPrimary,
+  },
+  creditsCard: {
+    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    borderRadius: Radii.lg,
+    padding: 14,
+    gap: 6,
+  },
+  creditsLine: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 13,
+    color: Colors.textSecondary,
+    lineHeight: 19,
   },
 });

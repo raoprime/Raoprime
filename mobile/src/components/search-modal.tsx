@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { BrandAssets, CURATED_SHORTS_FALLBACK, CURATED_YT_MUSIC_FALLBACK } from '../constants/catalog';
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
+import { AppStorage } from '../services/storage';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
+import type { YouTubeMusicAlbum } from '../types/raoprime';
 import {
   formatDurationSeconds,
   formatHighlightedPlays,
@@ -13,10 +15,20 @@ import {
   searchMediaCatalog,
   splitYoutubeFeed,
 } from '../utils/message-helpers';
+import { AlbumDetailModal } from './album-detail-modal';
 import { StudioImage } from './studio-image';
 import { HairlineDivider, ModalSafeContainer, TactilePressable } from './ui-primitives';
 
-const SUGGESTIONS = ['Rohtak 4', 'Amit Saini', 'Khappar Bharni', 'Shorts', 'Lofi', 'Bhai Sahab'];
+const SEARCH_TABS = [
+  { key: 'all', label: 'All' },
+  { key: 'music', label: 'Songs' },
+  { key: 'albums', label: 'Albums' },
+  { key: 'videos', label: 'Videos' },
+  { key: 'shorts', label: 'Shorts' },
+] as const;
+
+type SearchTabKey = (typeof SEARCH_TABS)[number]['key'];
+const FALLBACK_SUGGESTIONS = ['Raoprime', 'Acoustic', 'Shorts', 'Lofi'];
 
 /**
  * Clean Search Overlay with bare Feather glyphs, clean suggestion tags, and
@@ -34,16 +46,47 @@ export function SearchModal() {
   const { tracks, selectTrack, playMusicTrack } = useAudioStudio();
 
   const [query, setQuery] = useState('');
+  const [filterTab, setFilterTab] = useState<SearchTabKey>('all');
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [selectedAlbum, setSelectedAlbum] = useState<YouTubeMusicAlbum | null>(null);
 
-  const { videos, shorts, musicSongs } = useMemo(() => {
+  useEffect(() => {
+    if (isSearchOpen) {
+      AppStorage.loadRecentSearches().then(setRecentSearches);
+    }
+  }, [isSearchOpen]);
+
+  const recordSearchTerm = (term?: string) => {
+    const clean = (term ?? query).trim();
+    if (!clean || clean.length < 2) return;
+    AppStorage.addRecentSearch(clean).then(setRecentSearches);
+  };
+
+  const { videos, shorts, musicSongs, musicAlbums } = useMemo(() => {
     const split = splitYoutubeFeed(youtubeFeed);
     const catalog = getMusicCatalogFromFeed(youtubeFeed);
     return {
       videos: split.videos,
       shorts: split.shorts.length ? split.shorts : CURATED_SHORTS_FALLBACK,
       musicSongs: catalog.musicSongs.length ? catalog.musicSongs : CURATED_YT_MUSIC_FALLBACK,
+      musicAlbums: catalog.musicAlbums,
     };
   }, [youtubeFeed]);
+
+  const dynamicSuggestions = useMemo(() => {
+    const picks: string[] = [];
+    for (const s of musicSongs.slice(0, 6)) {
+      const part = (s.title || '').split('|')[0]?.trim();
+      if (part && part.length >= 3 && part.length <= 24 && !picks.includes(part)) {
+        picks.push(part);
+      }
+      if (picks.length >= 4) break;
+    }
+    for (const fb of FALLBACK_SUGGESTIONS) {
+      if (picks.length < 6 && !picks.includes(fb)) picks.push(fb);
+    }
+    return picks;
+  }, [musicSongs]);
 
   const matchingMusic = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -53,13 +96,25 @@ export function SearchModal() {
     );
   }, [musicSongs, query]);
 
+  const matchingAlbums = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return musicAlbums.slice(0, 4);
+    return musicAlbums.filter(
+      (a) => a.title.toLowerCase().includes(q) || a.artist.toLowerCase().includes(q),
+    );
+  }, [musicAlbums, query]);
+
   const results = useMemo(
     () => searchMediaCatalog(query, videos, shorts, tracks),
     [query, videos, shorts, tracks],
   );
 
-  const hasResults =
-    matchingMusic.length > 0 || results.tracks.length > 0 || results.videos.length > 0 || results.shorts.length > 0;
+  const showSongs = (filterTab === 'all' || filterTab === 'music') && matchingMusic.length > 0;
+  const showAlbums = (filterTab === 'all' || filterTab === 'albums') && matchingAlbums.length > 0;
+  const showTracks = filterTab === 'all' && results.tracks.length > 0;
+  const showShorts = (filterTab === 'all' || filterTab === 'shorts') && results.shorts.length > 0;
+  const showVideos = (filterTab === 'all' || filterTab === 'videos') && results.videos.length > 0;
+  const hasResults = showSongs || showAlbums || showTracks || showShorts || showVideos;
 
   return (
     <Modal
@@ -91,6 +146,7 @@ export function SearchModal() {
               placeholderTextColor={Colors.textMuted}
               autoFocus
               returnKeyType="search"
+              onSubmitEditing={() => recordSearchTerm()}
               style={styles.input}
             />
             {query.length > 0 ? (
@@ -106,15 +162,74 @@ export function SearchModal() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {/* Category Filter Chips */}
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.chipRow}
           >
-            {SUGGESTIONS.map((s) => (
+            {SEARCH_TABS.map((tab) => {
+              const active = filterTab === tab.key;
+              return (
+                <Pressable
+                  key={tab.key}
+                  onPress={() => setFilterTab(tab.key)}
+                  style={[styles.chip, active && styles.chipActive]}
+                >
+                  <Text style={[styles.chipText, active && { color: Colors.textInverse }]}>
+                    {tab.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+
+          {/* Recent Searches Row */}
+          {!query.trim() && recentSearches.length > 0 ? (
+            <View style={{ gap: 8 }}>
+              <View style={styles.recentHeader}>
+                <Text style={styles.recentHeading}>Recent</Text>
+                <Pressable
+                  onPress={() => {
+                    AppStorage.clearRecentSearches();
+                    setRecentSearches([]);
+                  }}
+                  hitSlop={8}
+                >
+                  <Text style={styles.recentClear}>Clear</Text>
+                </Pressable>
+              </View>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+              >
+                {recentSearches.map((term) => (
+                  <Pressable
+                    key={`rec-${term}`}
+                    onPress={() => setQuery(term)}
+                    style={styles.chip}
+                  >
+                    <Text style={styles.chipText}>{term}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
+
+          {/* Dynamic Trending Suggestions */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+          >
+            {dynamicSuggestions.map((s) => (
               <Pressable
                 key={s}
-                onPress={() => setQuery(s)}
+                onPress={() => {
+                  setQuery(s);
+                  recordSearchTerm(s);
+                }}
                 style={[styles.chip, query === s && styles.chipActive]}
               >
                 <Text style={[styles.chipText, query === s && { color: Colors.textInverse }]}>
@@ -143,16 +258,17 @@ export function SearchModal() {
             </View>
           ) : null}
 
-          {matchingMusic.length > 0 ? (
+          {showSongs ? (
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>YouTube Music</Text>
-              {matchingMusic.slice(0, 6).map((song, idx) => {
+              {matchingMusic.slice(0, filterTab === 'music' ? 25 : 6).map((song, idx, arr) => {
                 const playsStr = formatHighlightedPlays(song.plays, song.showPlays);
                 return (
                   <View key={song.id}>
                     <TactilePressable
                       scaleTo={0.985}
                       onPress={() => {
+                        recordSearchTerm();
                         setSearchOpen(false);
                         playMusicTrack(song, musicSongs, true);
                       }}
@@ -171,14 +287,46 @@ export function SearchModal() {
                       </View>
                       <Feather name="play" size={16} color={Colors.textSecondary} />
                     </TactilePressable>
-                    {idx < matchingMusic.slice(0, 6).length - 1 ? <HairlineDivider style={{ marginTop: 10 }} /> : null}
+                    {idx < arr.length - 1 ? <HairlineDivider style={{ marginTop: 10 }} /> : null}
                   </View>
                 );
               })}
             </View>
           ) : null}
 
-          {results.tracks.length > 0 ? (
+          {showAlbums ? (
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>Albums & Singles</Text>
+              {matchingAlbums.map((alb, idx) => (
+                <View key={alb.browseId}>
+                  <TactilePressable
+                    scaleTo={0.985}
+                    onPress={() => {
+                      recordSearchTerm();
+                      setSelectedAlbum(alb);
+                    }}
+                    style={styles.rowItem}
+                  >
+                    <View style={styles.squareThumbWrap}>
+                      <StudioImage source={{ uri: alb.thumbnail }} style={styles.squareThumb} contentFit="cover" />
+                    </View>
+                    <View style={styles.rowMeta}>
+                      <Text style={styles.rowTitle} numberOfLines={1}>
+                        {alb.title}
+                      </Text>
+                      <Text style={styles.rowSub} numberOfLines={1}>
+                        {alb.artist} · {alb.trackCount} tracks
+                      </Text>
+                    </View>
+                    <Feather name="disc" size={16} color={Colors.textSecondary} />
+                  </TactilePressable>
+                  {idx < matchingAlbums.length - 1 ? <HairlineDivider style={{ marginTop: 10 }} /> : null}
+                </View>
+              ))}
+            </View>
+          ) : null}
+
+          {showTracks ? (
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>Studio Mixes</Text>
               {results.tracks.map((track, idx) => {
@@ -215,7 +363,7 @@ export function SearchModal() {
             </View>
           ) : null}
 
-          {results.shorts.length > 0 ? (
+          {showShorts ? (
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>Shorts</Text>
               <ScrollView
@@ -251,7 +399,7 @@ export function SearchModal() {
             </View>
           ) : null}
 
-          {results.videos.length > 0 ? (
+          {showVideos ? (
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>Videos</Text>
               {results.videos.map((vid, idx) => (
@@ -289,6 +437,11 @@ export function SearchModal() {
             </View>
           ) : null}
         </ScrollView>
+        <AlbumDetailModal
+          album={selectedAlbum}
+          fallbackSongs={musicSongs}
+          onClose={() => setSelectedAlbum(null)}
+        />
       </ModalSafeContainer>
     </Modal>
   );
@@ -466,5 +619,20 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.bodySemiBold,
     fontSize: 13,
     color: Colors.textPrimary,
+  },
+  recentHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  recentHeading: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 12.5,
+    color: Colors.textSecondary,
+  },
+  recentClear: {
+    fontFamily: Fonts.bodyMedium,
+    fontSize: 12,
+    color: Colors.textMuted,
   },
 });

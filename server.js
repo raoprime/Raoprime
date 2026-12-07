@@ -104,7 +104,17 @@ const SUBMISSIONS_FILE = path.join(BASE_STORAGE, 'submissions.json');
 const SUPPORT_TICKETS_FILE = path.join(BASE_STORAGE, 'support_tickets.json');
 const VERIFICATIONS_FILE = path.join(BASE_STORAGE, 'verifications.json');
 const USERS_FILE = path.join(BASE_STORAGE, 'users.json');
+const MEDIA_COMMENTS_FILE = path.join(BASE_STORAGE, 'media_comments.json');
 const AUTH_SECRET_FILE = path.join(BASE_STORAGE, '.auth_secret');
+
+function writeJsonAtomicSync(filePath, data, mode) {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const tmp = `${filePath}.${process.pid}.tmp`;
+  const opts = mode ? { encoding: 'utf8', mode } : { encoding: 'utf8' };
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), opts);
+  fs.renameSync(tmp, filePath);
+}
 
 try {
   [BASE_STORAGE, VAULT_DIR, CHUNKS_DIR, DEMOS_DIR].forEach((dir) => {
@@ -197,9 +207,7 @@ let usersSaveTimer = null;
 
 function saveUsersStoreSync() {
   try {
-    const tmp = `${USERS_FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(usersMemoryStore, null, 2), { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(tmp, USERS_FILE);
+    writeJsonAtomicSync(USERS_FILE, usersMemoryStore, 0o600);
   } catch (e) {
     console.warn('Notice saving users database:', e.message);
   }
@@ -218,9 +226,83 @@ function findUserByChatId(chatId) {
   return null;
 }
 
+function sanitizePlaylistSongs(arr, max = 100) {
+  if (!Array.isArray(arr)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const s of arr) {
+    if (!s || typeof s !== 'object') continue;
+    const id = String(s.id || '').trim().slice(0, 48);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      title: String(s.title || 'Untitled').trim().slice(0, 140),
+      artist: String(s.artist || 'Raoprime').trim().slice(0, 90),
+      ...(s.album ? { album: String(s.album).trim().slice(0, 120) } : {}),
+      ...(s.duration ? { duration: String(s.duration).trim().slice(0, 20) } : {}),
+      plays: Number.isFinite(Number(s.plays)) ? Number(s.plays) : 0,
+      showPlays: Boolean(s.showPlays),
+      thumbnail: String(s.thumbnail || '').trim().slice(0, 400),
+      ytMusicUrl: String(s.ytMusicUrl || `https://music.youtube.com/watch?v=${id}`).trim().slice(0, 400),
+    });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+function sanitizeUserLibrary(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const likedSongs = sanitizePlaylistSongs(src.likedSongs, 120);
+  const likedVideoIds = Array.isArray(src.likedVideoIds)
+    ? Array.from(new Set(src.likedVideoIds.map((x) => String(x || '').trim()).filter((x) => x.length >= 4 && x.length <= 48))).slice(0, 150)
+    : [];
+  const savedTrackIds = Array.isArray(src.savedTrackIds)
+    ? Array.from(new Set(src.savedTrackIds.map((x) => String(x || '').trim()).filter((x) => x.length >= 2 && x.length <= 64))).slice(0, 50)
+    : [];
+  const playbackHistory = Array.isArray(src.playbackHistory)
+    ? src.playbackHistory
+        .filter((h) => h && typeof h === 'object' && h.id)
+        .slice(0, 40)
+        .map((h) => ({
+          id: String(h.id).trim().slice(0, 48),
+          kind: h.kind === 'video' || h.kind === 'short' ? h.kind : 'music',
+          title: String(h.title || '').trim().slice(0, 140),
+          subtitle: String(h.subtitle || 'Raoprime').trim().slice(0, 90),
+          thumbnail: String(h.thumbnail || '').trim().slice(0, 400),
+          ...(h.duration ? { duration: String(h.duration).slice(0, 20) } : {}),
+          ...(Number.isFinite(Number(h.views)) ? { views: Number(h.views) } : {}),
+          ...(h.ytMusicUrl ? { ytMusicUrl: String(h.ytMusicUrl).slice(0, 400) } : {}),
+          playedAt: String(h.playedAt || new Date().toISOString()).slice(0, 40),
+        }))
+    : [];
+  const playlists = Array.isArray(src.playlists)
+    ? src.playlists
+        .filter((p) => p && typeof p === 'object' && p.id && p.name)
+        .slice(0, 25)
+        .map((p) => ({
+          id: String(p.id).trim().slice(0, 48),
+          name: String(p.name).trim().slice(0, 60),
+          songs: sanitizePlaylistSongs(p.songs, 100),
+          createdAt: String(p.createdAt || new Date().toISOString()).slice(0, 40),
+          updatedAt: String(p.updatedAt || new Date().toISOString()).slice(0, 40),
+        }))
+    : [];
+  return {
+    likedSongs,
+    likedVideoIds,
+    savedTrackIds,
+    subscribedChannel: Boolean(src.subscribedChannel),
+    playbackHistory,
+    playlists,
+    updatedAt: typeof src.updatedAt === 'string' ? src.updatedAt : new Date().toISOString(),
+  };
+}
+
 function sanitizePublicUser(u) {
   if (!u) return null;
   return {
+    id: u.username,
     username: u.username,
     displayName: u.displayName || u.username,
     chatId: u.chatId,
@@ -434,7 +516,7 @@ function loadVerifications() {
 
 function saveVerifications(data) {
   try {
-    fs.writeFileSync(VERIFICATIONS_FILE, JSON.stringify(data, null, 2), 'utf8');
+    writeJsonAtomicSync(VERIFICATIONS_FILE, data);
   } catch (e) {
     console.error('Error saving verifications:', e);
   }
@@ -457,7 +539,7 @@ function loadClientIntel() {
 
 function saveClientIntel(data) {
   try {
-    fs.writeFileSync(INTEL_FILE, JSON.stringify(data, null, 2), 'utf8');
+    writeJsonAtomicSync(INTEL_FILE, data);
   } catch (e) {
     console.error('Error saving client intel:', e);
   }
@@ -537,8 +619,8 @@ app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
 // Official Android APK Direct Download (redirects to GitHub Releases CDN if APK_DOWNLOAD_URL configured)
-const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v5.2.0.apk');
-app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.2.0.apk', '/downloads/Raoprime-v5.1.0.apk', '/downloads/Raoprime-v5.0.0.apk', '/downloads/Raoprime-v4.2.0.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
+const ANDROID_APK_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'Raoprime-v5.3.0.apk');
+app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.3.0.apk', '/downloads/Raoprime-v5.2.0.apk', '/downloads/Raoprime-v5.1.0.apk', '/downloads/Raoprime-v5.0.0.apk', '/downloads/Raoprime-v4.2.0.apk', '/downloads/Raoprime-v4.1.0.apk', '/downloads/Raoprime-v4.0.1.apk', '/downloads/Raoprime-v4.0.0.apk', '/downloads/Raoprime-v3.5.0.apk', '/downloads/Raoprime-v3.4.0.apk', '/downloads/Raoprime-v3.3.0.apk', '/downloads/Raoprime-v3.2.0.apk', '/downloads/Raoprime-v3.1.0.apk', '/downloads/Raoprime-v3.0.0.apk', '/downloads/Raoprime-v2.0.0.apk', '/downloads/Raoprime-v1.5.0.apk', '/downloads/Raoprime-v1.4.0.apk', '/downloads/Raoprime-v1.3.0.apk', '/downloads/Raoprime-v1.2.0.apk', '/downloads/Raoprime-v1.1.0.apk', '/downloads/Raoprime-v1.0.0.apk', '/Raoprime.apk'], (req, res) => {
   const externalApkUrl = (process.env.APK_DOWNLOAD_URL || '').trim();
   if (externalApkUrl && /^https:\/\//i.test(externalApkUrl)) {
     return res.redirect(302, externalApkUrl);
@@ -547,7 +629,7 @@ app.get(['/download/android', '/download/raoprime.apk', '/downloads/Raoprime-v5.
     return res.status(404).json({ error: 'Android APK package not found on server' });
   }
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
-  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v5.2.0.apk"');
+  res.setHeader('Content-Disposition', 'attachment; filename="Raoprime-v5.3.0.apk"');
   res.setHeader('Cache-Control', 'public, max-age=3600');
   return res.sendFile(ANDROID_APK_PATH);
 });
@@ -571,11 +653,11 @@ const RELEASE_MANIFEST_PATH = path.join(ROOT_DIR, 'public', 'downloads', 'releas
 app.get('/api/app/version', (req, res) => {
   let manifest = {
     platform: 'android',
-    latestVersion: '5.2.0',
-    latestVersionCode: 21,
+    latestVersion: '5.3.0',
+    latestVersionCode: 22,
     minSupportedVersionCode: 1,
     downloadUrl: '/download/android',
-    releaseNotes: 'Raoprime Studio v5.2.0: Live YouTube Music sync from @raoprime, guaranteed dual-engine audio playback, YouTube-style minimizable Watch mini-player, full-bleed channel feed cards, and Shorts action rail.'
+    releaseNotes: 'Raoprime Studio v5.3.0: Cross-device cloud library & custom playlists, offline chat outbox auto-retry, virtualized Music search & album tracklists, sleep timer & queue controls, and in-app comments across songs, videos & Shorts.'
   };
   try {
     if (fs.existsSync(RELEASE_MANIFEST_PATH)) {
@@ -702,7 +784,7 @@ function loadEndedChats() {
 
 function saveEndedChats() {
   try {
-    fs.writeFileSync(ENDED_CHATS_FILE, JSON.stringify(Array.from(endedChatsSet), null, 2), 'utf8');
+    writeJsonAtomicSync(ENDED_CHATS_FILE, Array.from(endedChatsSet));
   } catch (e) {
     console.warn('Notice saving ended chats:', e.message);
   }
@@ -754,7 +836,7 @@ function getAllLocalChats() {
 
 function saveAllLocalChats(chats) {
   try {
-    fs.writeFileSync(MESSAGES_FILE, JSON.stringify(chats, null, 2), 'utf8');
+    writeJsonAtomicSync(MESSAGES_FILE, chats);
   } catch (e) {}
 }
 
@@ -2076,6 +2158,7 @@ app.post('/api/auth/register', async (req, res) => {
       token,
       user: sanitizePublicUser(newUser),
       profile: { chatId, ...verificationsStore[chatId] },
+      library: sanitizeUserLibrary(newUser.library),
     });
   } catch (err) {
     console.error('auth/register error:', err);
@@ -2130,6 +2213,7 @@ app.post('/api/auth/login', async (req, res) => {
       token,
       user: sanitizePublicUser(user),
       profile: { chatId: user.chatId, ...ver },
+      library: sanitizeUserLibrary(user.library),
     });
   } catch (err) {
     console.error('auth/login error:', err);
@@ -2161,7 +2245,52 @@ app.get('/api/auth/me', async (req, res) => {
     authenticated: true,
     user: sanitizePublicUser(user),
     profile: { chatId: user.chatId, ...ver },
+    library: sanitizeUserLibrary(user.library),
   });
+});
+
+app.get('/api/auth/library', async (req, res) => {
+  const token = extractUserTokenFromRequest(req);
+  const user = await verifyUserSessionToken(token);
+  if (!user) {
+    return res.status(401).json({ success: false, error: 'Sign in first to access synced library.' });
+  }
+  return res.json({
+    success: true,
+    library: sanitizeUserLibrary(user.library),
+  });
+});
+
+app.put('/api/auth/library', async (req, res) => {
+  try {
+    const token = extractUserTokenFromRequest(req);
+    const user = await verifyUserSessionToken(token);
+    if (!user) {
+      return res.status(401).json({ success: false, error: 'Sign in first to sync library.' });
+    }
+    const existing = sanitizeUserLibrary(user.library);
+    const incoming = req.body && typeof req.body === 'object' ? req.body : {};
+    const sanitized = sanitizeUserLibrary({
+      likedSongs: incoming.likedSongs !== undefined ? incoming.likedSongs : existing.likedSongs,
+      likedVideoIds: incoming.likedVideoIds !== undefined ? incoming.likedVideoIds : existing.likedVideoIds,
+      savedTrackIds: incoming.savedTrackIds !== undefined ? incoming.savedTrackIds : existing.savedTrackIds,
+      subscribedChannel: incoming.subscribedChannel !== undefined ? incoming.subscribedChannel : existing.subscribedChannel,
+      playbackHistory: incoming.playbackHistory !== undefined ? incoming.playbackHistory : existing.playbackHistory,
+      playlists: incoming.playlists !== undefined ? incoming.playlists : existing.playlists,
+      updatedAt: new Date().toISOString(),
+    });
+    user.library = sanitized;
+    user.updatedAt = sanitized.updatedAt;
+    scheduleUsersSave();
+    syncUserToFirestore(user);
+    return res.json({
+      success: true,
+      library: sanitized,
+    });
+  } catch (err) {
+    console.error('auth/library PUT error:', err);
+    return res.status(500).json({ success: false, error: 'Could not sync library.' });
+  }
 });
 
 app.post('/api/auth/logout', async (req, res) => {
@@ -2290,6 +2419,14 @@ app.post('/api/chat/send', async (req, res) => {
 
     if (endedChatsSet.has(chatId) && sender !== 'Raoprime' && sender !== 'RP') {
       return res.status(403).json({ success: false, error: 'This conversation has ended. Please start a new chat.' });
+    }
+
+    if (clientId && typeof clientId === 'string') {
+      const existingMsgs = await getChatMessages(chatId);
+      const duplicate = existingMsgs.find((m) => m && m.id === clientId);
+      if (duplicate) {
+        return res.json({ success: true, message: duplicate, deduplicated: true });
+      }
     }
 
     const now = Date.now();
@@ -3173,7 +3310,7 @@ function loadSubmissions() {
 
 function saveSubmissions(list) {
   try {
-    fs.writeFileSync(SUBMISSIONS_FILE, JSON.stringify(list, null, 2), 'utf8');
+    writeJsonAtomicSync(SUBMISSIONS_FILE, list);
   } catch (e) {
     console.warn('Notice saving submissions:', e.message);
   }
@@ -4471,7 +4608,7 @@ function loadSupportTickets() {
 
 function saveSupportTickets(list) {
   try {
-    fs.writeFileSync(SUPPORT_TICKETS_FILE, JSON.stringify(list, null, 2), 'utf8');
+    writeJsonAtomicSync(SUPPORT_TICKETS_FILE, list);
   } catch (e) {
     console.warn('Notice saving support tickets:', e.message);
   }
@@ -4781,6 +4918,168 @@ app.all('/api/support/tickets/:id/status', async (req, res) => {
 
   await persistSupportTicket(target);
   return res.json({ success: true, ticket: target });
+});
+
+// ──────────────────────────────────────────────────────────────
+// In-App Community Comments API (Backed by Atomic JSON + Optional Firestore)
+// ──────────────────────────────────────────────────────────────
+function loadMediaCommentsStore() {
+  try {
+    if (fs.existsSync(MEDIA_COMMENTS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(MEDIA_COMMENTS_FILE, 'utf8'));
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    }
+  } catch (e) {
+    console.warn('Notice reading media comments:', e.message);
+  }
+  return {};
+}
+
+let mediaCommentsStore = loadMediaCommentsStore();
+
+function saveMediaCommentsStore() {
+  try {
+    writeJsonAtomicSync(MEDIA_COMMENTS_FILE, mediaCommentsStore);
+  } catch (e) {
+    console.warn('Notice saving media comments:', e.message);
+  }
+}
+
+app.get('/api/media/:mediaId/comments', async (req, res) => {
+  const mediaId = String(req.params.mediaId || '').trim();
+  if (!/^[A-Za-z0-9_-]{4,64}$/.test(mediaId)) {
+    return res.status(400).json({ success: false, error: 'Invalid media ID' });
+  }
+  let list = Array.isArray(mediaCommentsStore[mediaId]) ? mediaCommentsStore[mediaId] : null;
+  if (!list) {
+    initFirebase();
+    if (isFirebaseConnected && firebaseDb) {
+      try {
+        const doc = await firebaseDb.collection('raoprime_media_comments').doc(mediaId).get();
+        if (doc.exists && Array.isArray(doc.data()?.comments)) {
+          list = doc.data().comments;
+          mediaCommentsStore[mediaId] = list;
+        }
+      } catch {}
+    }
+  }
+  const comments = Array.isArray(list) ? list : [];
+  return res.json({
+    success: true,
+    mediaId,
+    count: comments.length,
+    comments,
+  });
+});
+
+app.post('/api/media/:mediaId/comments', async (req, res) => {
+  try {
+    const mediaId = String(req.params.mediaId || '').trim();
+    if (!/^[A-Za-z0-9_-]{4,64}$/.test(mediaId)) {
+      return res.status(400).json({ success: false, error: 'Invalid media ID' });
+    }
+    const ip = getClientIp(req);
+    const rl = checkRateLimit('media_comment', ip, 25, 5 * 60 * 1000);
+    if (!rl.allowed) {
+      return res.status(429).json({ success: false, error: `Slow down — retry in ${rl.retryAfterSec}s` });
+    }
+
+    const token = extractUserTokenFromRequest(req);
+    const authUser = token ? await verifyUserSessionToken(token) : null;
+
+    const rawText = String(req.body?.text || '').replace(/\r\n/g, '\n').trim();
+    if (!rawText || rawText.length > 400) {
+      return res.status(400).json({ success: false, error: 'Comment must be 1–400 characters.' });
+    }
+
+    const cleanChatId = req.body?.chatId ? normalizeChatId(String(req.body.chatId)) : (authUser?.chatId || 'guest');
+    const ver = verificationsStore[cleanChatId] || {};
+    const authorName = authUser
+      ? (authUser.displayName || `@${authUser.username}`)
+      : (String(req.body?.authorName || ver.name || '').trim().slice(0, 48) || 'Listener');
+
+    const comment = {
+      id: `cmt_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`,
+      mediaId,
+      authorName,
+      username: authUser?.username || null,
+      chatId: cleanChatId,
+      verified: Boolean(authUser?.verified || ver.verified),
+      photoUrl: authUser?.photoUrl || ver.photoUrl || null,
+      text: rawText,
+      createdAt: new Date().toISOString(),
+    };
+
+    const current = Array.isArray(mediaCommentsStore[mediaId]) ? mediaCommentsStore[mediaId] : [];
+    const next = [comment, ...current].slice(0, 120);
+    mediaCommentsStore[mediaId] = next;
+    saveMediaCommentsStore();
+
+    initFirebase();
+    if (isFirebaseConnected && firebaseDb) {
+      try {
+        await firebaseDb.collection('raoprime_media_comments').doc(mediaId).set(
+          { mediaId, comments: next, updatedAt: comment.createdAt },
+          { merge: true },
+        );
+      } catch {}
+    }
+
+    return res.status(201).json({
+      success: true,
+      comment,
+      comments: next,
+    });
+  } catch (err) {
+    console.error('media comment post error:', err);
+    return res.status(500).json({ success: false, error: 'Could not post comment.' });
+  }
+});
+
+app.delete('/api/media/:mediaId/comments/:commentId', async (req, res) => {
+  try {
+    const mediaId = String(req.params.mediaId || '').trim();
+    const commentId = String(req.params.commentId || '').trim();
+    if (!/^[A-Za-z0-9_-]{4,64}$/.test(mediaId) || !commentId) {
+      return res.status(400).json({ success: false, error: 'Invalid parameters' });
+    }
+
+    const current = Array.isArray(mediaCommentsStore[mediaId]) ? mediaCommentsStore[mediaId] : [];
+    const target = current.find((c) => c.id === commentId);
+    if (!target) {
+      return res.status(404).json({ success: false, error: 'Comment not found' });
+    }
+
+    const isAdmin = Boolean(req.headers['x-admin-token'] && activeAdminSessions.has(req.headers['x-admin-token']));
+    const token = extractUserTokenFromRequest(req);
+    const authUser = token ? await verifyUserSessionToken(token) : null;
+    const reqChatId = req.body?.chatId || req.query?.chatId ? normalizeChatId(String(req.body?.chatId || req.query?.chatId)) : null;
+
+    const ownsByUser = Boolean(authUser && target.username && authUser.username === target.username);
+    const ownsByRoom = Boolean(!target.username && reqChatId && target.chatId && reqChatId === target.chatId);
+    if (!isAdmin && !ownsByUser && !ownsByRoom) {
+      return res.status(403).json({ success: false, error: 'Not authorized to remove this comment' });
+    }
+
+    const next = current.filter((c) => c.id !== commentId);
+    mediaCommentsStore[mediaId] = next;
+    saveMediaCommentsStore();
+
+    initFirebase();
+    if (isFirebaseConnected && firebaseDb) {
+      try {
+        await firebaseDb.collection('raoprime_media_comments').doc(mediaId).set(
+          { mediaId, comments: next, updatedAt: new Date().toISOString() },
+          { merge: true },
+        );
+      } catch {}
+    }
+
+    return res.json({ success: true, comments: next });
+  } catch (err) {
+    console.error('media comment delete error:', err);
+    return res.status(500).json({ success: false, error: 'Could not delete comment.' });
+  }
 });
 
 // Safe HTTPS YouTube player wrapper for Android In-App Watch, Shorts & Audio Bridge WebViews

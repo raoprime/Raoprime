@@ -17,6 +17,7 @@ import { useAudioStudio } from '../context/audio-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatCompactViews, splitYoutubeFeed } from '../utils/message-helpers';
+import { CommentsPanel } from './comments-drawer';
 import { EmbedVideoFrame } from './embed-video-frame';
 import { StudioImage } from './studio-image';
 import {
@@ -114,8 +115,8 @@ export function WatchSheetModal() {
 
   const shareVideoLink = async () => {
     triggerSelectionHaptic();
-    await Clipboard.setStringAsync(`https://www.youtube.com/watch?v=${activeWatchVideo.id}`);
-    showToast('Copied YouTube link');
+    await Clipboard.setStringAsync(`raoprime://video/${activeWatchVideo.id}`);
+    showToast('Copied Raoprime video link');
   };
 
   const listenAudioOnly = () => {
@@ -339,6 +340,12 @@ export function WatchSheetModal() {
                 <Text style={styles.actionChipText}>YouTube</Text>
               </TactilePressable>
             </ScrollView>
+
+            {/* In-App Community Comments */}
+            <View style={styles.commentsBox}>
+              <HairlineDivider />
+              <CommentsPanel mediaId={activeWatchVideo.id} maxListCount={25} />
+            </View>
 
             {/* Up Next Video Feed */}
             {upNext.length > 0 ? (
@@ -581,6 +588,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     gap: Spacing.md,
     marginTop: 4,
+  },
+  commentsBox: {
+    paddingHorizontal: Spacing.lg,
+    paddingTop: 4,
+    gap: Spacing.md,
   },
   upNextHeading: {
     fontFamily: Fonts.displaySemiBold,

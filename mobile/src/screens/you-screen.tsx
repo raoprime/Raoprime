@@ -5,6 +5,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
@@ -19,7 +20,8 @@ import {
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
-import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
+import type { UserPlaylist } from '../types/raoprime';
 import { triggerSuccessHaptic } from '../utils/haptics';
 import {
   formatDemoStatusLabel,
@@ -61,6 +63,10 @@ export function YouScreen() {
     supportTickets,
     playbackHistory,
     clearPlaybackHistory,
+    playlists,
+    createPlaylist,
+    removeSongFromPlaylist,
+    deletePlaylist,
     setActiveTab,
     setActiveWatchVideo,
     setActiveShortIndex,
@@ -89,6 +95,14 @@ export function YouScreen() {
   const [likedModalOpen, setLikedModalOpen] = useState(false);
   const [savedModalOpen, setSavedModalOpen] = useState(false);
   const [demosModalOpen, setDemosModalOpen] = useState(false);
+  const [activePlaylistId, setActivePlaylistId] = useState<string | null>(null);
+  const [newPlaylistModalOpen, setNewPlaylistModalOpen] = useState(false);
+  const [playlistNameDraft, setPlaylistNameDraft] = useState('');
+
+  const activePlaylist: UserPlaylist | null = useMemo(
+    () => playlists.find((p) => p.id === activePlaylistId) || null,
+    [activePlaylistId, playlists],
+  );
 
   const displayName = getDisplayName(profile);
   const isLive = wsStatus === 'connected' || isServerOnline;
@@ -457,6 +471,65 @@ export function YouScreen() {
               </Text>
               <Text style={styles.playlistSub} numberOfLines={1}>
                 {submittedDemos.length} {submittedDemos.length === 1 ? 'track' : 'tracks'} pitched
+              </Text>
+            </TactilePressable>
+
+            {/* User-Created Custom Cloud Playlists */}
+            {playlists.map((pl) => {
+              const coverUri = pl.songs[0]?.thumbnail || ytmSongs[0]?.thumbnail;
+              return (
+                <TactilePressable
+                  key={pl.id}
+                  onPress={() => setActivePlaylistId(pl.id)}
+                  style={styles.playlistCard}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open playlist ${pl.name}`}
+                >
+                  <LinearGradient
+                    colors={['#1F1C3A', '#12131F', Colors.surface]}
+                    style={styles.playlistArtBox}
+                  >
+                    {coverUri ? (
+                      <StudioImage source={{ uri: coverUri }} style={styles.playlistBgArt} contentFit="cover" />
+                    ) : null}
+                    <View style={styles.playlistArtOverlay} />
+                    <View style={styles.playlistIconBadge}>
+                      <Feather name="list" size={20} color={Colors.accentWhite} />
+                    </View>
+                    <View style={styles.playlistCountPill}>
+                      <Text style={styles.playlistCountText}>{pl.songs.length}</Text>
+                    </View>
+                  </LinearGradient>
+                  <Text style={styles.playlistTitle} numberOfLines={1}>
+                    {pl.name}
+                  </Text>
+                  <Text style={styles.playlistSub} numberOfLines={1}>
+                    {pl.songs.length} {pl.songs.length === 1 ? 'song' : 'songs'} · Synced
+                  </Text>
+                </TactilePressable>
+              );
+            })}
+
+            {/* Create New Playlist Card */}
+            <TactilePressable
+              onPress={() => {
+                setPlaylistNameDraft('');
+                setNewPlaylistModalOpen(true);
+              }}
+              style={styles.playlistCard}
+              accessibilityRole="button"
+              accessibilityLabel="Create new playlist"
+            >
+              <View style={[styles.playlistArtBox, styles.newPlaylistArtBox]}>
+                <View style={styles.playlistIconBadge}>
+                  <Feather name="plus" size={22} color={Colors.accentWhite} />
+                </View>
+              </View>
+              <Text style={styles.playlistTitle} numberOfLines={1}>
+                New playlist
+              </Text>
+              <Text style={styles.playlistSub} numberOfLines={1}>
+                Tap to create
               </Text>
             </TactilePressable>
           </ScrollView>
@@ -863,6 +936,164 @@ export function YouScreen() {
               })
             )}
           </ScrollView>
+        </ModalSafeContainer>
+      </Modal>
+
+      {/* CUSTOM PLAYLIST DETAIL MODAL */}
+      <Modal
+        visible={Boolean(activePlaylist)}
+        animationType="slide"
+        transparent={false}
+        statusBarTranslucent
+        navigationBarTranslucent
+        onRequestClose={() => setActivePlaylistId(null)}
+      >
+        <ModalSafeContainer style={styles.modalRoot}>
+          <View style={styles.modalHeader}>
+            <Pressable
+              onPress={() => setActivePlaylistId(null)}
+              style={styles.modalBackBtn}
+              hitSlop={8}
+            >
+              <Feather name="arrow-left" size={20} color={Colors.textPrimary} />
+            </Pressable>
+            <Text style={styles.modalTitle} numberOfLines={1}>
+              {activePlaylist?.name || 'Playlist'}
+            </Text>
+            {activePlaylist && activePlaylist.songs.length > 0 ? (
+              <Pressable
+                onPress={() => {
+                  const first = activePlaylist.songs[0];
+                  const queue = activePlaylist.songs;
+                  setActivePlaylistId(null);
+                  playMusicTrack(first, queue, true);
+                }}
+                style={styles.playAllBtn}
+              >
+                <Feather name="play" size={12} color={Colors.background} />
+                <Text style={styles.playAllText}>Play</Text>
+              </Pressable>
+            ) : (
+              <View style={{ width: 52 }} />
+            )}
+          </View>
+
+          <ScrollView contentContainerStyle={styles.modalListContent}>
+            {!activePlaylist || activePlaylist.songs.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Feather name="music" size={26} color={Colors.textMuted} />
+                <Text style={styles.emptyTitle}>Empty playlist</Text>
+                <Text style={styles.emptySub}>
+                  Tap the 3-dot menu on any song in Music to add tracks to this playlist.
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    setActivePlaylistId(null);
+                    setActiveTab('music');
+                  }}
+                  style={styles.emptyPrimaryBtn}
+                >
+                  <Text style={styles.emptyPrimaryText}>Browse Music</Text>
+                </Pressable>
+              </View>
+            ) : (
+              activePlaylist.songs.map((song) => (
+                <Pressable
+                  key={`pl-${activePlaylist.id}-${song.id}`}
+                  onPress={() => {
+                    setActivePlaylistId(null);
+                    playMusicTrack(song, activePlaylist.songs, true);
+                  }}
+                  style={({ pressed }) => [styles.listRow, pressed && styles.rowPressed]}
+                >
+                  <StudioImage source={{ uri: song.thumbnail }} style={styles.listThumb} contentFit="cover" />
+                  <View style={styles.listMeta}>
+                    <Text style={styles.listTitle} numberOfLines={1}>
+                      {song.title}
+                    </Text>
+                    <Text style={styles.listSub} numberOfLines={1}>
+                      {song.artist}{song.duration ? ` · ${song.duration}` : ''}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      removeSongFromPlaylist(activePlaylist.id, song.id);
+                    }}
+                    hitSlop={8}
+                    style={{ padding: 6 }}
+                  >
+                    <Feather name="x" size={16} color={Colors.textMuted} />
+                  </Pressable>
+                </Pressable>
+              ))
+            )}
+
+            {activePlaylist ? (
+              <Pressable
+                onPress={async () => {
+                  const idToDel = activePlaylist.id;
+                  setActivePlaylistId(null);
+                  await deletePlaylist(idToDel);
+                }}
+                style={styles.deletePlaylistBtn}
+              >
+                <Feather name="trash-2" size={15} color={Colors.accentRed} />
+                <Text style={styles.deletePlaylistText}>Delete playlist</Text>
+              </Pressable>
+            ) : null}
+          </ScrollView>
+        </ModalSafeContainer>
+      </Modal>
+
+      {/* CREATE NEW PLAYLIST MODAL */}
+      <Modal
+        visible={newPlaylistModalOpen}
+        transparent
+        statusBarTranslucent
+        navigationBarTranslucent
+        animationType="fade"
+        onRequestClose={() => setNewPlaylistModalOpen(false)}
+      >
+        <ModalSafeContainer style={styles.newPlaylistBackdrop}>
+          <Pressable
+            style={styles.newPlaylistHit}
+            onPress={() => setNewPlaylistModalOpen(false)}
+          >
+            <Pressable style={styles.newPlaylistCard} onPress={(e) => e.stopPropagation()}>
+              <Text style={styles.emptyTitle}>New Playlist</Text>
+              <TextInput
+                value={playlistNameDraft}
+                onChangeText={setPlaylistNameDraft}
+                placeholder="Night Drive, Desi Lo-Fi..."
+                placeholderTextColor={Colors.textMuted}
+                maxLength={60}
+                autoFocus
+                style={[styles.newPlaylistInput, WebInputReset]}
+                onSubmitEditing={async () => {
+                  const created = await createPlaylist(playlistNameDraft);
+                  if (created) setNewPlaylistModalOpen(false);
+                }}
+              />
+              <View style={styles.newPlaylistBtnRow}>
+                <Pressable
+                  onPress={() => setNewPlaylistModalOpen(false)}
+                  style={styles.clearBtn}
+                >
+                  <Text style={styles.clearBtnText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  onPress={async () => {
+                    const created = await createPlaylist(playlistNameDraft);
+                    if (created) setNewPlaylistModalOpen(false);
+                  }}
+                  style={styles.playAllBtn}
+                >
+                  <Text style={styles.playAllText}>Create</Text>
+                </Pressable>
+              </View>
+            </Pressable>
+          </Pressable>
         </ModalSafeContainer>
       </Modal>
     </View>
@@ -1311,5 +1542,61 @@ const styles = StyleSheet.create({
   demoStatusText: {
     fontFamily: Fonts.bodySemiBold,
     fontSize: 11,
+  },
+  newPlaylistArtBox: {
+    backgroundColor: Colors.surface,
+    borderStyle: 'dashed',
+    borderWidth: 1,
+    borderColor: Colors.hairlineStrong,
+  },
+  deletePlaylistBtn: {
+    marginTop: 14,
+    height: 42,
+    borderRadius: Radii.md,
+    borderWidth: HairlineWidth,
+    borderColor: 'rgba(242, 184, 181, 0.25)',
+    backgroundColor: 'rgba(95, 27, 27, 0.22)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  deletePlaylistText: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 13.5,
+    color: Colors.accentRed,
+  },
+  newPlaylistBackdrop: {
+    backgroundColor: 'rgba(0,0,0,0.74)',
+  },
+  newPlaylistHit: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: Spacing.lg,
+  },
+  newPlaylistCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radii.xl,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    padding: Spacing.xl,
+    gap: 14,
+  },
+  newPlaylistInput: {
+    height: 44,
+    borderRadius: Radii.md,
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    paddingHorizontal: 14,
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 14.5,
+    color: Colors.textPrimary,
+  },
+  newPlaylistBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 10,
   },
 });

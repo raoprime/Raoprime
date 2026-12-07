@@ -1,5 +1,15 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  PanResponder,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as WebBrowser from 'expo-web-browser';
@@ -7,13 +17,16 @@ import { BrandAssets, CURATED_YT_MUSIC_FALLBACK, STEMS_META } from '../constants
 import { useApp } from '../context/app-context';
 import { useAudioStudio } from '../context/audio-context';
 import { useArtistLibrary } from '../hooks/use-artist-library';
-import { Colors, Fonts, HairlineWidth, Radii, Spacing } from '../theme';
+import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
+import type { YouTubeMusicAlbum, YouTubeMusicSong } from '../types/raoprime';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import {
   formatDurationSeconds,
   formatHighlightedPlays,
   getMusicCatalogFromFeed,
 } from '../utils/message-helpers';
+import { AlbumDetailModal } from '../components/album-detail-modal';
+import { SongActionSheet } from '../components/song-action-sheet';
 import { StudioImage } from '../components/studio-image';
 import { AnimatedWaveform, HairlineDivider, TactilePressable } from '../components/ui-primitives';
 
@@ -65,6 +78,9 @@ export function MusicScreen() {
 
   const { savedTrackIds, toggleSavedTrack, likedSongs, toggleLikedSong } = useArtistLibrary(chatId);
   const [activeSection, setActiveSection] = useState<MusicTabKey>('all');
+  const [filterQuery, setFilterQuery] = useState('');
+  const [selectedAlbum, setSelectedAlbum] = useState<YouTubeMusicAlbum | null>(null);
+  const [menuSong, setMenuSong] = useState<YouTubeMusicSong | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [scrubWidth, setScrubWidth] = useState(1);
   const [dragPct, setDragPct] = useState<number | null>(null);
@@ -93,7 +109,14 @@ export function MusicScreen() {
     musicMostPlayed.length > 0
       ? musicMostPlayed
       : CURATED_YT_MUSIC_FALLBACK.filter((s) => s.plays >= 1000).sort((a, b) => b.plays - a.plays);
-  const visibleSongs = activeSection === 'popular' ? topYtmSongs : allYtmSongs;
+  const visibleSongs = useMemo(() => {
+    const base = activeSection === 'popular' ? topYtmSongs : allYtmSongs;
+    const q = filterQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (s) => s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q),
+    );
+  }, [activeSection, allYtmSongs, filterQuery, topYtmSongs]);
   const spotlightSong = topYtmSongs[0] || allYtmSongs[0];
   const likedIdSet = useMemo(() => new Set(likedSongs.map((s) => s.id)), [likedSongs]);
 
@@ -141,19 +164,8 @@ export function MusicScreen() {
     currentMusicSong?.id === spotlightSong?.id &&
     isPlaying;
 
-  return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing || youtubeLoading}
-          onRefresh={handleManualSync}
-          tintColor={Colors.accentWhite}
-        />
-      }
-    >
+  const TopHeaderAndChips = (
+    <View style={{ gap: Spacing.md }}>
       {/* Clean Page Header with Live Sync Action */}
       <View style={styles.header}>
         <View style={styles.headerTextCol}>
@@ -214,122 +226,215 @@ export function MusicScreen() {
           );
         })}
       </ScrollView>
+    </View>
+  );
 
-      {/* ALL / POPULAR SONG CATALOGUE */}
-      {activeSection === 'all' || activeSection === 'popular' ? (
-        <View style={styles.sectionBlock}>
-          {activeSection === 'all' && spotlightSong ? (
-            <TactilePressable
-              scaleTo={0.985}
-              onPress={() => {
-                if (playerMode === 'music' && currentMusicSong?.id === spotlightSong.id) {
-                  setFullPlayerOpen(true);
-                } else {
-                  playMusicTrack(spotlightSong, visibleSongs, true);
-                }
-              }}
-              style={styles.spotlightCard}
-              accessibilityRole="button"
-              accessibilityLabel={`Play ${spotlightSong.title}`}
-            >
-              <StudioImage source={{ uri: spotlightSong.thumbnail }} style={styles.spotlightArt} contentFit="cover" />
-              <View style={styles.spotlightMeta}>
-                <Text style={styles.spotlightEyebrow}>FEATURED TRACK</Text>
-                <Text style={styles.spotlightTitle} numberOfLines={1}>
-                  {spotlightSong.title}
-                </Text>
-                <Text style={styles.spotlightSub} numberOfLines={1}>
-                  {spotlightSong.artist}
-                  {formatHighlightedPlays(spotlightSong.plays, spotlightSong.showPlays)
-                    ? ` · ${formatHighlightedPlays(spotlightSong.plays, spotlightSong.showPlays)}`
-                    : spotlightSong.duration
-                      ? ` · ${spotlightSong.duration}`
-                      : ''}
-                </Text>
-              </View>
-              <View style={styles.spotlightPlayCircle}>
-                {isSpotlightPlaying ? (
-                  <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={13} />
-                ) : (
-                  <Feather name="play" size={16} color={Colors.accentWhite} />
-                )}
-              </View>
-            </TactilePressable>
+  if (activeSection === 'all' || activeSection === 'popular') {
+    const songsHeader = (
+      <View style={styles.sectionBlock}>
+        {TopHeaderAndChips}
+
+        {/* Inline Catalog Search Filter */}
+        <View style={styles.searchFilterWrap}>
+          <Feather name="search" size={15} color={Colors.textMuted} />
+          <TextInput
+            value={filterQuery}
+            onChangeText={setFilterQuery}
+            placeholder="Filter songs or artists..."
+            placeholderTextColor={Colors.textMuted}
+            style={[styles.searchFilterInput, WebInputReset]}
+            returnKeyType="search"
+          />
+          {filterQuery.length > 0 ? (
+            <Pressable onPress={() => setFilterQuery('')} hitSlop={8}>
+              <Feather name="x" size={15} color={Colors.textSecondary} />
+            </Pressable>
           ) : null}
-
-          <View style={styles.listSectionHeader}>
-            <Text style={styles.sectionTitle}>
-              {activeSection === 'popular' ? 'Popular Songs' : 'Songs'}
-            </Text>
-            <Text style={styles.countMeta}>{visibleSongs.length} tracks</Text>
-          </View>
-
-          <View style={styles.songList}>
-            {visibleSongs.map((song, idx) => {
-              const playsLabel = formatHighlightedPlays(song.plays, song.showPlays);
-              const isCurrent = playerMode === 'music' && currentMusicSong?.id === song.id;
-              const isLiked = likedIdSet.has(song.id);
-              return (
-                <View key={song.id}>
-                  {idx > 0 ? <HairlineDivider insetHorizontal={70} /> : null}
-                  <Pressable
-                    onPress={() => {
-                      if (isCurrent) {
-                        setFullPlayerOpen(true);
-                      } else {
-                        playMusicTrack(song, visibleSongs, true);
-                      }
-                    }}
-                    style={({ pressed }) => [styles.songRow, pressed && styles.rowPressed]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Play ${song.title}`}
-                  >
-                    <View style={styles.songArtWrap}>
-                      <StudioImage source={{ uri: song.thumbnail }} style={styles.songArt} contentFit="cover" />
-                      {isCurrent && isPlaying ? (
-                        <View style={styles.artOverlay}>
-                          <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={11} />
-                        </View>
-                      ) : null}
-                    </View>
-
-                    <View style={styles.songMeta}>
-                      <Text
-                        style={[styles.songTitle, isCurrent && { color: Colors.accentBlue }]}
-                        numberOfLines={1}
-                      >
-                        {song.title}
-                      </Text>
-                      <Text style={styles.songSub} numberOfLines={1}>
-                        {song.artist}
-                        {playsLabel ? ` · ${playsLabel}` : song.duration ? ` · ${song.duration}` : ''}
-                      </Text>
-                    </View>
-
-                    <Pressable
-                      onPress={async (e) => {
-                        e.stopPropagation();
-                        const added = await toggleLikedSong(song);
-                        showToast(added ? `Added ${song.title} to Liked Music` : `Removed from Liked Music`);
-                      }}
-                      hitSlop={10}
-                      style={styles.heartBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Like ${song.title}`}
-                    >
-                      <Feather
-                        name="heart"
-                        size={17}
-                        color={isLiked ? Colors.ytRed : Colors.textMuted}
-                      />
-                    </Pressable>
-                  </Pressable>
-                </View>
-              );
-            })}
-          </View>
         </View>
-      ) : null}
+
+        {activeSection === 'all' && !filterQuery.trim() && spotlightSong ? (
+          <TactilePressable
+            scaleTo={0.985}
+            onPress={() => {
+              if (playerMode === 'music' && currentMusicSong?.id === spotlightSong.id) {
+                setFullPlayerOpen(true);
+              } else {
+                playMusicTrack(spotlightSong, visibleSongs, true);
+              }
+            }}
+            style={styles.spotlightCard}
+            accessibilityRole="button"
+            accessibilityLabel={`Play ${spotlightSong.title}`}
+          >
+            <StudioImage source={{ uri: spotlightSong.thumbnail }} style={styles.spotlightArt} contentFit="cover" />
+            <View style={styles.spotlightMeta}>
+              <Text style={styles.spotlightEyebrow}>FEATURED TRACK</Text>
+              <Text style={styles.spotlightTitle} numberOfLines={1}>
+                {spotlightSong.title}
+              </Text>
+              <Text style={styles.spotlightSub} numberOfLines={1}>
+                {spotlightSong.artist}
+                {formatHighlightedPlays(spotlightSong.plays, spotlightSong.showPlays)
+                  ? ` · ${formatHighlightedPlays(spotlightSong.plays, spotlightSong.showPlays)}`
+                  : spotlightSong.duration
+                    ? ` · ${spotlightSong.duration}`
+                    : ''}
+              </Text>
+            </View>
+            <View style={styles.spotlightPlayCircle}>
+              {isSpotlightPlaying ? (
+                <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={13} />
+              ) : (
+                <Feather name="play" size={16} color={Colors.accentWhite} />
+              )}
+            </View>
+          </TactilePressable>
+        ) : null}
+
+        <View style={styles.listSectionHeader}>
+          <Text style={styles.sectionTitle}>
+            {activeSection === 'popular' ? 'Popular Songs' : 'Songs'}
+          </Text>
+          <Text style={styles.countMeta}>{visibleSongs.length} tracks</Text>
+        </View>
+      </View>
+    );
+
+    return (
+      <View style={styles.root}>
+        <FlatList
+          data={visibleSongs}
+          keyExtractor={(item, index) => `${item.id}-${index}`}
+          ListHeaderComponent={songsHeader}
+          ListHeaderComponentStyle={{ marginBottom: 8 }}
+          ListEmptyComponent={
+            <View style={styles.emptyBox}>
+              <Feather name="music" size={22} color={Colors.textMuted} />
+              <Text style={styles.emptyText}>No songs match "{filterQuery}"</Text>
+            </View>
+          }
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={16}
+          maxToRenderPerBatch={14}
+          windowSize={9}
+          removeClippedSubviews
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing || youtubeLoading}
+              onRefresh={handleManualSync}
+              tintColor={Colors.accentWhite}
+            />
+          }
+          renderItem={({ item: song, index: idx }) => {
+            const playsLabel = formatHighlightedPlays(song.plays, song.showPlays);
+            const isCurrent = playerMode === 'music' && currentMusicSong?.id === song.id;
+            const isLiked = likedIdSet.has(song.id);
+            const isFirst = idx === 0;
+            const isLast = idx === visibleSongs.length - 1;
+            return (
+              <View
+                style={[
+                  styles.virtualRowShell,
+                  isFirst && styles.virtualRowFirst,
+                  isLast && styles.virtualRowLast,
+                ]}
+              >
+                {idx > 0 ? <HairlineDivider insetHorizontal={70} /> : null}
+                <Pressable
+                  onPress={() => {
+                    if (isCurrent) {
+                      setFullPlayerOpen(true);
+                    } else {
+                      playMusicTrack(song, visibleSongs, true);
+                    }
+                  }}
+                  style={({ pressed }) => [styles.songRow, pressed && styles.rowPressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Play ${song.title}`}
+                >
+                  <View style={styles.songArtWrap}>
+                    <StudioImage source={{ uri: song.thumbnail }} style={styles.songArt} contentFit="cover" />
+                    {isCurrent && isPlaying ? (
+                      <View style={styles.artOverlay}>
+                        <AnimatedWaveform playing color={Colors.accentWhite} maxHeight={11} />
+                      </View>
+                    ) : null}
+                  </View>
+
+                  <View style={styles.songMeta}>
+                    <Text
+                      style={[styles.songTitle, isCurrent && { color: Colors.accentBlue }]}
+                      numberOfLines={1}
+                    >
+                      {song.title}
+                    </Text>
+                    <Text style={styles.songSub} numberOfLines={1}>
+                      {song.artist}
+                      {playsLabel ? ` · ${playsLabel}` : song.duration ? ` · ${song.duration}` : ''}
+                    </Text>
+                  </View>
+
+                  <Pressable
+                    onPress={async (e) => {
+                      e.stopPropagation();
+                      const added = await toggleLikedSong(song);
+                      showToast(added ? `Added ${song.title} to Liked Music` : 'Removed from Liked Music');
+                    }}
+                    hitSlop={10}
+                    style={styles.heartBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Like ${song.title}`}
+                  >
+                    <Feather
+                      name="heart"
+                      size={17}
+                      color={isLiked ? Colors.ytRed : Colors.textMuted}
+                    />
+                  </Pressable>
+
+                  <Pressable
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      setMenuSong(song);
+                    }}
+                    hitSlop={10}
+                    style={styles.heartBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Options for ${song.title}`}
+                  >
+                    <Feather name="more-vertical" size={16} color={Colors.textSecondary} />
+                  </Pressable>
+                </Pressable>
+              </View>
+            );
+          }}
+        />
+        <SongActionSheet song={menuSong} onClose={() => setMenuSong(null)} />
+        <AlbumDetailModal
+          album={selectedAlbum}
+          fallbackSongs={allYtmSongs}
+          onClose={() => setSelectedAlbum(null)}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.root}>
+    <ScrollView
+      style={styles.root}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing || youtubeLoading}
+          onRefresh={handleManualSync}
+          tintColor={Colors.accentWhite}
+        />
+      }
+    >
+      {TopHeaderAndChips}
 
       {/* ALBUMS VIEW */}
       {activeSection === 'albums' ? (
@@ -345,27 +450,10 @@ export function MusicScreen() {
                 <TactilePressable
                   key={alb.browseId}
                   scaleTo={0.985}
-                  onPress={() => {
-                    const albumTracks =
-                      alb.tracks && alb.tracks.length > 0 ? alb.tracks : allYtmSongs;
-                    const first = alb.tracks?.[0];
-                    if (first) {
-                      playMusicTrack(
-                        {
-                          ...first,
-                          thumbnail: first.thumbnail || alb.thumbnail,
-                          album: alb.title,
-                        },
-                        albumTracks,
-                        true,
-                      );
-                    } else {
-                      WebBrowser.openBrowserAsync(alb.ytMusicUrl).catch(() => {});
-                    }
-                  }}
+                  onPress={() => setSelectedAlbum(alb)}
                   style={styles.albumCard}
                   accessibilityRole="button"
-                  accessibilityLabel={`Play album ${alb.title}`}
+                  accessibilityLabel={`Open album ${alb.title}`}
                 >
                   <StudioImage source={{ uri: alb.thumbnail }} style={styles.albumArt} contentFit="cover" />
                   <View style={styles.albumInfo}>
@@ -602,6 +690,13 @@ export function MusicScreen() {
         </View>
       ) : null}
     </ScrollView>
+    <SongActionSheet song={menuSong} onClose={() => setMenuSong(null)} />
+    <AlbumDetailModal
+      album={selectedAlbum}
+      fallbackSongs={allYtmSongs}
+      onClose={() => setSelectedAlbum(null)}
+    />
+    </View>
   );
 }
 
@@ -1015,5 +1110,42 @@ const styles = StyleSheet.create({
   stemChipTextActive: {
     fontFamily: Fonts.bodySemiBold,
     color: Colors.background,
+  },
+  searchFilterWrap: {
+    marginHorizontal: Spacing.lg,
+    height: 40,
+    borderRadius: Radii.md,
+    backgroundColor: Colors.surface,
+    borderWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  searchFilterInput: {
+    flex: 1,
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 13.5,
+    color: Colors.textPrimary,
+  },
+  virtualRowShell: {
+    marginHorizontal: Spacing.lg,
+    backgroundColor: Colors.surface,
+    borderLeftWidth: HairlineWidth,
+    borderRightWidth: HairlineWidth,
+    borderColor: Colors.hairline,
+  },
+  virtualRowFirst: {
+    borderTopWidth: HairlineWidth,
+    borderTopLeftRadius: Radii.lg,
+    borderTopRightRadius: Radii.lg,
+    overflow: 'hidden',
+  },
+  virtualRowLast: {
+    borderBottomWidth: HairlineWidth,
+    borderBottomLeftRadius: Radii.lg,
+    borderBottomRightRadius: Radii.lg,
+    overflow: 'hidden',
   },
 });

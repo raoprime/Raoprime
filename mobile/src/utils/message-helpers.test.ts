@@ -12,7 +12,9 @@ import {
   getMusicCatalogFromFeed,
   isShortVideoItem,
   mergeChatMessages,
+  mergePlaylistCollections,
   normalizeUsername,
+  parseDeepLinkTarget,
   parseRoomCodeInput,
   resolveChatAttachment,
   searchMediaCatalog,
@@ -262,5 +264,56 @@ describe('Raoprime Ecosystem Mobile Helpers', () => {
       ],
     });
     expect(ytm.musicSongs.map((m) => m.id)).toEqual(['3XoWYQwEy7w']);
+  });
+
+  test('parses deep link URLs for tracks, videos, shorts, and chat rooms reliably', () => {
+    expect(parseDeepLinkTarget('raoprime://track/3XoWYQwEy7w')).toEqual({
+      tab: 'music',
+      trackId: '3XoWYQwEy7w',
+    });
+    expect(parseDeepLinkTarget('raoprime://video/abc12345')).toEqual({
+      videoId: 'abc12345',
+    });
+    expect(parseDeepLinkTarget('raoprime://short/xyz98765')).toEqual({
+      shortId: 'xyz98765',
+    });
+    expect(parseDeepLinkTarget('https://raoprime.onrender.com/?chat=arjun_beats&tab=chat')).toEqual({
+      chatId: 'arjun_beats',
+      tab: 'chat',
+    });
+    expect(parseDeepLinkTarget('')).toEqual({});
+  });
+
+  test('merges local and cloud playlist collections without duplicating playlists or songs', () => {
+    const local = [
+      {
+        id: 'pl_1',
+        name: 'Night Drive',
+        songs: [{ id: 's1' }, { id: 's2' }],
+        createdAt: '2026-12-06T10:00:00Z',
+        updatedAt: '2026-12-07T10:00:00Z',
+      },
+    ];
+    const remote = [
+      {
+        id: 'pl_1',
+        name: 'Night Drive Updated',
+        songs: [{ id: 's2' }, { id: 's3' }],
+        createdAt: '2026-12-06T10:00:00Z',
+        updatedAt: '2026-12-07T12:00:00Z',
+      },
+      {
+        id: 'pl_2',
+        name: 'Studio Cuts',
+        songs: [{ id: 's4' }],
+        createdAt: '2026-12-06T08:00:00Z',
+        updatedAt: '2026-12-06T08:00:00Z',
+      },
+    ];
+    const merged = mergePlaylistCollections(local, remote);
+    expect(merged).toHaveLength(2);
+    const p1 = merged.find((p) => p.id === 'pl_1')!;
+    expect(p1.name).toBe('Night Drive Updated');
+    expect(p1.songs.map((s) => s.id)).toEqual(['s2', 's3', 's1']);
   });
 });

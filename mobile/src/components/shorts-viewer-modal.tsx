@@ -5,6 +5,7 @@ import {
   Modal,
   PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -18,6 +19,7 @@ import { useApp } from '../context/app-context';
 import { Colors, Fonts, HairlineWidth, Radii, Spacing, WebInputReset } from '../theme';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { formatHighlightedViews, splitYoutubeFeed } from '../utils/message-helpers';
+import { CommentsPanel } from './comments-drawer';
 import { EmbedVideoFrame } from './embed-video-frame';
 import { StudioImage } from './studio-image';
 import { HairlineDivider, ModalSafeContainer } from './ui-primitives';
@@ -45,6 +47,19 @@ export function ShortsViewerModal() {
   const { height: winHeight } = useWindowDimensions();
   const [measuredHeight, setMeasuredHeight] = useState(0);
   const [muted, setMuted] = useState(false);
+  const [commentsShortId, setCommentsShortId] = useState<string | null>(null);
+
+  const setActiveShortIdxRef = useRef(setActiveShortIndex);
+  setActiveShortIdxRef.current = setActiveShortIndex;
+  const viewabilityConfigRef = useRef({ itemVisiblePercentThreshold: 75 });
+  const onViewableItemsChangedRef = useRef(
+    ({ viewableItems }: { viewableItems: Array<{ index?: number | null; isViewable?: boolean }> }) => {
+      const top = viewableItems[0];
+      if (top && typeof top.index === 'number') {
+        setActiveShortIdxRef.current(top.index);
+      }
+    },
+  );
 
   const dismissY = useRef(new Animated.Value(0)).current;
   const closeShortsRef = useRef(() => setActiveShortIndex(null));
@@ -166,6 +181,8 @@ export function ShortsViewerModal() {
             disableIntervalMomentum
             showsVerticalScrollIndicator={false}
             decelerationRate="fast"
+            viewabilityConfig={viewabilityConfigRef.current}
+            onViewableItemsChanged={onViewableItemsChangedRef.current}
             onMomentumScrollEnd={(e) => {
               const idx = Math.round(e.nativeEvent.contentOffset.y / slideHeight);
               if (idx >= 0 && idx < shorts.length) {
@@ -229,6 +246,16 @@ export function ShortsViewerModal() {
                       </Pressable>
 
                       <Pressable
+                        onPress={() => setCommentsShortId(item.id)}
+                        style={styles.railBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel="Comments on Short"
+                      >
+                        <Feather name="message-square" size={18} color={Colors.accentWhite} />
+                        <Text style={styles.railLbl}>Notes</Text>
+                      </Pressable>
+
+                      <Pressable
                         onPress={() => {
                           setActiveShortIndex(null);
                           setActiveTab('chat');
@@ -244,7 +271,7 @@ export function ShortsViewerModal() {
                       <Pressable
                         onPress={async () => {
                           triggerSelectionHaptic();
-                          await Clipboard.setStringAsync(`https://www.youtube.com/shorts/${item.id}`);
+                          await Clipboard.setStringAsync(`raoprime://short/${item.id}`);
                           showToast('Copied Short link');
                         }}
                         style={styles.railBtn}
@@ -306,6 +333,23 @@ export function ShortsViewerModal() {
           />
         </View>
         </Animated.View>
+
+        {commentsShortId ? (
+          <View style={styles.commentsDrawerOverlay}>
+            <Pressable style={{ flex: 1 }} onPress={() => setCommentsShortId(null)} />
+            <View style={styles.commentsDrawerCard}>
+              <View style={styles.commentsDrawerHead}>
+                <Text style={styles.clipsLabel}>Short Discussion</Text>
+                <Pressable onPress={() => setCommentsShortId(null)} hitSlop={8}>
+                  <Feather name="x" size={19} color={Colors.textPrimary} />
+                </Pressable>
+              </View>
+              <ScrollView showsVerticalScrollIndicator={false} style={{ maxHeight: 360 }}>
+                <CommentsPanel mediaId={commentsShortId} />
+              </ScrollView>
+            </View>
+          </View>
+        ) : null}
       </ModalSafeContainer>
     </Modal>
   );
@@ -466,5 +510,28 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     ...WebInputReset,
+  },
+  commentsDrawerOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(0,0,0,0.68)',
+    justifyContent: 'flex-end',
+  },
+  commentsDrawerCard: {
+    backgroundColor: Colors.surface,
+    borderTopLeftRadius: Radii.xl,
+    borderTopRightRadius: Radii.xl,
+    borderTopWidth: HairlineWidth,
+    borderColor: Colors.hairlineStrong,
+    padding: Spacing.lg,
+    gap: 10,
+  },
+  commentsDrawerHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
 });

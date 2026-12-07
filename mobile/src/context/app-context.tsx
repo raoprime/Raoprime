@@ -28,6 +28,7 @@ import {
   type PickedUploadFile,
   reactToMessage,
   registerUserAccount,
+  saveAuthLibrary,
   sendChatHeartbeat,
   sendChatMessage,
   sendTypingStatus,
@@ -36,6 +37,11 @@ import {
   updateSupportTicketStatus,
   uploadChatFileChunked,
 } from '../services/api';
+import {
+  getArtistLibrarySnapshot,
+  replaceArtistLibraryFromCloud,
+  subscribeLibraryMutations,
+} from '../hooks/use-artist-library';
 import { AppStorage } from '../services/storage';
 import {
   RaoprimeSocketClient,
@@ -55,14 +61,20 @@ import type {
   ServerEndpointState,
   ServerMode,
   SupportTicketRecord,
+  UserCloudLibrary,
+  UserPlaylist,
   UserProfile,
   YouTubeFeedResponse,
+  YouTubeMusicSong,
   YouTubeVideoItem,
 } from '../types/raoprime';
 import {
   appendUniqueMessage,
   mergeChatMessages,
+  mergePlaylistCollections,
+  parseDeepLinkTarget,
   parseRoomCodeInput,
+  splitYoutubeFeed,
 } from '../utils/message-helpers';
 import { setHapticsEnabled, triggerSuccessHaptic } from '../utils/haptics';
 
@@ -77,6 +89,7 @@ interface AppContextValue {
   switchRoom: (rawRoomInput: string) => Promise<{ ok: boolean; error?: string; chatId?: string }>;
   profile: UserProfile;
   authUser: AuthUser | null;
+  authToken: string | null;
   isAuthSheetOpen: boolean;
   setAuthSheetOpen: (open: boolean) => void;
   checkUsernameAvailability: (username: string) => Promise<{ available: boolean; normalized: string; reason?: string }>;
@@ -100,7 +113,8 @@ interface AppContextValue {
   wsStatus: WsConnectionStatus;
   isServerOnline: boolean;
   refreshChat: () => Promise<void>;
-  sendText: (text: string, replyTo?: ReplyQuote) => Promise<{ ok: boolean; error?: string }>;
+  sendText: (text: string, replyTo?: ReplyQuote) => Promise<{ ok: boolean; queued?: boolean; error?: string }>;
+  retryOutboxMessage: (messageId: string) => Promise<void>;
   sendAttachment: (
     file: PickedUploadFile,
     onProgress?: (fraction: number) => void,
@@ -160,6 +174,13 @@ interface AppContextValue {
   playbackHistory: MediaHistoryItem[];
   recordHistoryItem: (item: Omit<MediaHistoryItem, 'playedAt'>) => Promise<void>;
   clearPlaybackHistory: () => Promise<void>;
+  playlists: UserPlaylist[];
+  createPlaylist: (name: string, initialSong?: YouTubeMusicSong) => Promise<UserPlaylist | null>;
+  addSongToPlaylist: (playlistId: string, song: YouTubeMusicSong) => Promise<boolean>;
+  removeSongFromPlaylist: (playlistId: string, songId: string) => Promise<void>;
+  deletePlaylist: (playlistId: string) => Promise<void>;
+  pendingDeepTrackId: string | null;
+  clearPendingDeepTrackId: () => void;
   checkAppUpdate: (manual?: boolean) => Promise<void>;
   installAppUpdate: () => Promise<void>;
   preferences: AppPreferences;
@@ -232,6 +253,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [activeShortIndex, setActiveShortIndex] = useState<number | null>(null);
   const [activeStoryIndex, setActiveStoryIndex] = useState<number | null>(null);
   const [playbackHistory, setPlaybackHistory] = useState<MediaHistoryItem[]>([]);
+  const [playlists, setPlaylists] = useState<UserPlaylist[]>([]);
+  const [pendingDeepTrackId, setPendingDeepTrackId] = useState<string | null>(null);
+  const [pendingDeepMedia, setPendingDeepMedia] = useState<{ videoId?: string; shortId?: string } | null>(null);
+  const outboxRef = useRef<ChatMessage[]>([]);
+  const flushingOutboxRef = useRef(false);
+  const authTokenRef = useRef<string | null>(null);
+  const librarySyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const likedVideoIdsRef = useRef<string[]>([]);
+  const subscribedRef = useRef(false);
+  const historyRef = useRef<MediaHistoryItem[]>([]);
+  const playlistsRef = useRef<UserPlaylist[]>([]);
   const [preferences, setPreferences] = useState<AppPreferences>({
     hapticsEnabled: true,
     autoPlayNextStem: true,
@@ -251,6 +283,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const wsClientRef = useRef<RaoprimeSocketClient | null>(null);
   const chatIdRef = useRef(chatId);
   chatIdRef.current = chatId;
+  authTokenRef.current = authToken;
+  likedVideoIdsRef.current = likedVideoIds;
+  subscribedRef.current = subscribedToChannel;
+  historyRef.current = playbackHistory;
+  playlistsRef.current = playlists;
   const serverUrlRef = useRef(serverState.resolvedUrl);
   serverUrlRef.current = serverState.resolvedUrl;
   const activeTabRef = useRef<AppTabKey>(activeTab);
@@ -372,32 +409,27 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       let initialUrlParams: { chat?: string; tab?: AppTabKey; baseUrl?: string } = {};
 
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const sp = new URLSearchParams(window.location.search);
-        const paramRoom = parseRoomCodeInput(
-          sp.get('chat') || sp.get('chatId') || sp.get('room') || '',
-        );
-        const paramTab = sp.get('tab');
-        const paramApi = sp.get('api');
-        if (paramRoom) initialUrlParams.chat = paramRoom;
-        if (
-          paramTab === 'home' ||
-          paramTab === 'music' ||
-          paramTab === 'chat' ||
-          paramTab === 'demo' ||
-          paramTab === 'you'
-        ) {
-          initialUrlParams.tab = paramTab;
+        const parsed = parseDeepLinkTarget(window.location.href);
+        initialUrlParams = {
+          chat: parsed.chatId,
+          tab: parsed.tab,
+          baseUrl: parsed.baseUrl,
+        };
+        if (parsed.trackId) setPendingDeepTrackId(parsed.trackId);
+        if (parsed.videoId || parsed.shortId) {
+          setPendingDeepMedia({ videoId: parsed.videoId, shortId: parsed.shortId });
         }
-        if (paramApi) initialUrlParams.baseUrl = paramApi;
       } else {
         const deepUrl = await Linking.getInitialURL().catch(() => null);
         if (deepUrl) {
-          const parsedRoom = parseRoomCodeInput(deepUrl);
-          if (parsedRoom) initialUrlParams.chat = parsedRoom;
-          if (deepUrl.includes('chat')) initialUrlParams.tab = 'chat';
-          else if (deepUrl.includes('music') || deepUrl.includes('soundstage')) initialUrlParams.tab = 'music';
-          else if (deepUrl.includes('demo') || deepUrl.includes('submit')) initialUrlParams.tab = 'demo';
-          else if (deepUrl.includes('you') || deepUrl.includes('profile')) initialUrlParams.tab = 'you';
+          const parsed = parseDeepLinkTarget(deepUrl);
+          if (parsed.chatId) initialUrlParams.chat = parsed.chatId;
+          if (parsed.tab) initialUrlParams.tab = parsed.tab;
+          if (parsed.baseUrl) initialUrlParams.baseUrl = parsed.baseUrl;
+          if (parsed.trackId) setPendingDeepTrackId(parsed.trackId);
+          if (parsed.videoId || parsed.shortId) {
+            setPendingDeepMedia({ videoId: parsed.videoId, shortId: parsed.shortId });
+          }
         }
       }
 
@@ -415,13 +447,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ? await AppStorage.saveServerState('custom', initialUrlParams.baseUrl)
         : storedSrv;
 
-      const [storedProfile, cachedMsgs, summary, storedHistory, storedLikedVideos, storedSub] = await Promise.all([
+      const [
+        storedProfile,
+        cachedMsgs,
+        storedOutbox,
+        summary,
+        storedHistory,
+        storedLikedVideos,
+        storedSub,
+        storedPlaylists,
+      ] = await Promise.all([
         AppStorage.loadProfile(storedRoom),
         AppStorage.loadCachedMessages(storedRoom),
+        AppStorage.loadChatOutbox(storedRoom),
         AppStorage.getCacheSummary(storedRoom),
         AppStorage.loadMediaHistory(),
         AppStorage.loadLikedVideos(),
         AppStorage.loadSubscribedChannel(),
+        AppStorage.loadPlaylists(),
       ]);
 
       if (!active) return;
@@ -430,16 +473,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setAuthToken(storedAuth.token);
       }
 
+      outboxRef.current = storedOutbox;
+      setPlaylists(storedPlaylists);
+      playlistsRef.current = storedPlaylists;
       setLikedVideoIds(storedLikedVideos);
+      likedVideoIdsRef.current = storedLikedVideos;
       setSubscribedToChannel(storedSub);
+      subscribedRef.current = storedSub;
       setPlaybackHistory(storedHistory);
+      historyRef.current = storedHistory;
       setHapticsEnabled(storedPrefs.hapticsEnabled);
       setPreferences(storedPrefs);
       setCacheSummary(summary);
       setServerState(resolvedSrv);
       setChatId(storedRoom);
       setProfile(storedProfile);
-      setMessages(cachedMsgs);
+      setMessages(mergeChatMessages(cachedMsgs, storedOutbox));
       if (cachedYt) {
         hasYoutubeFeedRef.current = true;
         setYoutubeFeed(cachedYt);
@@ -456,21 +505,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Listen for runtime deep links (raoprime://chat?chat=...)
+  // Listen for runtime deep links (raoprime://track/..., video/..., chat?chat=...)
   useEffect(() => {
     const sub = Linking.addEventListener('url', ({ url }) => {
-      const nextRoom = parseRoomCodeInput(url);
-      if (nextRoom && nextRoom !== chatIdRef.current) {
-        AppStorage.setChatId(nextRoom).then((saved) => {
+      const parsed = parseDeepLinkTarget(url);
+      if (parsed.chatId && parsed.chatId !== chatIdRef.current) {
+        AppStorage.setChatId(parsed.chatId).then((saved) => {
           setChatId(saved);
           setMessages([]);
           setMessagesLoading(true);
         });
       }
-      if (url.includes('chat')) setActiveTab('chat');
-      else if (url.includes('music') || url.includes('soundstage')) setActiveTab('music');
-      else if (url.includes('demo') || url.includes('submit')) setActiveTab('demo');
-      else if (url.includes('you') || url.includes('profile')) setActiveTab('you');
+      if (parsed.tab) setActiveTab(parsed.tab);
+      if (parsed.trackId) setPendingDeepTrackId(parsed.trackId);
+      if (parsed.videoId || parsed.shortId) {
+        setPendingDeepMedia({ videoId: parsed.videoId, shortId: parsed.shortId });
+      }
     });
     return () => sub.remove();
   }, [setActiveTab]);
@@ -643,11 +693,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'Enter a valid room handle (e.g. client_abc12) or Raoprime chat URL.' };
       }
       const saved = await AppStorage.setChatId(parsed);
-      const [cachedMsgs, cachedProf] = await Promise.all([
+      const [cachedMsgs, storedOutbox, cachedProf] = await Promise.all([
         AppStorage.loadCachedMessages(saved),
+        AppStorage.loadChatOutbox(saved),
         AppStorage.loadProfile(saved),
       ]);
-      setMessages(cachedMsgs);
+      outboxRef.current = storedOutbox;
+      setMessages(mergeChatMessages(cachedMsgs, storedOutbox));
       setMessagesLoading(cachedMsgs.length === 0);
       setProfile(cachedProf);
       setSupportTickets([]);
@@ -697,8 +749,61 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [chatId, profile, serverState.resolvedUrl, showToast],
   );
 
+  const flushChatOutbox = useCallback(async () => {
+    if (flushingOutboxRef.current) return;
+    const targetRoom = chatIdRef.current;
+    const queue = outboxRef.current;
+    if (!targetRoom || queue.length === 0) return;
+
+    flushingOutboxRef.current = true;
+    try {
+      const remaining: ChatMessage[] = [];
+      for (const item of queue) {
+        try {
+          const res = await sendChatMessage(serverUrlRef.current, {
+            chatId: targetRoom,
+            text: item.text || '',
+            id: item.id,
+            replyTo: item.replyTo,
+          });
+          setMessages((prev) => {
+            const next = appendUniqueMessage(prev, res.message);
+            AppStorage.saveCachedMessages(targetRoom, next);
+            return next;
+          });
+          setIsServerOnline(true);
+          setMessagesError(null);
+        } catch (err) {
+          const status =
+            err && typeof err === 'object' && 'status' in err
+              ? Number((err as { status?: number }).status || 0)
+              : 0;
+          if (status >= 400 && status < 500) {
+            setMessages((prev) => prev.filter((m) => m.id !== item.id));
+          } else {
+            remaining.push({ ...item, status: 'failed', pendingLocal: true });
+          }
+        }
+      }
+      outboxRef.current = remaining;
+      await AppStorage.saveChatOutbox(targetRoom, remaining);
+    } finally {
+      flushingOutboxRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated || !chatId) return;
+    if (wsStatus === 'connected' || isServerOnline) {
+      flushChatOutbox();
+    }
+  }, [chatId, flushChatOutbox, hydrated, isServerOnline, wsStatus]);
+
   const sendText = useCallback(
-    async (text: string, replyTo?: ReplyQuote): Promise<{ ok: boolean; error?: string }> => {
+    async (
+      text: string,
+      replyTo?: ReplyQuote,
+    ): Promise<{ ok: boolean; queued?: boolean; error?: string }> => {
       const clean = text.trim();
       if (!clean) return { ok: false, error: 'Message cannot be empty' };
       if (isRoomEnded) return { ok: false, error: 'Conversation has ended' };
@@ -732,6 +837,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setMessagesError(null);
         return { ok: true };
       } catch (err) {
+        const errStatus =
+          err && typeof err === 'object' && 'status' in err
+            ? Number((err as { status?: number }).status || 0)
+            : 0;
+        const canQueueOffline = errStatus === 0 || errStatus >= 500;
+        if (canQueueOffline) {
+          const queuedItem: ChatMessage = { ...optimistic, status: 'failed', pendingLocal: true };
+          outboxRef.current = [...outboxRef.current.filter((m) => m.id !== tempId), queuedItem];
+          await AppStorage.saveChatOutbox(chatId, outboxRef.current);
+          setMessages((prev) => {
+            const next = prev.map((m) => (m.id === tempId ? queuedItem : m));
+            AppStorage.saveCachedMessages(chatId, next);
+            return next;
+          });
+          showToast('Saved offline — auto-retries when connected');
+          return { ok: true, queued: true };
+        }
         setMessages((prev) =>
           prev.map((m) => (m.id === tempId ? { ...m, status: 'failed' } : m)),
         );
@@ -741,7 +863,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         };
       }
     },
-    [chatId, isRoomEnded, serverState.resolvedUrl],
+    [chatId, isRoomEnded, serverState.resolvedUrl, showToast],
+  );
+
+  const retryOutboxMessage = useCallback(
+    async (messageId: string) => {
+      const target = messages.find((m) => m.id === messageId);
+      if (!target || target.type !== 'text' || !target.text) return;
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...m, status: 'sending', pendingLocal: true } : m)),
+      );
+      try {
+        const res = await sendChatMessage(serverUrlRef.current, {
+          chatId: chatIdRef.current,
+          text: target.text,
+          id: target.id,
+          replyTo: target.replyTo,
+        });
+        outboxRef.current = outboxRef.current.filter((m) => m.id !== target.id);
+        await AppStorage.saveChatOutbox(chatIdRef.current, outboxRef.current);
+        setMessages((prev) => {
+          const next = appendUniqueMessage(prev, res.message);
+          AppStorage.saveCachedMessages(chatIdRef.current, next);
+          return next;
+        });
+        setIsServerOnline(true);
+        triggerSuccessHaptic();
+      } catch (err) {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === messageId ? { ...m, status: 'failed', pendingLocal: true } : m)),
+        );
+        showToast(err instanceof Error ? err.message : 'Still offline — queued cleanly');
+      }
+    },
+    [messages, showToast],
   );
 
   const sendAttachment = useCallback(
@@ -991,12 +1146,127 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const syncLibraryToCloudNow = useCallback(
+    async (tokenOverride?: string | null) => {
+      const token = tokenOverride ?? authTokenRef.current;
+      if (!token) return;
+      const artistSnap = getArtistLibrarySnapshot();
+      try {
+        await saveAuthLibrary(serverUrlRef.current, token, {
+          likedSongs: artistSnap.likedSongs,
+          savedTrackIds: artistSnap.savedTrackIds,
+          likedVideoIds: likedVideoIdsRef.current,
+          subscribedChannel: subscribedRef.current,
+          playbackHistory: historyRef.current,
+          playlists: playlistsRef.current,
+        });
+      } catch {
+        // Offline mutations remain cached locally and sync on next session/toggle
+      }
+    },
+    [],
+  );
+
+  const scheduleCloudLibrarySync = useCallback(() => {
+    if (!authTokenRef.current) return;
+    if (librarySyncTimerRef.current) clearTimeout(librarySyncTimerRef.current);
+    librarySyncTimerRef.current = setTimeout(() => {
+      syncLibraryToCloudNow();
+    }, 650);
+  }, [syncLibraryToCloudNow]);
+
+  useEffect(() => {
+    return subscribeLibraryMutations(() => {
+      scheduleCloudLibrarySync();
+    });
+  }, [scheduleCloudLibrarySync]);
+
+  const mergeAndSyncCloudLibrary = useCallback(
+    async (remoteLib: UserCloudLibrary | undefined, token: string) => {
+      const artistSnap = getArtistLibrarySnapshot();
+      const [localLikedSongs, localSavedTracks, localLikedVideos, localHistory, localPlaylists, localSub] =
+        await Promise.all([
+          artistSnap.likedSongs.length > 0 ? Promise.resolve(artistSnap.likedSongs) : AppStorage.loadLikedSongs(),
+          artistSnap.savedTrackIds.length > 0 ? Promise.resolve(artistSnap.savedTrackIds) : AppStorage.loadSavedTrackIds(),
+          AppStorage.loadLikedVideos(),
+          AppStorage.loadMediaHistory(),
+          AppStorage.loadPlaylists(),
+          AppStorage.loadSubscribedChannel(),
+        ]);
+
+      const remoteSongs = remoteLib?.likedSongs || [];
+      const songMap = new Map<string, YouTubeMusicSong>();
+      for (const s of [...localLikedSongs, ...remoteSongs]) {
+        if (s?.id && !songMap.has(s.id)) songMap.set(s.id, s);
+      }
+      const mergedSongs = Array.from(songMap.values()).slice(0, 120);
+
+      const mergedSavedIds = Array.from(
+        new Set([...(localSavedTracks || []), ...(remoteLib?.savedTrackIds || [])]),
+      ).slice(0, 50);
+
+      const mergedLikedVideoIds = Array.from(
+        new Set([...(localLikedVideos || []), ...(remoteLib?.likedVideoIds || [])]),
+      ).slice(0, 150);
+
+      const mergedSub = Boolean(localSub || remoteLib?.subscribedChannel);
+
+      const histMap = new Map<string, MediaHistoryItem>();
+      for (const h of [...(localHistory || []), ...(remoteLib?.playbackHistory || [])]) {
+        if (!h?.id) continue;
+        const prev = histMap.get(h.id);
+        if (!prev || new Date(h.playedAt).getTime() > new Date(prev.playedAt).getTime()) {
+          histMap.set(h.id, h);
+        }
+      }
+      const mergedHistory = Array.from(histMap.values())
+        .sort((a, b) => new Date(b.playedAt).getTime() - new Date(a.playedAt).getTime())
+        .slice(0, 40);
+
+      const mergedPlaylists = mergePlaylistCollections(
+        localPlaylists || [],
+        remoteLib?.playlists || [],
+      );
+
+      await Promise.all([
+        replaceArtistLibraryFromCloud({
+          likedSongs: mergedSongs,
+          savedTrackIds: mergedSavedIds,
+        }),
+        AppStorage.setLikedVideos(mergedLikedVideoIds),
+        AppStorage.setSubscribedChannel(mergedSub),
+        AppStorage.setMediaHistory(mergedHistory),
+        AppStorage.savePlaylists(mergedPlaylists),
+      ]);
+
+      setLikedVideoIds(mergedLikedVideoIds);
+      likedVideoIdsRef.current = mergedLikedVideoIds;
+      setSubscribedToChannel(mergedSub);
+      subscribedRef.current = mergedSub;
+      setPlaybackHistory(mergedHistory);
+      historyRef.current = mergedHistory;
+      setPlaylists(mergedPlaylists);
+      playlistsRef.current = mergedPlaylists;
+
+      saveAuthLibrary(serverUrlRef.current, token, {
+        likedSongs: mergedSongs,
+        savedTrackIds: mergedSavedIds,
+        likedVideoIds: mergedLikedVideoIds,
+        subscribedChannel: mergedSub,
+        playbackHistory: mergedHistory,
+        playlists: mergedPlaylists,
+      }).catch(() => {});
+    },
+    [],
+  );
+
   const applyAuthenticatedResponse = useCallback(
     async (res: Awaited<ReturnType<typeof loginUserAccount>>) => {
       if (!res.token || !res.user) {
         return { ok: false, error: res.error || 'Authentication failed' };
       }
       await AppStorage.saveAuthSession(res.token, res.user.username);
+      authTokenRef.current = res.token;
       setAuthToken(res.token);
       setAuthUser(res.user);
       const nextRoom = await AppStorage.setChatId(res.user.chatId);
@@ -1014,12 +1284,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       };
       setProfile(nextProfile);
       await AppStorage.saveProfile(nextProfile);
+      await mergeAndSyncCloudLibrary(res.library, res.token);
       setMessages([]);
       setMessagesLoading(true);
       loadRoomData(serverUrlRef.current, nextRoom);
       return { ok: true };
     },
-    [loadRoomData, profile],
+    [loadRoomData, mergeAndSyncCloudLibrary, profile],
   );
 
   const signInWithUsername = useCallback(
@@ -1117,6 +1388,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setChatId(savedRoom);
           });
         }
+        if (res.library) {
+          mergeAndSyncCloudLibrary(res.library, authToken).catch(() => {});
+        }
       })
       .catch((err) => {
         if (err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 401) {
@@ -1130,16 +1404,116 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
   }, [authToken, authUser, hydrated, serverState.resolvedUrl]);
 
-  const recordHistoryItem = useCallback(async (item: Omit<MediaHistoryItem, 'playedAt'>) => {
-    const next = await AppStorage.addMediaHistoryItem(item);
-    setPlaybackHistory(next);
-  }, []);
+  const recordHistoryItem = useCallback(
+    async (item: Omit<MediaHistoryItem, 'playedAt'>) => {
+      const next = await AppStorage.addMediaHistoryItem(item);
+      setPlaybackHistory(next);
+      historyRef.current = next;
+      scheduleCloudLibrarySync();
+    },
+    [scheduleCloudLibrarySync],
+  );
 
   const clearPlaybackHistory = useCallback(async () => {
     await AppStorage.clearMediaHistory();
     setPlaybackHistory([]);
+    historyRef.current = [];
+    scheduleCloudLibrarySync();
     showToast('Playback history cleared');
-  }, [showToast]);
+  }, [scheduleCloudLibrarySync, showToast]);
+
+  const createPlaylist = useCallback(
+    async (name: string, initialSong?: YouTubeMusicSong): Promise<UserPlaylist | null> => {
+      const cleanName = name.trim().slice(0, 60);
+      if (!cleanName) {
+        showToast('Enter a playlist name');
+        return null;
+      }
+      const nowIso = new Date().toISOString();
+      const created: UserPlaylist = {
+        id: `pl_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: cleanName,
+        songs: initialSong ? [initialSong] : [],
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      const next = await AppStorage.savePlaylists([created, ...playlistsRef.current]);
+      setPlaylists(next);
+      playlistsRef.current = next;
+      scheduleCloudLibrarySync();
+      triggerSuccessHaptic();
+      showToast(`Created "${cleanName}"`);
+      return created;
+    },
+    [scheduleCloudLibrarySync, showToast],
+  );
+
+  const addSongToPlaylist = useCallback(
+    async (playlistId: string, song: YouTubeMusicSong): Promise<boolean> => {
+      let added = false;
+      const nowIso = new Date().toISOString();
+      const nextList = playlistsRef.current.map((pl) => {
+        if (pl.id !== playlistId) return pl;
+        if (pl.songs.some((s) => s.id === song.id)) return pl;
+        added = true;
+        return {
+          ...pl,
+          songs: [song, ...pl.songs].slice(0, 100),
+          updatedAt: nowIso,
+        };
+      });
+      if (!added) {
+        showToast('Already in this playlist');
+        return false;
+      }
+      const saved = await AppStorage.savePlaylists(nextList);
+      setPlaylists(saved);
+      playlistsRef.current = saved;
+      scheduleCloudLibrarySync();
+      triggerSuccessHaptic();
+      const targetName = saved.find((p) => p.id === playlistId)?.name || 'playlist';
+      showToast(`Added to ${targetName}`);
+      return true;
+    },
+    [scheduleCloudLibrarySync, showToast],
+  );
+
+  const removeSongFromPlaylist = useCallback(
+    async (playlistId: string, songId: string) => {
+      const nowIso = new Date().toISOString();
+      const nextList = playlistsRef.current.map((pl) => {
+        if (pl.id !== playlistId) return pl;
+        return {
+          ...pl,
+          songs: pl.songs.filter((s) => s.id !== songId),
+          updatedAt: nowIso,
+        };
+      });
+      const saved = await AppStorage.savePlaylists(nextList);
+      setPlaylists(saved);
+      playlistsRef.current = saved;
+      scheduleCloudLibrarySync();
+      showToast('Removed from playlist');
+    },
+    [scheduleCloudLibrarySync, showToast],
+  );
+
+  const deletePlaylist = useCallback(
+    async (playlistId: string) => {
+      const saved = await AppStorage.savePlaylists(
+        playlistsRef.current.filter((p) => p.id !== playlistId),
+      );
+      setPlaylists(saved);
+      playlistsRef.current = saved;
+      scheduleCloudLibrarySync();
+      showToast('Deleted playlist');
+    },
+    [scheduleCloudLibrarySync, showToast],
+  );
+
+  const clearPendingDeepTrackId = useCallback(() => {
+    setPendingDeepTrackId(null);
+  }, []);
 
   const setActiveWatchVideo = useCallback(
     (vid: YouTubeVideoItem | null) => {
@@ -1165,21 +1539,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleSubscribeChannel = useCallback(async () => {
     const next = !subscribedToChannel;
     setSubscribedToChannel(next);
+    subscribedRef.current = next;
     await AppStorage.setSubscribedChannel(next);
+    scheduleCloudLibrarySync();
     triggerSuccessHaptic();
     showToast(next ? 'Subscribed to @raoprime' : 'Unsubscribed');
-  }, [showToast, subscribedToChannel]);
+  }, [scheduleCloudLibrarySync, showToast, subscribedToChannel]);
 
   const toggleLikeVideo = useCallback(
     async (videoId: string) => {
       const { liked, list } = await AppStorage.toggleLikedVideo(videoId);
       setLikedVideoIds(list);
+      likedVideoIdsRef.current = list;
+      scheduleCloudLibrarySync();
       if (liked) triggerSuccessHaptic();
       showToast(liked ? 'Added to Liked videos' : 'Removed like');
       return liked;
     },
-    [showToast],
+    [scheduleCloudLibrarySync, showToast],
   );
+
+  useEffect(() => {
+    if (!hydrated || !pendingDeepMedia || !youtubeFeed) return;
+    const split = splitYoutubeFeed(youtubeFeed);
+    if (pendingDeepMedia.shortId) {
+      const idx = split.shorts.findIndex((s) => s.id === pendingDeepMedia.shortId);
+      setActiveShortIndex(idx >= 0 ? idx : 0);
+      setPendingDeepMedia(null);
+      return;
+    }
+    if (pendingDeepMedia.videoId) {
+      const vid =
+        split.videos.find((v) => v.id === pendingDeepMedia.videoId) || {
+          id: pendingDeepMedia.videoId,
+          title: 'Raoprime Studio Video',
+          thumbnail: `https://i.ytimg.com/vi/${pendingDeepMedia.videoId}/hqdefault.jpg`,
+          duration: '',
+        };
+      setActiveWatchVideo(vid);
+      setPendingDeepMedia(null);
+    }
+  }, [hydrated, pendingDeepMedia, setActiveWatchVideo, youtubeFeed]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -1226,6 +1626,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       switchRoom,
       profile,
       authUser,
+      authToken,
       isAuthSheetOpen,
       setAuthSheetOpen,
       checkUsernameAvailability,
@@ -1243,6 +1644,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       isServerOnline: effectiveServerOnline,
       refreshChat,
       sendText,
+      retryOutboxMessage,
       sendAttachment,
       toggleReaction,
       editMessage,
@@ -1289,6 +1691,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       playbackHistory,
       recordHistoryItem,
       clearPlaybackHistory,
+      playlists,
+      createPlaylist,
+      addSongToPlaylist,
+      removeSongFromPlaylist,
+      deletePlaylist,
+      pendingDeepTrackId,
+      clearPendingDeepTrackId,
       checkAppUpdate,
       installAppUpdate,
       preferences,
@@ -1310,6 +1719,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       switchRoom,
       profile,
       authUser,
+      authToken,
       isAuthSheetOpen,
       setAuthSheetOpen,
       checkUsernameAvailability,
@@ -1327,6 +1737,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       effectiveServerOnline,
       refreshChat,
       sendText,
+      retryOutboxMessage,
       sendAttachment,
       toggleReaction,
       editMessage,
@@ -1369,6 +1780,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       playbackHistory,
       recordHistoryItem,
       clearPlaybackHistory,
+      playlists,
+      createPlaylist,
+      addSongToPlaylist,
+      removeSongFromPlaylist,
+      deletePlaylist,
+      pendingDeepTrackId,
+      clearPendingDeepTrackId,
       checkAppUpdate,
       installAppUpdate,
       preferences,

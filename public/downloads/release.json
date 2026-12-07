@@ -1,8 +1,8 @@
 {
   "appName": "Raoprime Studio",
-  "latestVersion": "5.2.0",
-  "latestVersionCode": 21,
+  "latestVersion": "5.3.0",
+  "latestVersionCode": 22,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v5.2.0: Live YouTube Music sync from @raoprime, guaranteed dual-engine audio playback, YouTube-style minimizable Watch mini-player, full-bleed channel feed cards, and Shorts action rail."
+  "releaseNotes": "Raoprime Studio v5.3.0: Cross-device cloud library & custom playlists, offline chat outbox auto-retry, virtualized Music search & album tracklists, sleep timer & queue controls, and in-app comments across songs, videos & Shorts."
 }
