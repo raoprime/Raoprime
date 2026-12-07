@@ -533,15 +533,26 @@ export function HomeScreen() {
                           <Text style={styles.videoTitle} numberOfLines={2}>
                             {vid.title}
                           </Text>
-                          <Text style={styles.videoStats} numberOfLines={1}>
+                          <View style={styles.videoStatsRow}>
+                            <Text style={styles.videoStats} numberOfLines={1}>
+                              Raoprime
+                            </Text>
                             {(() => {
                               const visViews = formatHighlightedViews(vid.views, vid.showViews);
-                              if (visViews) {
-                                return `Raoprime · ${visViews}${vid.published ? ` · ${vid.published}` : ''}`;
-                              }
-                              return `Raoprime · ${vid.published || 'Recent'}`;
+                              if (!visViews) return null;
+                              return (
+                                <View style={styles.videoViewsInline}>
+                                  <Feather name="play" size={9.5} color={Colors.textSecondary} />
+                                  <Text style={styles.videoStats}>
+                                    {visViews.replace(/\s*views?/i, '')}
+                                  </Text>
+                                </View>
+                              );
                             })()}
-                          </Text>
+                            <Text style={[styles.videoStats, { marginLeft: 8 }]} numberOfLines={1}>
+                              {vid.published || 'Recent'}
+                            </Text>
+                          </View>
                         </View>
                         <Pressable
                           onPress={(e) => {
@@ -553,7 +564,7 @@ export function HomeScreen() {
                           accessibilityRole="button"
                           accessibilityLabel={`Options for ${vid.title}`}
                         >
-                          <Feather name="more-vertical" size={16} color={Colors.textSecondary} />
+                          <Feather name="more-horizontal" size={18} color={Colors.textSecondary} />
                         </Pressable>
                       </View>
                     </TactilePressable>
@@ -1056,10 +1067,10 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
   },
   videoList: {
-    gap: Spacing.lg,
+    gap: 22,
   },
   videoRowCard: {
-    gap: 10,
+    gap: 11,
   },
   videoThumbWrap: {
     width: '100%',
@@ -1068,16 +1079,16 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   ytChanAvatarWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     overflow: 'hidden',
     backgroundColor: Colors.surfaceElevated,
     marginTop: 2,
   },
   ytChanAvatar: {
-    width: 36,
-    height: 36,
+    width: 38,
+    height: 38,
   },
   videoThumb: {
     width: '100%',
@@ -1085,12 +1096,12 @@ const styles = StyleSheet.create({
   },
   durationBadge: {
     position: 'absolute',
-    right: 8,
-    bottom: 8,
-    backgroundColor: 'rgba(8, 8, 10, 0.85)',
+    right: 10,
+    bottom: 10,
+    backgroundColor: 'rgba(8, 8, 10, 0.84)',
     paddingHorizontal: 7,
-    paddingVertical: 2.5,
-    borderRadius: 4,
+    paddingVertical: 3,
+    borderRadius: 6,
   },
   popularBadge: {
     position: 'absolute',
@@ -1113,30 +1124,41 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   durationText: {
-    fontFamily: Fonts.bodyMedium,
+    fontFamily: Fonts.bodySemiBold,
     color: Colors.accentWhite,
-    fontSize: 11,
+    fontSize: 12,
     fontVariant: ['tabular-nums'],
   },
   videoMetaRow: {
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: 14,
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 11,
+    gap: 12,
   },
   videoMetaCol: {
     flex: 1,
     gap: 3,
   },
   videoTitle: {
-    fontFamily: Fonts.bodySemiBold,
-    fontSize: 14.5,
-    lineHeight: 20,
+    fontFamily: Fonts.displaySemiBold,
+    fontSize: 15.5,
+    lineHeight: 21,
     color: Colors.textPrimary,
+  },
+  videoStatsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'nowrap',
+  },
+  videoViewsInline: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginLeft: 8,
   },
   videoStats: {
     fontFamily: Fonts.bodyRegular,
-    fontSize: 12,
+    fontSize: 12.5,
     color: Colors.textSecondary,
   },
   moreBtn: {

@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/app-context';
-import { Colors, Fonts, HairlineWidth } from '../theme';
+import { Colors, HairlineWidth } from '../theme';
 import type { AppTabKey } from '../types/raoprime';
 import { triggerSelectionHaptic } from '../utils/haptics';
 import { AvatarBadge } from './avatar-badge';
@@ -29,30 +29,14 @@ const TABS: TabItemConfig[] = [
 ];
 
 /**
- * Architectural level 4-tab obsidian dock with YouTube/Instagram-style outline -> filled
- * active icons, a sliding 2px active hairline indicator, and Android gesture-bar clearance.
+ * Minimalist icon-only 4-tab obsidian dock (YouTube/Instagram style):
+ * zero text clutter, zero top indicator bar, large solid filled active icons,
+ * crisp outline inactive icons, and clean circular avatar/brand badge.
  */
 export function BottomTabBar() {
   const { activeTab, setActiveTab, messages, profile, isUpdateAvailable } = useApp();
   const insets = useDeviceInsets();
-  const [barWidth, setBarWidth] = useState(0);
-
-  const activeIdx = Math.max(0, TABS.findIndex((t) => t.key === activeTab));
-  const indicatorX = useRef(new Animated.Value(0)).current;
   const popScale = useRef(new Animated.Value(1)).current;
-  const tabSlotWidth = barWidth > 0 ? barWidth / TABS.length : 0;
-
-  useEffect(() => {
-    if (tabSlotWidth <= 0) return;
-    const targetX = activeIdx * tabSlotWidth + (tabSlotWidth - 18) / 2;
-    Animated.spring(indicatorX, {
-      toValue: targetX,
-      damping: 22,
-      stiffness: 260,
-      mass: 0.8,
-      useNativeDriver: true,
-    }).start();
-  }, [activeIdx, indicatorX, tabSlotWidth]);
 
   useEffect(() => {
     popScale.setValue(0.88);
@@ -66,24 +50,11 @@ export function BottomTabBar() {
   }, [activeTab, popScale]);
 
   const hasUnreadChat = messages.some((m) => m.sender !== 'Client' && m.status !== 'seen');
-  const bottomInset = Math.max(insets.bottom, 12);
+  const bottomInset = Math.max(insets.bottom, 10);
 
   return (
     <View style={[styles.container, { paddingBottom: bottomInset }]}>
-      {tabSlotWidth > 0 ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.activeLine,
-            { transform: [{ translateX: indicatorX }] },
-          ]}
-        />
-      ) : null}
-
-      <View
-        style={styles.row}
-        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
-      >
+      <View style={styles.row}>
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
           const showChatDot = tab.key === 'chat' && hasUnreadChat && !isActive;
@@ -113,16 +84,15 @@ export function BottomTabBar() {
                   <View
                     style={[
                       styles.avatarWrap,
-                      !isActive && { opacity: 0.72 },
                       isActive && styles.avatarWrapActive,
                     ]}
                   >
-                    <AvatarBadge profile={profile} size={20} />
+                    <AvatarBadge profile={profile} size={25} />
                   </View>
                 ) : (
                   <Ionicons
                     name={isActive ? tab.activeIcon : tab.icon}
-                    size={22}
+                    size={26}
                     color={isActive ? Colors.accentWhite : Colors.textMuted}
                   />
                 )}
@@ -134,10 +104,6 @@ export function BottomTabBar() {
                   <View style={[styles.badgeDot, { backgroundColor: Colors.accentBlue }]} />
                 ) : null}
               </Animated.View>
-
-              <Text style={[styles.label, isActive && styles.labelActive]} numberOfLines={1}>
-                {tab.label}
-              </Text>
             </Pressable>
           );
         })}
@@ -148,43 +114,33 @@ export function BottomTabBar() {
 
 const styles = StyleSheet.create({
   container: {
-    position: 'relative',
     backgroundColor: Colors.background,
     borderTopWidth: HairlineWidth,
-    borderTopColor: 'rgba(255,255,255,0.06)',
-    paddingTop: 7,
-  },
-  activeLine: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    width: 18,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: Colors.accentWhite,
+    borderTopColor: 'rgba(255,255,255,0.05)',
+    paddingTop: 10,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
+    height: 36,
   },
   tabBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 2,
-    gap: 4,
+    height: 44,
   },
   iconSlot: {
     position: 'relative',
-    width: 32,
-    height: 24,
+    width: 34,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarWrap: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
@@ -196,20 +152,11 @@ const styles = StyleSheet.create({
   badgeDot: {
     position: 'absolute',
     top: 0,
-    right: 2,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    borderWidth: 1,
-    borderColor: Colors.tabBarGlass,
-  },
-  label: {
-    fontFamily: Fonts.bodyMedium,
-    fontSize: 10.5,
-    color: Colors.textMuted,
-  },
-  labelActive: {
-    fontFamily: Fonts.bodySemiBold,
-    color: Colors.accentWhite,
+    right: 1,
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    borderWidth: 1.2,
+    borderColor: Colors.background,
   },
 });

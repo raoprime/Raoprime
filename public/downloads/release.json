@@ -1,8 +1,8 @@
 {
   "appName": "Raoprime Studio",
-  "latestVersion": "5.5.1",
-  "latestVersionCode": 25,
+  "latestVersion": "5.6.0",
+  "latestVersionCode": 26,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v5.5.1: Crisp outline-to-filled active bottom bar icons, 4-tab navigation (Home, Music, Chat, Profile), and Admin-triggered interactive Demo Submission cards inside Chat."
+  "releaseNotes": "Raoprime Studio v5.6.0: Minimalist icon-only 4-tab bottom dock and flagship full-bleed 16:9 video feed cards with bold typography and inline view counters."
 }
