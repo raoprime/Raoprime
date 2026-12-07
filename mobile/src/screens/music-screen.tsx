@@ -168,12 +168,7 @@ export function MusicScreen() {
     <View style={{ gap: Spacing.md }}>
       {/* Clean Page Header with Live Sync Action */}
       <View style={styles.header}>
-        <View style={styles.headerTextCol}>
-          <Text style={styles.pageTitle}>Music</Text>
-          <Text style={styles.pageSub}>
-            Synced live · {allYtmSongs.length} songs · Background audio
-          </Text>
-        </View>
+        <Text style={styles.pageTitle}>Music</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Pressable
             onPress={handleManualSync}
@@ -851,11 +846,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   songList: {
-    marginHorizontal: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
     overflow: 'hidden',
   },
   songRow: {

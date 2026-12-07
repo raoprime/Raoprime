@@ -28,11 +28,8 @@ import { HairlineDivider, ModalSafeContainer, TactilePressable } from './ui-prim
 export function ProfileEditorModal() {
   const {
     profile,
-    authUser,
-    chatId,
     isProfileEditorOpen,
     setProfileEditorOpen,
-    setAuthSheetOpen,
     saveProfile,
     showToast,
   } = useApp();
@@ -273,9 +270,9 @@ export function ProfileEditorModal() {
               </View>
             </View>
 
-            {/* Card 2: Private Studio Contact */}
+            {/* Private Studio Contact */}
             <View style={styles.groupBlock}>
-              <Text style={styles.groupHeading}>Private Producer Contact</Text>
+              <Text style={styles.groupHeading}>Private Contact</Text>
               <View style={styles.groupCard}>
                 <View style={styles.inputRow}>
                   <Text style={styles.fieldLabel}>WhatsApp / Phone</Text>
@@ -309,32 +306,6 @@ export function ProfileEditorModal() {
               <Text style={styles.helperCaption}>
                 Shared privately with Raoprime Studio Desk only when pitching demos or support tickets.
               </Text>
-            </View>
-
-            {/* Linked Account Quick Switch */}
-            <View style={styles.groupBlock}>
-              <Pressable
-                onPress={() => {
-                  setProfileEditorOpen(false);
-                  setAuthSheetOpen(true);
-                }}
-                style={({ pressed }) => [styles.accountCard, pressed && styles.rowPressed]}
-                accessibilityRole="button"
-                accessibilityLabel="Manage Studio Username Account"
-              >
-                <View style={styles.accountBadge}>
-                  <Feather name="shield" size={16} color={Colors.accentBlue} />
-                </View>
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={styles.accountTitle}>
-                    {authUser ? `@${authUser.username}` : 'Guest Room'}
-                  </Text>
-                  <Text style={styles.accountSub}>
-                    Room @{chatId} · {authUser ? 'Manage password or switch handle' : 'Tap to claim @username'}
-                  </Text>
-                </View>
-                <Feather name="chevron-right" size={16} color={Colors.textMuted} />
-              </Pressable>
             </View>
 
             {/* Full-Width Primary Save CTA at Bottom */}
@@ -488,14 +459,10 @@ const styles = StyleSheet.create({
     paddingLeft: 4,
   },
   groupCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radii.lg,
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
     overflow: 'hidden',
   },
   inputRow: {
-    paddingHorizontal: 14,
+    paddingHorizontal: 2,
     paddingVertical: 12,
     gap: 6,
   },

@@ -388,11 +388,8 @@ export function FullPlayerSheet() {
               {/* Music Utility Pills + Sub-Tabs (Queue | Comments | Liner Notes) */}
               {isMusic && currentMusicSong ? (
                 <View style={styles.queueBlock}>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.playerUtilityRow}
-                  >
+                  {/* Balanced 4-Action Icon Row (zero edge clipping) */}
+                  <View style={styles.playerUtilityRow}>
                     <Pressable
                       onPress={() => {
                         triggerSelectionHaptic();
@@ -410,18 +407,19 @@ export function FullPlayerSheet() {
                     >
                       <Feather
                         name="moon"
-                        size={13}
-                        color={sleepRemainingSec !== null ? Colors.background : Colors.textPrimary}
+                        size={14}
+                        color={sleepRemainingSec !== null ? Colors.background : Colors.textSecondary}
                       />
                       <Text
                         style={[
                           styles.utilPillText,
                           sleepRemainingSec !== null && styles.utilPillTextActive,
                         ]}
+                        numberOfLines={1}
                       >
                         {sleepRemainingSec !== null
-                          ? `Sleep ${formatDurationSeconds(sleepRemainingSec)}`
-                          : 'Sleep Timer'}
+                          ? formatDurationSeconds(sleepRemainingSec)
+                          : 'Sleep'}
                       </Text>
                     </Pressable>
 
@@ -431,8 +429,8 @@ export function FullPlayerSheet() {
                       accessibilityRole="button"
                       accessibilityLabel="Save song to playlist"
                     >
-                      <Feather name="folder-plus" size={13} color={Colors.textPrimary} />
-                      <Text style={styles.utilPillText}>Playlist</Text>
+                      <Feather name="folder-plus" size={14} color={Colors.textSecondary} />
+                      <Text style={styles.utilPillText} numberOfLines={1}>Playlist</Text>
                     </Pressable>
 
                     <Pressable
@@ -445,8 +443,8 @@ export function FullPlayerSheet() {
                       accessibilityRole="button"
                       accessibilityLabel="Copy track link"
                     >
-                      <Feather name="share-2" size={13} color={Colors.textPrimary} />
-                      <Text style={styles.utilPillText}>Share</Text>
+                      <Feather name="share-2" size={14} color={Colors.textSecondary} />
+                      <Text style={styles.utilPillText} numberOfLines={1}>Share</Text>
                     </Pressable>
 
                     {currentMusicSong.ytMusicUrl ? (
@@ -458,11 +456,11 @@ export function FullPlayerSheet() {
                         accessibilityRole="button"
                         accessibilityLabel="Open in YouTube Music"
                       >
-                        <Feather name="external-link" size={13} color={Colors.textPrimary} />
-                        <Text style={styles.utilPillText}>YouTube Music</Text>
+                        <Feather name="external-link" size={14} color={Colors.textSecondary} />
+                        <Text style={styles.utilPillText} numberOfLines={1}>YTM</Text>
                       </Pressable>
                     ) : null}
-                  </ScrollView>
+                  </View>
 
                   <View style={styles.subTabRow}>
                     {(['queue', 'comments', 'credits'] as const).map((tabKey) => {
@@ -477,11 +475,12 @@ export function FullPlayerSheet() {
                         <Pressable
                           key={tabKey}
                           onPress={() => setMusicSubTab(tabKey)}
-                          style={[styles.subTabBtn, active && styles.subTabBtnActive]}
+                          style={styles.subTabBtn}
                         >
                           <Text style={[styles.subTabText, active && styles.subTabTextActive]}>
                             {label}
                           </Text>
+                          {active ? <View style={styles.subTabUnderline} /> : null}
                         </Pressable>
                       );
                     })}
@@ -993,28 +992,30 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
   },
   playerUtilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
     paddingVertical: 4,
   },
   utilPill: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    height: 32,
-    paddingHorizontal: 12,
+    justifyContent: 'center',
+    gap: 5,
+    height: 36,
+    paddingHorizontal: 8,
     borderRadius: Radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairlineStrong,
+    backgroundColor: 'rgba(255,255,255,0.06)',
   },
   utilPillActive: {
     backgroundColor: Colors.accentWhite,
-    borderColor: Colors.accentWhite,
   },
   utilPillText: {
     fontFamily: Fonts.bodyMedium,
     fontSize: 12,
-    color: Colors.textPrimary,
+    color: Colors.textSecondary,
   },
   utilPillTextActive: {
     color: Colors.background,
@@ -1022,27 +1023,29 @@ const styles = StyleSheet.create({
   },
   subTabRow: {
     flexDirection: 'row',
-    gap: 8,
-    paddingVertical: 4,
+    gap: 18,
+    borderBottomWidth: HairlineWidth,
+    borderBottomColor: Colors.hairline,
+    marginTop: 4,
+    marginBottom: 4,
   },
   subTabBtn: {
-    flex: 1,
-    height: 34,
-    borderRadius: Radii.md,
-    backgroundColor: 'rgba(255,255,255,0.05)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: HairlineWidth,
-    borderColor: Colors.hairline,
+    paddingVertical: 10,
+    position: 'relative',
   },
-  subTabBtnActive: {
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderColor: Colors.hairlineStrong,
+  subTabUnderline: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: Colors.accentWhite,
   },
   subTabText: {
     fontFamily: Fonts.bodyMedium,
-    fontSize: 12,
-    color: Colors.textSecondary,
+    fontSize: 13.5,
+    color: Colors.textMuted,
   },
   subTabTextActive: {
     fontFamily: Fonts.bodySemiBold,

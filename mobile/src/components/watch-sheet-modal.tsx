@@ -53,6 +53,7 @@ export function WatchSheetModal() {
   const { playMusicTrack } = useAudioStudio();
 
   const [detailsExpanded, setDetailsExpanded] = useState(false);
+  const [commentsExpanded, setCommentsExpanded] = useState(false);
   const swipeDismissY = useRef(new Animated.Value(0)).current;
   const minimizeRef = useRef(() => setWatchMinimized(true));
   minimizeRef.current = () => setWatchMinimized(true);
@@ -341,10 +342,28 @@ export function WatchSheetModal() {
               </TactilePressable>
             </ScrollView>
 
-            {/* In-App Community Comments */}
+            {/* Compact Collapsible Comments Teaser Bar */}
             <View style={styles.commentsBox}>
-              <HairlineDivider />
-              <CommentsPanel mediaId={activeWatchVideo.id} maxListCount={25} />
+              <Pressable
+                onPress={() => setCommentsExpanded((v) => !v)}
+                style={styles.commentsTeaserBtn}
+                accessibilityRole="button"
+              >
+                <View style={styles.commentsTeaserHead}>
+                  <Text style={styles.commentsTeaserTitle}>Comments</Text>
+                  <Feather
+                    name={commentsExpanded ? 'chevron-up' : 'chevron-down'}
+                    size={16}
+                    color={Colors.textSecondary}
+                  />
+                </View>
+                {!commentsExpanded ? (
+                  <Text style={styles.commentsTeaserSub}>Tap to view or add a comment</Text>
+                ) : null}
+              </Pressable>
+              {commentsExpanded ? (
+                <CommentsPanel mediaId={activeWatchVideo.id} maxListCount={25} />
+              ) : null}
             </View>
 
             {/* Up Next Video Feed */}
@@ -591,8 +610,30 @@ const styles = StyleSheet.create({
   },
   commentsBox: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: 4,
-    gap: Spacing.md,
+    paddingTop: 2,
+    gap: Spacing.sm,
+  },
+  commentsTeaserBtn: {
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    borderRadius: Radii.lg,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    gap: 3,
+  },
+  commentsTeaserHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  commentsTeaserTitle: {
+    fontFamily: Fonts.bodySemiBold,
+    fontSize: 13.5,
+    color: Colors.textPrimary,
+  },
+  commentsTeaserSub: {
+    fontFamily: Fonts.bodyRegular,
+    fontSize: 12,
+    color: Colors.textSecondary,
   },
   upNextHeading: {
     fontFamily: Fonts.displaySemiBold,

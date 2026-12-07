@@ -40,7 +40,7 @@ import {
   TactilePressable,
 } from '../components/ui-primitives';
 
-const VIDEO_FILTERS = ['All', 'Music', 'Shorts', 'Videos', 'Studio Mixes'] as const;
+const VIDEO_FILTERS = ['All', 'Music', 'Shorts', 'Videos'] as const;
 type HomeFilter = (typeof VIDEO_FILTERS)[number];
 
 /**
@@ -134,7 +134,7 @@ export function HomeScreen() {
   const showMusicCatalog = filter === 'All' || filter === 'Music';
   const showShortsShelf = filter === 'All' || filter === 'Shorts';
   const showVideosFeed = filter === 'All' || filter === 'Videos';
-  const showQuickMixes = filter === 'All' || filter === 'Studio Mixes';
+  const showQuickMixes = filter === 'Music';
 
   return (
     <View style={styles.root}>
@@ -236,25 +236,27 @@ export function HomeScreen() {
               </TactilePressable>
             </View>
 
-            <View style={styles.tierStrip}>
-              {(['all', 'mostPlayed', 'albums'] as const).map((tier) => {
-                const active = musicTier === tier;
-                const label = tier === 'all' ? 'Songs' : tier === 'mostPlayed' ? 'Popular' : 'Albums';
-                return (
-                  <Pressable
-                    key={tier}
-                    onPress={() => setMusicTier(tier)}
-                    style={[styles.tierPill, active && styles.tierPillActive]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                  >
-                    <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            {filter === 'Music' ? (
+              <View style={styles.tierStrip}>
+                {(['all', 'mostPlayed', 'albums'] as const).map((tier) => {
+                  const active = musicTier === tier;
+                  const label = tier === 'all' ? 'Songs' : tier === 'mostPlayed' ? 'Popular' : 'Albums';
+                  return (
+                    <Pressable
+                      key={tier}
+                      onPress={() => setMusicTier(tier)}
+                      style={[styles.tierPill, active && styles.tierPillActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
 
             {musicTier === 'albums' && musicAlbums.length > 0 ? (
               <ScrollView
@@ -383,25 +385,27 @@ export function HomeScreen() {
               </TactilePressable>
             </View>
 
-            <View style={styles.tierStrip}>
-              {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
-                const active = shortsTier === tier;
-                const label = tier === 'all' ? 'All' : tier === 'mostViewed' ? 'Popular' : 'Latest';
-                return (
-                  <Pressable
-                    key={tier}
-                    onPress={() => setShortsTier(tier)}
-                    style={[styles.tierPill, active && styles.tierPillActive]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                  >
-                    <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            {filter === 'Shorts' ? (
+              <View style={styles.tierStrip}>
+                {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
+                  const active = shortsTier === tier;
+                  const label = tier === 'all' ? 'All' : tier === 'mostViewed' ? 'Popular' : 'Latest';
+                  return (
+                    <Pressable
+                      key={tier}
+                      onPress={() => setShortsTier(tier)}
+                      style={[styles.tierPill, active && styles.tierPillActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
 
             <ScrollView
               horizontal
@@ -471,25 +475,27 @@ export function HomeScreen() {
               <Text style={styles.sectionMetaText}>{filteredVideos.length} videos</Text>
             </View>
 
-            <View style={styles.tierStrip}>
-              {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
-                const active = videoTier === tier;
-                const label = tier === 'all' ? 'All' : tier === 'mostViewed' ? 'Popular' : 'Latest';
-                return (
-                  <Pressable
-                    key={tier}
-                    onPress={() => setVideoTier(tier)}
-                    style={[styles.tierPill, active && styles.tierPillActive]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                  >
-                    <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            {filter === 'Videos' ? (
+              <View style={styles.tierStrip}>
+                {(['all', 'mostViewed', 'latest'] as const).map((tier) => {
+                  const active = videoTier === tier;
+                  const label = tier === 'all' ? 'All' : tier === 'mostViewed' ? 'Popular' : 'Latest';
+                  return (
+                    <Pressable
+                      key={tier}
+                      onPress={() => setVideoTier(tier)}
+                      style={[styles.tierPill, active && styles.tierPillActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.tierPillText, active && styles.tierPillTextActive]}>
+                        {label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
 
             {youtubeLoading && filteredVideos.length === 0 ? (
               <FeedShimmerSkeleton count={2} />
