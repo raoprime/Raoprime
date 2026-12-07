@@ -1,29 +1,36 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/app-context';
 import { Colors, Fonts, HairlineWidth } from '../theme';
 import type { AppTabKey } from '../types/raoprime';
+import { triggerSelectionHaptic } from '../utils/haptics';
 import { AvatarBadge } from './avatar-badge';
 import { useDeviceInsets } from './ui-primitives';
 
 interface TabItemConfig {
   key: AppTabKey;
   label: string;
-  icon: keyof typeof Feather.glyphMap;
+  icon: keyof typeof Ionicons.glyphMap;
+  activeIcon: keyof typeof Ionicons.glyphMap;
   isAvatar?: boolean;
 }
 
 const TABS: TabItemConfig[] = [
-  { key: 'home', label: 'Home', icon: 'home' },
-  { key: 'music', label: 'Music', icon: 'disc' },
-  { key: 'chat', label: 'Chat', icon: 'message-circle' },
-  { key: 'you', label: 'Profile', icon: 'user', isAvatar: true },
+  { key: 'home', label: 'Home', icon: 'home-outline', activeIcon: 'home' },
+  { key: 'music', label: 'Music', icon: 'disc-outline', activeIcon: 'disc' },
+  {
+    key: 'chat',
+    label: 'Chat',
+    icon: 'chatbubble-ellipses-outline',
+    activeIcon: 'chatbubble-ellipses',
+  },
+  { key: 'you', label: 'Profile', icon: 'person-outline', activeIcon: 'person', isAvatar: true },
 ];
 
 /**
- * Architectural level 4-tab obsidian dock with a single sliding hairline
- * active indicator, uniform stroke glyphs, and explicit Android gesture-bar clearance.
+ * Architectural level 4-tab obsidian dock with YouTube/Instagram-style outline -> filled
+ * active icons, a sliding 2px active hairline indicator, and Android gesture-bar clearance.
  */
 export function BottomTabBar() {
   const { activeTab, setActiveTab, messages, profile, isUpdateAvailable } = useApp();
@@ -32,6 +39,7 @@ export function BottomTabBar() {
 
   const activeIdx = Math.max(0, TABS.findIndex((t) => t.key === activeTab));
   const indicatorX = useRef(new Animated.Value(0)).current;
+  const popScale = useRef(new Animated.Value(1)).current;
   const tabSlotWidth = barWidth > 0 ? barWidth / TABS.length : 0;
 
   useEffect(() => {
@@ -45,6 +53,17 @@ export function BottomTabBar() {
       useNativeDriver: true,
     }).start();
   }, [activeIdx, indicatorX, tabSlotWidth]);
+
+  useEffect(() => {
+    popScale.setValue(0.88);
+    Animated.spring(popScale, {
+      toValue: 1,
+      damping: 16,
+      stiffness: 320,
+      mass: 0.6,
+      useNativeDriver: true,
+    }).start();
+  }, [activeTab, popScale]);
 
   const hasUnreadChat = messages.some((m) => m.sender !== 'Client' && m.status !== 'seen');
   const bottomInset = Math.max(insets.bottom, 12);
@@ -74,6 +93,9 @@ export function BottomTabBar() {
             <Pressable
               key={tab.key}
               onPress={() => {
+                if (activeTab !== tab.key) {
+                  triggerSelectionHaptic();
+                }
                 setActiveTab(tab.key);
               }}
               style={({ pressed }) => [styles.tabBtn, pressed && { opacity: 0.68 }]}
@@ -81,15 +103,26 @@ export function BottomTabBar() {
               accessibilityState={{ selected: isActive }}
               accessibilityLabel={tab.label}
             >
-              <View style={styles.iconSlot}>
+              <Animated.View
+                style={[
+                  styles.iconSlot,
+                  isActive && { transform: [{ scale: popScale }] },
+                ]}
+              >
                 {tab.isAvatar ? (
-                  <View style={[styles.avatarWrap, isActive && styles.avatarWrapActive]}>
+                  <View
+                    style={[
+                      styles.avatarWrap,
+                      !isActive && { opacity: 0.72 },
+                      isActive && styles.avatarWrapActive,
+                    ]}
+                  >
                     <AvatarBadge profile={profile} size={20} />
                   </View>
                 ) : (
-                  <Feather
-                    name={tab.icon}
-                    size={20}
+                  <Ionicons
+                    name={isActive ? tab.activeIcon : tab.icon}
+                    size={22}
                     color={isActive ? Colors.accentWhite : Colors.textMuted}
                   />
                 )}
@@ -100,7 +133,7 @@ export function BottomTabBar() {
                 {showUpdateDot ? (
                   <View style={[styles.badgeDot, { backgroundColor: Colors.accentBlue }]} />
                 ) : null}
-              </View>
+              </Animated.View>
 
               <Text style={[styles.label, isActive && styles.labelActive]} numberOfLines={1}>
                 {tab.label}

@@ -1,8 +1,8 @@
 {
   "appName": "Raoprime Studio",
-  "latestVersion": "5.5.0",
-  "latestVersionCode": 24,
+  "latestVersion": "5.5.1",
+  "latestVersionCode": 25,
   "minSupportedVersionCode": 1,
   "downloadUrl": "/download/android",
-  "releaseNotes": "Raoprime Studio v5.5.0: Streamlined 4-tab navigation (Home, Music, Chat, Profile) and Admin-triggered interactive Demo Submission cards directly inside Producer Chat."
+  "releaseNotes": "Raoprime Studio v5.5.1: Crisp outline-to-filled active bottom bar icons, 4-tab navigation (Home, Music, Chat, Profile), and Admin-triggered interactive Demo Submission cards inside Chat."
 }
